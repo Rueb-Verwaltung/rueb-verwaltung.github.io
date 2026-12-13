@@ -98,10 +98,19 @@ async function cockpitLaden() {
 /* ---------- Anzeige ---------- */
 const ERLEDIGBAR = new Set(["aufgabe", "todo"]);
 let alleUeber = false;
-function gruppen(module, person) {
+// Kennzeichnung: Symbol je Art, Farbe je Bereich (vom Modul geliefert) bzw. je Modul, Kürzel je Person
+const SYMBOL = {
+  termin: '<path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5"/>',
+  aufgabe: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/>',
+  todo: '<path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20M4 13.5 6.5 5h11l2.5 8.5V19H4z"/>',
+  zahlung: '<path d="M16.5 7.5a5.5 5.5 0 1 0 0 9M5 10.5h8M5 13.5h8"/>',
+  hinweis: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01"/>',
+};
+const MODUL_FARBE = { realcash: "#a78bfa", "scan-eingang": "#3cc7c7", kalender: "#9a9a9a" };
+const personKurz = (p) => p === "Peter & Jana" ? "P+J" : p === "Peter" ? "P" : p === "Jana" ? "J" : "";
+function gruppen(module) {
   const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [] };
   for (const m of module) for (const e of m.eintraege) {
-    if (person !== "Alle" && e.person && !e.person.includes(person)) continue;
     const x = { ...e, modul: m };
     const ende = e.bis || e.datum;
     if (e.datum < h && ERLEDIGBAR.has(e.art)) g.ueber.push(x);
@@ -116,12 +125,13 @@ function gruppen(module, person) {
   return g;
 }
 function zeile(e) {
-  const zeitTxt = e.zeit ? e.zeit : "";
-  const sub = [datumKurz(e.datum) + (zeitTxt ? " " + zeitTxt : ""), e.betragText, e.person, e.bereich].filter(Boolean).map(esc).join(" · ");
+  const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText, e.bereich].filter(Boolean).map(esc).join(" · ");
   const href = e.link || e.modul.link || "#";
-  return `<a class="eintrag art-${esc(e.art)}" href="${esc(href)}">
-    <span class="e-modul">${esc(e.modul.name)}</span>
-    <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}</span></span>
+  const farbe = /^#[0-9a-f]{6}$/i.test(e.farbe || "") ? e.farbe : MODUL_FARBE[e.modul.modul] || "#9a9a9a";
+  const kurz = personKurz(e.person);
+  return `<a class="eintrag art-${esc(e.art)}" href="${esc(href)}" style="--bf:${farbe}" title="${esc(e.modul.name)}">
+    <svg class="e-symbol" viewBox="0 0 24 24" aria-label="${esc(e.art)}">${SYMBOL[e.art] || SYMBOL.hinweis}</svg>
+    <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}${kurz ? ` <span class="chip">${kurz}</span>` : ""}</span></span>
   </a>`;
 }
 function render(module) {
@@ -132,10 +142,9 @@ function render(module) {
     $("#anmelden").onclick = () => AUTH.anmelden();
     return;
   }
-  const person = LS.get("person", "Alle");
-  const g = gruppen(module, person);
+  const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen", woche: "Nächste 7 Tage", spaeter: "Bis 14 Tage" };
-  let html = `<div class="filter">${["Alle", "Peter", "Jana"].map((p) => `<button data-person="${p}" class="${p === person ? "an" : ""}">${p}</button>`).join("")}</div>`;
+  let html = "";
   let leer = true;
   for (const k of ["ueber", "heute", "morgen", "woche", "spaeter"]) {
     if (!g[k].length) continue;
@@ -150,12 +159,11 @@ function render(module) {
   ziel.innerHTML = html;
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
-  ziel.querySelectorAll("[data-person]").forEach((b) => b.onclick = () => { LS.set("person", b.dataset.person); render(module); });
 }
 
 // Zahl am App-Symbol und im Fenstertitel: Überfälliges und Heute (aus allen Modulen)
 function abzeichen(module) {
-  const g = module ? gruppen(module, "Alle") : null;
+  const g = module ? gruppen(module) : null;
   const n = g ? g.ueber.length + g.heute.length : 0;
   document.title = (n ? `(${n}) ` : "") + "Rüb-Verwaltung";
   try {
