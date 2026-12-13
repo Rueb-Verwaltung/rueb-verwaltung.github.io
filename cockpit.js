@@ -107,8 +107,10 @@ const SYMBOL = {
   hinweis: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01"/>',
 };
 // Farbe = Person (Peter blau, Jana grün, beide blau-grün); ohne Person Farbe des Moduls (nicht blau/grün)
-const PERSON_FARBE = { "Peter": "#5b9cf5", "Jana": "#4cc38a", "Peter & Jana": "linear-gradient(135deg,#5b9cf5,#4cc38a)" };
-const MODUL_FARBE = { realcash: "#a78bfa", "scan-eingang": "#f08c4a", kalender: "#9a9a9a" };
+// Peter blau, Jana grün, beide blau-grün, Kinder gelb, Familie violett, Geburtstage rot, sonst grau
+const PERSON_FARBE = { "Peter": "#5b9cf5", "Jana": "#4cc38a", "Peter & Jana": "linear-gradient(135deg,#5b9cf5,#4cc38a)", "Kinder": "#e5b84b", "Familie": "#a78bfa" };
+const GEBURTSTAG_FARBE = "#ff6b5b";
+const MODUL_FARBE = {};
 const ART_TEXT = { termin: "Termin", aufgabe: "Aufgabe", todo: "Scan-To-Do", zahlung: "Zahlung", hinweis: "Hinweis" };
 function gruppen(module) {
   const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [] };
@@ -129,9 +131,10 @@ function gruppen(module) {
 function zeile(e) {
   const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText].filter(Boolean).map(esc).join(" · ");
   const href = e.link || e.modul.link || "#";
-  const farbe = PERSON_FARBE[e.person] || MODUL_FARBE[e.modul.modul] || "#9a9a9a";
+  const geb = /geburtstag/i.test(e.titel || "");
+  const farbe = geb ? GEBURTSTAG_FARBE : PERSON_FARBE[e.person] || MODUL_FARBE[e.modul.modul] || "#9a9a9a";
   const strich = farbe.startsWith("linear") ? "#5b9cf5" : farbe;
-  const chips = `<span class="chip">${ART_TEXT[e.art] || esc(e.art)}</span>${e.bereich ? `<span class="chip">${esc(e.bereich)}</span>` : ""}${PERSON_FARBE[e.person] ? `<span class="chip chip-person" style="--pf:${farbe}">${esc(e.person)}</span>` : ""}`;
+  const chips = `<span class="chip">${ART_TEXT[e.art] || esc(e.art)}</span>${geb ? `<span class="chip chip-person" style="--pf:${GEBURTSTAG_FARBE}">Geburtstag</span>` : ""}${e.bereich ? `<span class="chip">${esc(e.bereich)}</span>` : ""}${PERSON_FARBE[e.person] ? `<span class="chip chip-person" style="--pf:${PERSON_FARBE[e.person]}">${esc(e.person)}</span>` : ""}`;
   return `<a class="eintrag art-${esc(e.art)}" href="${esc(href)}" style="--bf:${farbe};--bs:${strich}" title="${esc(e.modul.name)}">
     <svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[e.art] || SYMBOL.hinweis}</svg>
     <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}</span><span class="etiketten">${chips}</span></span>
