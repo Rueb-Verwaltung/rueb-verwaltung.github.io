@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <style>
-    /* Startseite der Rüb-Apps. Nur Links, keine Anmeldung, keine Daten.
+    /* Startseite der Rüb-Apps: Tagesansicht (liest nur „Rüb Cockpit/*.json“) und Links zu den Modulen.
        Jedes Modul ist eine eigene App mit eigenem Repo und eigenen Daten. */
     @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fonts/barlow-500.woff2") format("woff2"); }
     @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-600.woff2") format("woff2"); }
@@ -47,6 +47,31 @@
     .text { flex: 1; min-width: 0; }
     .name { display: block; font-size: 17px; font-weight: 600; }
     .zweck { display: block; color: var(--text-2); font-size: 14px; }
+    #tag { margin: 0 0 22px; }
+    .gruppe { margin: 0 0 14px; }
+    .gruppe h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    .gruppe h2 span { margin-left: 6px; font-weight: 500; }
+    .g-ueber h2 { color: #ff8a7a; }
+    a.eintrag { display: flex; gap: 12px; align-items: baseline; padding: 11px 14px; margin: 0 0 6px;
+      background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; color: inherit; text-decoration: none; }
+    a.eintrag:active { background: var(--flaeche-2); }
+    .e-modul { flex: none; width: 74px; font-size: 12px; color: var(--text-2); }
+    .e-text { flex: 1; min-width: 0; }
+    .e-sub { display: block; font-size: 13px; color: var(--text-2); }
+    .g-ueber .e-sub { color: #ff8a7a; }
+    .art-hinweis .e-text { color: #f5c76b; }
+    .filter { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; }
+    .filter button { flex: 1; padding: 8px; border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+    .filter button.an { background: var(--flaeche-2); color: var(--text); }
+    .mehr { width: 100%; padding: 10px; border: 1px dashed var(--linie); border-radius: 12px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+    .knopf { padding: 12px 18px; border: 0; border-radius: 12px; background: var(--akzent); color: var(--grund); font: 600 15px var(--schrift); cursor: pointer; }
+    .tag-leer { padding: 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .tag-leer p { margin: 0 0 12px; color: var(--text-2); }
+    .leise { color: var(--text-2); }
+    .fehler { color: #ff8a7a; }
+    .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
+    .stand .alt { color: #f5c76b; }
+    .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     .pfeil { width: 18px; height: 18px; fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
   </style>
 </head>
@@ -57,6 +82,9 @@
       <h1>Rüb</h1>
     </header>
 
+    <section id="tag" aria-label="Tagesansicht"></section>
+
+    <h2 class="titel-module">Module</h2>
     <nav class="module" aria-label="Apps">
       <a class="modul" href="realcash/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
@@ -75,5 +103,6 @@
       </a>
     </nav>
   </main>
+  <script src="cockpit.js?v=1"></script>
 </body>
 </html>
