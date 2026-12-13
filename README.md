@@ -19,7 +19,7 @@ Jedes Modul schreibt seine eigene Datei, z. B. `Rüb Cockpit/kalender.json`. For
 { "format": "rueb-cockpit", "version": 1, "modul": "kalender", "name": "Kalender",
   "link": "https://rueb-verwaltung.github.io/kalender/", "stand": "2026-12-13T20:00:00Z",
   "eintraege": [ { "id": "…", "art": "aufgabe|termin|todo|zahlung|hinweis", "titel": "…",
-                   "datum": "JJJJ-MM-TT", "bis": "JJJJ-MM-TT", "zeit": "HH:MM", "person": "Peter",
+                   "datum": "JJJJ-MM-TT", "bis": "JJJJ-MM-TT", "zeit": "HH:MM", "erinnerung": "JJJJ-MM-TTTHH:MM:SSZ", "person": "Peter",
                    "bereich": "…", "betragText": "−212,00 €", "link": "…" } ] }
 ```
 
