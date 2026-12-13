@@ -153,16 +153,36 @@ function render(module) {
   ziel.querySelectorAll("[data-person]").forEach((b) => b.onclick = () => { LS.set("person", b.dataset.person); render(module); });
 }
 
+// Zahl am App-Symbol und im Fenstertitel: Überfälliges und Heute (aus allen Modulen)
+function abzeichen(module) {
+  const g = module ? gruppen(module, "Alle") : null;
+  const n = g ? g.ueber.length + g.heute.length : 0;
+  document.title = (n ? `(${n}) ` : "") + "Rüb-Verwaltung";
+  try {
+    if (n && navigator.setAppBadge) navigator.setAppBadge(n);
+    else if (navigator.clearAppBadge) navigator.clearAppBadge();
+  } catch {}
+}
+
+// Beim Zurückkehren in die App neu laden (höchstens alle 2 Minuten)
+let geladenUm = 0;
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || Date.now() - geladenUm < 120000 || !LS.get("token", null)) return;
+  try { const m = await cockpitLaden(); geladenUm = Date.now(); if (m) { LS.set("cache", m); render(m); abzeichen(m); } } catch {}
+});
+
 async function start() {
   const ziel = $("#tag");
   try {
     await AUTH.rueckkehr();
     const vorher = LS.get("cache", null);
-    if (vorher && (await AUTH.token())) render(vorher);
+    if (vorher && (await AUTH.token())) { render(vorher); abzeichen(vorher); }
     else ziel.innerHTML = `<p class="leise">Lade …</p>`;
     const module = await cockpitLaden();
     if (module) LS.set("cache", module);
+    geladenUm = Date.now();
     render(module);
+    abzeichen(module);
   } catch (e) {
     ziel.innerHTML = `<p class="fehler">Tagesansicht nicht verfügbar: ${esc(e.message || e)}</p><button class="knopf" id="anmelden">Erneut anmelden</button>`;
     $("#anmelden").onclick = () => AUTH.anmelden();
