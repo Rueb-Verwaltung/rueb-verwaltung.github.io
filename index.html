@@ -90,6 +90,16 @@
     .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
     .stand .alt { color: #f5c76b; }
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    /* Ausbauplan */
+    .ausbau { margin: 18px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .ausbau summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+    .ausbau summary span, .ausbau h3 span { font-weight: 400; color: var(--text-2); font-size: 14px; margin-left: 6px; }
+    .ausbau h3 { font-size: 15px; margin: 16px 0 6px; }
+    .ausbau ol, .ausbau-faellig { margin: 0; padding-left: 22px; }
+    .ausbau li, .ausbau-faellig li { margin: 0 0 8px; }
+    .ausbau-faellig { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); padding: 12px 14px 4px 34px; }
+    .ab-titel { display: block; }
+    .ab-naechste { margin: 12px 0 0; }
     .einrichtung { margin: 26px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .einrichtung summary { cursor: pointer; font-weight: 600; }
     .einrichtung p { color: var(--text-2); font-size: 14px; }
@@ -148,6 +158,6 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=7"></script>
+  <script src="cockpit.js?v=8"></script>
 </body>
 </html>

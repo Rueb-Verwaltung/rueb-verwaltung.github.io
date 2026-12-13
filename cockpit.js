@@ -89,6 +89,7 @@ async function cockpitLaden() {
   const module = await Promise.all(dateien.map(async (f) => {
     try {
       const j = await (await fetch(f["@microsoft.graph.downloadUrl"])).json();
+      if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return j;
       return j && j.format === "rueb-cockpit" && Array.isArray(j.eintraege) ? j : null;
     } catch { return null; }
   }));
@@ -113,9 +114,10 @@ const PERSON_FARBE = { "Peter": "var(--p-peter)", "Jana": "var(--p-jana)", "Pete
 const GEBURTSTAG_FARBE = "var(--p-geb)";
 const MODUL_FARBE = {};
 const ART_TEXT = { termin: "Termin", aufgabe: "Aufgabe", todo: "Scan-To-Do", zahlung: "Zahlung", hinweis: "Hinweis" };
+const istModul = (m) => m.format === "rueb-cockpit";
 function gruppen(module) {
   const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [] };
-  for (const m of module) for (const e of m.eintraege) {
+  for (const m of module.filter(istModul)) for (const e of m.eintraege) {
     const x = { ...e, modul: m };
     const ende = e.bis || e.datum;
     if (e.datum < h && ERLEDIGBAR.has(e.art)) g.ueber.push(x);
@@ -141,6 +143,22 @@ function zeile(e) {
     <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}</span><span class="etiketten">${chips}</span></span>
   </a>`;
 }
+/* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
+   Fällige Wiedervorlagen stehen oben, der ganze Plan aufklappbar unten. */
+const WER_TEXT = { Sie: "Ihre Schritte", Entscheidung: "Zu entscheiden", Claude: "Baut Claude" };
+function ausbauHtml(a) {
+  if (!a) return "";
+  const h = heute(), offen = a.punkte.filter((p) => p.status !== "erledigt");
+  if (!offen.length) return "";
+  const faellig = offen.filter((p) => p.wiedervorlage && p.wiedervorlage <= h);
+  const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
+  const gruppe = (w) => { const l = offen.filter((p) => p.wer === w); return l.length ? `<h3>${WER_TEXT[w]} <span>${l.length}</span></h3><ol>${l.map(punkt).join("")}</ol>` : ""; };
+  return `${faellig.length ? `<section class="gruppe g-ausbau"><h2>Ausbauplan · jetzt dran <span>${faellig.length}</span></h2><ol class="ausbau-faellig">${faellig.map(punkt).join("")}</ol></section>` : ""}
+  <details class="ausbau"><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
+    ${a.naechste ? `<p class="ab-naechste"><b>Nächster Schritt:</b> ${esc(a.naechste)}</p>` : ""}
+    ${["Sie", "Entscheidung", "Claude"].map(gruppe).join("")}
+  </details>`;
+}
 function render(module) {
   const ziel = $("#tag");
   if (module === null) {
@@ -149,9 +167,11 @@ function render(module) {
     $("#anmelden").onclick = () => AUTH.anmelden();
     return;
   }
+  const ausbau = module.find((m) => m.format === "rueb-ausbau");
+  module = module.filter(istModul);
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen", woche: "Nächste 7 Tage", spaeter: "Bis 14 Tage" };
-  let html = "";
+  let html = ausbauHtml(ausbau).split("<details")[0];
   let leer = true;
   for (const k of ["ueber", "heute", "morgen", "woche", "spaeter"]) {
     if (!g[k].length) continue;
@@ -163,6 +183,8 @@ function render(module) {
   if (leer) html += `<p class="leise">${module.length ? "Nichts fällig in den nächsten 14 Tagen." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const alt = (m) => Date.now() - new Date(m.stand) > 2 * 864e5;
   html += `<p class="stand">${module.map((m) => `<span class="${alt(m) ? "alt" : ""}">${esc(m.name)}: Stand ${esc(zeitDe(m.stand))}${alt(m) ? " – bitte Modul öffnen" : ""}</span>`).join("")}</p>`;
+  const plan = ausbauHtml(ausbau);
+  if (plan.includes("<details")) html += "<details" + plan.split("<details")[1];
   ziel.innerHTML = html;
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };

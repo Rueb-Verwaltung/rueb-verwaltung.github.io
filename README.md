@@ -25,6 +25,10 @@ Jedes Modul schreibt seine eigene Datei, z. B. `Rüb Cockpit/kalender.json`. For
 
 Fehlt eine Datei, fehlt nur dieses Modul in der Ansicht. Die Module bleiben dadurch voneinander unabhängig.
 
+## Ausbauplan
+
+`Rüb Cockpit/ausbau.json` (Format `rueb-ausbau` 1: `naechste`, `punkte[]` mit `id`, `titel`, `wer` = Sie/Entscheidung/Claude, `status`, `wiedervorlage`, `notiz`). Fällige Wiedervorlagen stehen oben, der ganze Plan aufklappbar unten.
+
 ## Design
 
 Farben und Kennzeichnung nach der Verbund-Designregel im Kalender-Repo (`DESIGN.md`): Farbe = Person, Rot nur für Überfälliges, keine Seitenstreifen, hell/dunkel nach System.
