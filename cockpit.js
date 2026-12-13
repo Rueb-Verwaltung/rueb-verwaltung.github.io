@@ -106,8 +106,10 @@ const SYMBOL = {
   zahlung: '<path d="M16.5 7.5a5.5 5.5 0 1 0 0 9M5 10.5h8M5 13.5h8"/>',
   hinweis: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01"/>',
 };
-const MODUL_FARBE = { realcash: "#a78bfa", "scan-eingang": "#3cc7c7", kalender: "#9a9a9a" };
-const personKurz = (p) => p === "Peter & Jana" ? "P+J" : p === "Peter" ? "P" : p === "Jana" ? "J" : "";
+// Farbe = Person (Peter blau, Jana grün, beide blau-grün); ohne Person Farbe des Moduls (nicht blau/grün)
+const PERSON_FARBE = { "Peter": "#5b9cf5", "Jana": "#4cc38a", "Peter & Jana": "linear-gradient(135deg,#5b9cf5,#4cc38a)" };
+const MODUL_FARBE = { realcash: "#a78bfa", "scan-eingang": "#f08c4a", kalender: "#9a9a9a" };
+const ART_TEXT = { termin: "Termin", aufgabe: "Aufgabe", todo: "Scan-To-Do", zahlung: "Zahlung", hinweis: "Hinweis" };
 function gruppen(module) {
   const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [] };
   for (const m of module) for (const e of m.eintraege) {
@@ -125,13 +127,14 @@ function gruppen(module) {
   return g;
 }
 function zeile(e) {
-  const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText, e.bereich].filter(Boolean).map(esc).join(" · ");
+  const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText].filter(Boolean).map(esc).join(" · ");
   const href = e.link || e.modul.link || "#";
-  const farbe = /^#[0-9a-f]{6}$/i.test(e.farbe || "") ? e.farbe : MODUL_FARBE[e.modul.modul] || "#9a9a9a";
-  const kurz = personKurz(e.person);
-  return `<a class="eintrag art-${esc(e.art)}" href="${esc(href)}" style="--bf:${farbe}" title="${esc(e.modul.name)}">
-    <svg class="e-symbol" viewBox="0 0 24 24" aria-label="${esc(e.art)}">${SYMBOL[e.art] || SYMBOL.hinweis}</svg>
-    <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}${kurz ? ` <span class="chip">${kurz}</span>` : ""}</span></span>
+  const farbe = PERSON_FARBE[e.person] || MODUL_FARBE[e.modul.modul] || "#9a9a9a";
+  const strich = farbe.startsWith("linear") ? "#5b9cf5" : farbe;
+  const chips = `<span class="chip">${ART_TEXT[e.art] || esc(e.art)}</span>${e.bereich ? `<span class="chip">${esc(e.bereich)}</span>` : ""}${PERSON_FARBE[e.person] ? `<span class="chip chip-person" style="--pf:${farbe}">${esc(e.person)}</span>` : ""}`;
+  return `<a class="eintrag art-${esc(e.art)}" href="${esc(href)}" style="--bf:${farbe};--bs:${strich}" title="${esc(e.modul.name)}">
+    <svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL[e.art] || SYMBOL.hinweis}</svg>
+    <span class="e-text">${esc(e.titel)}<span class="e-sub">${sub}</span><span class="etiketten">${chips}</span></span>
   </a>`;
 }
 function render(module) {

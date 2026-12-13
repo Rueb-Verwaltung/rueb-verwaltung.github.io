@@ -55,9 +55,12 @@
     a.eintrag { position: relative; display: flex; gap: 12px; align-items: center; padding: 11px 14px 11px 16px; margin: 0 0 6px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; color: inherit; text-decoration: none; }
     a.eintrag::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--bf); }
-    .e-symbol { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--bf); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .chip { display: inline-grid; place-items: center; min-width: 22px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px;
-      background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text); font-size: 11px; font-weight: 600; vertical-align: 1px; }
+    .e-symbol { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--bs); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .etiketten { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .chip { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 10px;
+      background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
+    .chip-person { position: relative; padding-left: 16px; color: var(--text); font-weight: 600; }
+    .chip-person::before { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--pf); }
     a.eintrag:active { background: var(--flaeche-2); }
     .e-text { flex: 1; min-width: 0; }
     .e-sub { display: block; font-size: 13px; color: var(--text-2); }
@@ -133,6 +136,6 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=3"></script>
+  <script src="cockpit.js?v=4"></script>
 </body>
 </html>
