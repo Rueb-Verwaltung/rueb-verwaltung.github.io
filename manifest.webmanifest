@@ -26,7 +26,7 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Verwaltung von Peter und Jana Rüb: Tagesansicht, Kalender, Scan-Eingang, Real Cash",
+  "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Scan-Eingang, Real Cash",
   "shortcuts": [
     {
       "name": "Neuer Eintrag per Sprache",
@@ -65,9 +65,33 @@
       ]
     },
     {
+      "name": "Familie",
+      "short_name": "Familie",
+      "url": "familie/#listen",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Aufgaben",
       "short_name": "Aufgaben",
       "url": "kalender/#aufgaben",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Post",
+      "short_name": "Post",
+      "url": "scan-eingang/#post",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -100,5 +124,28 @@
         }
       ]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "scan-eingang/teilen",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "titel",
+      "files": [
+        {
+          "name": "dateien",
+          "accept": [
+            "application/pdf",
+            "image/*",
+            "message/rfc822",
+            ".eml",
+            ".msg",
+            ".pdf",
+            ".docx",
+            ".xlsx"
+          ]
+        }
+      ]
+    }
+  }
 }

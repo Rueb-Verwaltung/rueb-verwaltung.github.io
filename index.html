@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rüb-Verwaltung">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="manifest" href="manifest.webmanifest?v=4">
+  <link rel="manifest" href="manifest.webmanifest?v=5">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <style>
@@ -95,6 +95,12 @@
     .reiter a { flex: 1; text-align: center; min-height: 40px; line-height: 40px; border-radius: 999px; color: var(--text-2); text-decoration: none; font-weight: 600; }
     .reiter a[aria-current="page"] { background: var(--akzent); color: var(--grund); }
     .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    .installieren { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--marke, var(--akzent)); }
+    .installieren[hidden] { display: none; }
+    .inst-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+    .inst-text span { color: var(--text-2); font-size: 13px; }
+    .knopf-inst { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; font: inherit; font-weight: 600; background: var(--text); color: var(--grund); cursor: pointer; }
+    body.ansicht-ki .installieren,
     body.ansicht-ki #tag, body.ansicht-ki .titel-module, body.ansicht-ki .module, body.ansicht-ki .einrichtung { display: none; }
     body:not(.ansicht-ki) #ki { display: none; }
     .ki-karte { padding: 16px; margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
@@ -147,6 +153,11 @@
     <section id="tag" aria-label="Tagesansicht"></section>
     <section id="ki" aria-label="KI: Sprechen, Ausbauplan, Gedächtnis"></section>
 
+    <div class="installieren" id="installieren" hidden>
+      <div class="inst-text"><b>Als App installieren</b><span id="inst-hinweis">Eigenes Symbol auf dem Startbildschirm, Teilen-Menü für Scans.</span></div>
+      <button type="button" class="knopf-inst" id="inst-knopf">Installieren</button>
+    </div>
+
     <h2 class="titel-module">Module</h2>
     <nav class="module" aria-label="Apps">
       <a class="modul" href="realcash/">
@@ -164,7 +175,18 @@
         <span class="text"><span class="name">Kalender</span><span class="zweck">Termine und Aufgaben</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
+      <a class="modul" href="familie/">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4zM9.5 20v-4.5a2.5 2.5 0 0 1 5 0V20"/></svg></span>
+        <span class="text"><span class="name">Familie</span><span class="zweck">Listen, Routinen, Verträge, Haus, Wiki</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <a class="modul" href="https://vault.bitwarden.eu/" target="_blank" rel="noopener">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10.5h12V20H6zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5"/></svg></span>
+        <span class="text"><span class="name">Passwörter</span><span class="zweck">Bitwarden (EU-Server) · eigene App</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
     </nav>
+
 
     <details class="einrichtung">
       <summary>Einrichtung</summary>
@@ -175,6 +197,7 @@
         <li><a href="https://make.powerautomate.com/" target="_blank" rel="noopener">Power Automate · Flows (Monatssicherung, Morgenhinweis)</a></li>
         <li><a href="https://www.office.com/launch/onedrive" target="_blank" rel="noopener">OneDrive · Daten, „Rüb Cockpit“, „Rüb Sicherung“</a></li>
         <li><a href="https://github.com/Rueb-Verwaltung" target="_blank" rel="noopener">GitHub · Code der Module</a></li>
+        <li><a href="https://bitwarden.com/de-de/help/" target="_blank" rel="noopener">Bitwarden · Hilfe (Familienorganisation, Notfallzugriff)</a></li>
       </ul>
       <p>In Entra unter „Single-Page-Webanwendung“ müssen genau diese Adressen stehen (mit Schrägstrich am Ende):</p>
       <ul class="adressen">
@@ -182,10 +205,24 @@
         <li><code>https://rueb-verwaltung.github.io/realcash/</code></li>
         <li><code>https://rueb-verwaltung.github.io/scan-eingang/</code></li>
         <li><code>https://rueb-verwaltung.github.io/kalender/</code></li>
+        <li><code>https://rueb-verwaltung.github.io/familie/</code></li>
       </ul>
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=9"></script>
+  <script src="cockpit.js?v=10"></script>
+  <script>
+    // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
+    (function () {
+      var box = document.getElementById("installieren"), knopf = document.getElementById("inst-knopf"), hinweis = document.getElementById("inst-hinweis"), aufruf = null;
+      var installiert = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      if (installiert) return;
+      addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); aufruf = e; box.hidden = false; });
+      addEventListener("appinstalled", function () { box.hidden = true; });
+      if (/iphone|ipad|ipod/i.test(navigator.userAgent)) { box.hidden = false; knopf.hidden = true; hinweis.textContent = "In Safari unten auf Teilen tippen, dann „Zum Home-Bildschirm“."; }
+      knopf.addEventListener("click", function () { if (!aufruf) return; aufruf.prompt(); aufruf.userChoice.then(function () { aufruf = null; box.hidden = true; }); });
+    })();
+    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  </script>
 </body>
 </html>

@@ -32,3 +32,28 @@ Fehlt eine Datei, fehlt nur dieses Modul in der Ansicht. Die Module bleiben dadu
 ## Design
 
 Farben und Kennzeichnung nach der Verbund-Designregel im Kalender-Repo (`DESIGN.md`): Farbe = Person, Rot nur für Überfälliges, keine Seitenstreifen, hell/dunkel nach System.
+
+## Vorschläge (Format „rueb-vorschlag“ 1)
+
+Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordner. Das Modul zeigt sie als Karte; übernommen wird nur per Knopf, danach löscht das Modul die Datei.
+
+```json
+{ "format": "rueb-vorschlag", "version": 1, "sammlung": "routinen", "von": "Claude", "titel": "Aus Routinen.docx", "eintraege": [ { "text": "10 Min Stille", "wann": "taeglich", "zeit": "morgen" } ] }
+```
+
+| Eingang | sammlung | Felder je Eintrag |
+|---|---|---|
+| `Kalender App/Eingang` | `eintraege` | titel, datum, zeit, person, bereich, notiz, mitHaken (false = Termin) |
+| `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `darlehen`, `zaehler`, `fristen`, `tagebuch`, `maengel`, `wiki` | wie im Modul |
+
+## Familie (`/familie/`)
+
+Listen, Routinen (täglich, Wochentag, erste 2 Arbeitstage im Monat), Verträge mit errechnetem Kündigungstermin, Darlehen, Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+
+## Teilen-Menü
+
+Die installierte App erscheint im Teilen-Menü (Android/Chrome). Geteilte Dateien gehen an `scan-eingang/teilen`; der Service Worker (`sw.js` bzw. `scan-eingang/sw.js`, Logik in `scan-eingang/teilen-sw.js`) legt sie kurz im Browser-Cache ab, der Scan-Eingang lädt sie nach der Anmeldung nach `Scans` hoch. iPhone: Safari bietet Teilen-Ziele für Web-Apps nicht an.
+
+## Passwörter
+
+Bewusst kein eigener Passwortmanager im Verbund (öffentlicher Code, kein Sicherheitsaudit, kein Autofill). Empfehlung: Bitwarden Families auf dem EU-Server (`vault.bitwarden.eu`), Notfallzugriff gegenseitig für Peter und Jana. Die Startseite verlinkt nur.
