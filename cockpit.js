@@ -107,9 +107,9 @@ const SYMBOL = {
   hinweis: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01"/>',
 };
 // Farbe = Person (Peter blau, Jana grün, beide blau-grün); ohne Person Farbe des Moduls (nicht blau/grün)
-// Peter blau, Jana grün, beide blau-grün, Kinder gelb, Familie violett, Geburtstage rot, sonst grau
+// Peter blau, Jana grün, beide blau-grün, Kinder gelb, Familie violett, Geburtstage pink, Rot nur für Überfälliges
 const PERSON_FARBE = { "Peter": "#5b9cf5", "Jana": "#4cc38a", "Peter & Jana": "linear-gradient(135deg,#5b9cf5,#4cc38a)", "Kinder": "#e5b84b", "Familie": "#a78bfa" };
-const GEBURTSTAG_FARBE = "#ff6b5b";
+const GEBURTSTAG_FARBE = "#ec5fb0";
 const MODUL_FARBE = {};
 const ART_TEXT = { termin: "Termin", aufgabe: "Aufgabe", todo: "Scan-To-Do", zahlung: "Zahlung", hinweis: "Hinweis" };
 function gruppen(module) {
