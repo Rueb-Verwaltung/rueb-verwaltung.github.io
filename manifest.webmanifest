@@ -29,6 +29,30 @@
   "description": "Verwaltung von Peter und Jana Rüb: Tagesansicht, Kalender, Scan-Eingang, Real Cash",
   "shortcuts": [
     {
+      "name": "Neuer Eintrag per Sprache",
+      "short_name": "Sprechen",
+      "url": "kalender/#sprechen",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "KI und Ausbauplan",
+      "short_name": "KI",
+      "url": "./#ki",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Kalender",
       "short_name": "Kalender",
       "url": "kalender/#kalender",

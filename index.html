@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rüb-Verwaltung">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="manifest" href="manifest.webmanifest?v=3">
+  <link rel="manifest" href="manifest.webmanifest?v=4">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <style>
@@ -90,6 +90,28 @@
     .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
     .stand .alt { color: #f5c76b; }
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    /* Reiter Heute / KI */
+    .reiter { display: flex; gap: 4px; padding: 4px; margin: 0 0 18px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 999px; }
+    .reiter a { flex: 1; text-align: center; min-height: 40px; line-height: 40px; border-radius: 999px; color: var(--text-2); text-decoration: none; font-weight: 600; }
+    .reiter a[aria-current="page"] { background: var(--akzent); color: var(--grund); }
+    .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    body.ansicht-ki #tag, body.ansicht-ki .titel-module, body.ansicht-ki .module, body.ansicht-ki .einrichtung { display: none; }
+    body:not(.ansicht-ki) #ki { display: none; }
+    .ki-karte { padding: 16px; margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .ki-karte h2 { font-size: 17px; margin: 0 0 6px; }
+    .ki-karte p { margin: 0 0 12px; color: var(--text-2); }
+    .ki-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ki-knoepfe .knopf { flex: 1 1 140px; text-align: center; text-decoration: none; }
+    .md h1 { font-size: 18px; margin: 4px 0 10px; } .md h2 { font-size: 16px; margin: 16px 0 6px; } .md h3 { font-size: 15px; margin: 12px 0 4px; }
+    .md p, .md li { color: var(--text); font-size: 15px; } .md ul, .md ol { padding-left: 20px; margin: 0 0 8px; } .md p { margin: 0 0 8px; }
+    .md code { font-size: 13px; background: var(--flaeche-2); padding: 1px 4px; border-radius: 4px; }
+    .gedaechtnis details { border-top: 1px solid var(--linie); padding: 12px 0; }
+    .gedaechtnis summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+    .gedaechtnis summary span { font-weight: 400; color: var(--text-2); font-size: 14px; margin-left: 6px; }
+    .gedaechtnis .sitzungen { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+    .gedaechtnis .sitzungen a { color: var(--text-2); }
+    .ki-karte .ausbau { margin: 0; padding: 0; border: 0; background: none; }
+    .ab-chip { display: inline-block; font-size: 12px; color: var(--text-2); border: 1px solid var(--linie); border-radius: 99px; padding: 0 7px; margin: 2px 4px 0 0; }
     /* Ausbauplan */
     .ausbau { margin: 18px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .ausbau summary { cursor: pointer; font-weight: 600; min-height: 28px; }
@@ -117,7 +139,13 @@
       <h1>Rüb-Verwaltung</h1>
     </header>
 
+    <nav class="reiter" aria-label="Ansicht">
+      <a href="#heute" data-ansicht="heute">Heute</a>
+      <a href="#ki" data-ansicht="ki">KI</a>
+    </nav>
+
     <section id="tag" aria-label="Tagesansicht"></section>
+    <section id="ki" aria-label="KI: Sprechen, Ausbauplan, Gedächtnis"></section>
 
     <h2 class="titel-module">Module</h2>
     <nav class="module" aria-label="Apps">
@@ -158,6 +186,6 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=8"></script>
+  <script src="cockpit.js?v=9"></script>
 </body>
 </html>

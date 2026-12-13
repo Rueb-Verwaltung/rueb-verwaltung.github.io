@@ -151,7 +151,7 @@ function ausbauHtml(a) {
   const h = heute(), offen = a.punkte.filter((p) => p.status !== "erledigt");
   if (!offen.length) return "";
   const faellig = offen.filter((p) => p.wiedervorlage && p.wiedervorlage <= h);
-  const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
+  const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.modul || p.art ? `<span>${[p.modul, p.art].filter(Boolean).map((c) => `<span class="ab-chip">${esc(c)}</span>`).join("")}</span>` : ""}${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
   const gruppe = (w) => { const l = offen.filter((p) => p.wer === w); return l.length ? `<h3>${WER_TEXT[w]} <span>${l.length}</span></h3><ol>${l.map(punkt).join("")}</ol>` : ""; };
   return `${faellig.length ? `<section class="gruppe g-ausbau"><h2>Ausbauplan · jetzt dran <span>${faellig.length}</span></h2><ol class="ausbau-faellig">${faellig.map(punkt).join("")}</ol></section>` : ""}
   <details class="ausbau"><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
@@ -159,6 +159,88 @@ function ausbauHtml(a) {
     ${["Sie", "Entscheidung", "Claude"].map(gruppe).join("")}
   </details>`;
 }
+/* ---------- Bereich KI: Sprechen, Claude, Ausbauplan, Projektgedächtnis (nur lesen) ---------- */
+let AUSBAU = null, GEDAECHTNIS = null;
+const GEDAECHTNIS_ORDNER = "KI-Gedächtnis";
+async function graphJson(url) {
+  const tok = await AUTH.token();
+  if (!tok) return null;
+  const res = await fetch(url, { headers: { Authorization: "Bearer " + tok } });
+  if (!res.ok) return null;
+  return res.json();
+}
+const pfadTeile = (p) => p.split("/").map(encodeURIComponent).join("/");
+async function textLaden(pfad) {
+  const m = await graphJson(`${GRAPH}/root:/${pfadTeile(pfad)}?$select=name,@microsoft.graph.downloadUrl`);
+  if (!m?.["@microsoft.graph.downloadUrl"]) return null;
+  return (await fetch(m["@microsoft.graph.downloadUrl"])).text();
+}
+// Kleines Markdown: Überschriften, Listen, fett, Code; alles vorher maskiert
+function md(text) {
+  const inl = (z) => esc(z).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  let html = "", liste = "";
+  const zu = () => { if (liste) { html += `</${liste}>`; liste = ""; } };
+  for (const roh of String(text || "").split(/\r?\n/)) {
+    const z = roh.trimEnd();
+    let m;
+    if ((m = /^(#{1,3})\s+(.*)$/.exec(z))) { zu(); html += `<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`; }
+    else if ((m = /^\s*[-*•]\s+(.*)$/.exec(z))) { if (liste !== "ul") { zu(); html += "<ul>"; liste = "ul"; } html += `<li>${inl(m[1])}</li>`; }
+    else if ((m = /^\s*\d+\.\s+(.*)$/.exec(z))) { if (liste !== "ol") { zu(); html += "<ol>"; liste = "ol"; } html += `<li>${inl(m[1])}</li>`; }
+    else if (!z.trim()) zu();
+    else { zu(); html += `<p>${inl(z)}</p>`; }
+  }
+  zu();
+  return html;
+}
+async function gedaechtnisLaden() {
+  const j = await graphJson(`${GRAPH}/root:/${pfadTeile(GEDAECHTNIS_ORDNER)}:/children?$select=name,folder,file,webUrl&$top=100`);
+  const v = j?.value || [];
+  GEDAECHTNIS = { projekte: v.filter((x) => x.folder).sort((a, b) => a.name.localeCompare(b.name, "de")), dateien: v.filter((x) => x.file && /\.md$/i.test(x.name)).sort((a, b) => b.name.localeCompare(a.name)) };
+  kiRender();
+}
+function kiRender() {
+  const ziel = $("#ki");
+  if (!ziel) return;
+  const plan = ausbauHtml(AUSBAU);
+  const g = GEDAECHTNIS;
+  ziel.innerHTML = `
+  <div class="ki-karte">
+    <h2>Eintragen per Sprache</h2>
+    <p>Mikrofon antippen und sagen, zum Beispiel „Morgen 10 Uhr Zahnarzt für Jana“. Datum, Uhrzeit, Person und Wiederholung werden erkannt, Sie prüfen und sichern.</p>
+    <div class="ki-knoepfe"><a class="knopf primaer" href="kalender/#sprechen">Neuer Eintrag per Sprache</a><a class="knopf" href="https://claude.ai/new" target="_blank" rel="noopener">Mit Claude besprechen</a></div>
+  </div>
+  ${plan ? `<div class="ki-karte">${plan.replace("<details class=\"ausbau\">", "<details class=\"ausbau\" open>")}</div>` : `<div class="ki-karte"><h2>Ausbauplan</h2><p>Noch nicht geladen.</p></div>`}
+  <div class="ki-karte gedaechtnis">
+    <h2>Projektgedächtnis</h2>
+    <p>Was Claude sich merkt: Stand, Regeln und offene Punkte je Projekt (OneDrive „${GEDAECHTNIS_ORDNER}“, nur lesen).</p>
+    ${!g ? `<p>Wird geladen …</p>` : `${g.projekte.map((p) => `<details data-projekt="${esc(p.name)}"><summary>${esc(p.name)}</summary><div class="md">Wird geladen …</div></details>`).join("")}
+      ${g.dateien.length ? `<details data-dateien><summary>Entscheidungen <span>${g.dateien.length}</span></summary>${g.dateien.map((d) => `<details data-datei="${esc(d.name)}"><summary>${esc(d.name.replace(/\.md$/i, ""))}</summary><div class="md">Wird geladen …</div></details>`).join("")}</details>` : ""}`}
+  </div>`;
+  ziel.querySelectorAll("details[data-projekt]").forEach((d) => d.addEventListener("toggle", async () => {
+    if (!d.open || d.dataset.geladen) return;
+    d.dataset.geladen = "1";
+    const name = d.dataset.projekt, box = d.querySelector(".md");
+    const [index, liste] = await Promise.all([textLaden(`${GEDAECHTNIS_ORDNER}/${name}/00 Index.md`).catch(() => null),
+      graphJson(`${GRAPH}/root:/${pfadTeile(`${GEDAECHTNIS_ORDNER}/${name}`)}:/children?$select=name,file,webUrl&$top=100`).catch(() => null)]);
+    const sitzungen = (liste?.value || []).filter((x) => x.file && x.name !== "00 Index.md").sort((a, b) => b.name.localeCompare(a.name));
+    box.innerHTML = (index ? md(index) : "<p>Kein Index vorhanden.</p>") +
+      (sitzungen.length ? `<h3>Dateien</h3><ul class="sitzungen">${sitzungen.map((x) => `<li><a href="${esc(x.webUrl)}" target="_blank" rel="noopener">${esc(x.name)}</a></li>`).join("")}</ul>` : "");
+  }));
+  ziel.querySelectorAll("details[data-datei]").forEach((d) => d.addEventListener("toggle", async () => {
+    if (!d.open || d.dataset.geladen) return;
+    d.dataset.geladen = "1";
+    const t = await textLaden(`${GEDAECHTNIS_ORDNER}/${d.dataset.datei}`).catch(() => null);
+    d.querySelector(".md").innerHTML = t ? md(t) : "<p>Konnte nicht geladen werden.</p>";
+  }));
+}
+function ansicht() {
+  const ki = location.hash === "#ki";
+  document.body.classList.toggle("ansicht-ki", ki);
+  document.querySelectorAll(".reiter a").forEach((a) => a.setAttribute("aria-current", (a.dataset.ansicht === "ki") === ki ? "page" : "false"));
+  if (ki) { kiRender(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
+}
+addEventListener("hashchange", ansicht);
+
 function render(module) {
   const ziel = $("#tag");
   if (module === null) {
@@ -183,8 +265,8 @@ function render(module) {
   if (leer) html += `<p class="leise">${module.length ? "Nichts fällig in den nächsten 14 Tagen." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const alt = (m) => Date.now() - new Date(m.stand) > 2 * 864e5;
   html += `<p class="stand">${module.map((m) => `<span class="${alt(m) ? "alt" : ""}">${esc(m.name)}: Stand ${esc(zeitDe(m.stand))}${alt(m) ? " – bitte Modul öffnen" : ""}</span>`).join("")}</p>`;
-  const plan = ausbauHtml(ausbau);
-  if (plan.includes("<details")) html += "<details" + plan.split("<details")[1];
+  AUSBAU = ausbau;
+  if (document.body.classList.contains("ansicht-ki")) kiRender();
   ziel.innerHTML = html;
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
@@ -225,4 +307,5 @@ async function start() {
     $("#anmelden").onclick = () => AUTH.anmelden();
   }
 }
+ansicht();
 start();
