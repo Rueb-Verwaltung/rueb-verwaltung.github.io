@@ -24,3 +24,7 @@ Jedes Modul schreibt seine eigene Datei, z. B. `Rüb Cockpit/kalender.json`. For
 ```
 
 Fehlt eine Datei, fehlt nur dieses Modul in der Ansicht. Die Module bleiben dadurch voneinander unabhängig.
+
+## Design
+
+Farben und Kennzeichnung nach der Verbund-Designregel im Kalender-Repo (`DESIGN.md`): Farbe = Person, Rot nur für Überfälliges, keine Seitenstreifen, hell/dunkel nach System.
