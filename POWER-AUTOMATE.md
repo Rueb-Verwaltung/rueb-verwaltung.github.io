@@ -9,6 +9,7 @@ Vorher einmal: App **Power Automate** aufs Handy, mit dem gemeinsamen Konto anme
 | Rüb Morgenhinweis | täglich 06:45 | Push: was heute fällig/überfällig ist |
 | **Rüb Erinnerung** | alle 15 Minuten | Push vor Einträgen mit Uhrzeit |
 | **Rüb Mail-Eingang** | jede neue E-Mail | PDF-Anhänge nach `Scans`, Zeile im Mail-Protokoll |
+| **Rüb Mitteilungen** | neue Datei in `Rüb Cockpit/Meldungen` | Push: neue Aufgabe für den anderen, Kommentar, erledigt |
 
 ---
 
@@ -69,3 +70,21 @@ Ablage: `Scans` (wird vom Scan-Eingang erkannt). Protokoll: `Scans/_Scan-Eingang
 5. Speichern → Testen: sich selbst eine Mail mit PDF schicken.
 
 Nur PDFs werden abgelegt, damit Logos und Newsletter-Bilder nicht im Eingang landen. Fotos oder Mails ohne PDF holen Sie bei Bedarf in der App über „Aus Outlook holen“.
+
+---
+
+## Rüb Mitteilungen (Aufgaben füreinander, Kommentare, erledigt)
+
+Der Kalender legt für jede Meldung eine kleine Datei in `Rüb Cockpit/Meldungen` ab (Format `rueb-meldung` 1: `an`, `von`, `text`, `link`). Der Flow schickt sie als Push und löscht die Datei.
+
+1. **Erstellen → Automatisierter Cloud-Flow**, Name `Rüb Mitteilungen`, Trigger **OneDrive for Business → Wenn eine Datei erstellt wird (nur Eigenschaften)**, Ordner `/Rüb Cockpit/Meldungen`.
+   (Den Ordner legt der Kalender bei der ersten Meldung an. Vorher einmal eine Aufgabe für den anderen anlegen.)
+2. **OneDrive for Business → Dateiinhalt abrufen**, umbenennen in `Meldung`, Datei: dynamischer Inhalt **Bezeichner**, Inhaltstyp ableiten **Nein**.
+3. **Verfassen**, umbenennen in `M`, **fx**: `json(base64ToString(body('Meldung')?['$content']))`
+4. **Benachrichtigungen → Mobile Benachrichtigung an mich senden**
+   - Text **fx**: `concat('Für ', outputs('M')?['an'], ': ', outputs('M')?['text'])`
+   - Link **fx**: `outputs('M')?['link']`, Bezeichnung `Öffnen`
+5. **OneDrive for Business → Datei löschen**, Datei: dynamischer Inhalt **Bezeichner** (aus dem Trigger).
+6. Speichern → Testen: als Peter eine Aufgabe mit Person „Jana“ anlegen.
+
+Grenze: Bei einem gemeinsamen Microsoft-Konto kommt der Push auf **alle** angemeldeten Handys. Darum beginnt der Text mit „Für Jana:“ bzw. „Für Peter:“. Gezielt nur an eine Person geht es erst mit getrennten Konten.
