@@ -1,6 +1,7 @@
 {
-  "name": "Rüb",
-  "short_name": "Rüb",
+  "id": "/",
+  "name": "Rüb-Verwaltung",
+  "short_name": "Rüb-Verwaltung",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
