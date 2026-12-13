@@ -1,0 +1,391 @@
+/* Familie – Oberfläche. Bereiche: Listen · Routinen · Verträge (mit Darlehen) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
+   Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
+   und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
+"use strict";
+
+const VERSION = "0.1";
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
+const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["wiki", "Wiki"]];
+const aktuellerBereich = () => { const h = location.hash.slice(1); return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+const ICH = ["Peter", "Jana"];
+const wer = () => LS.get("ich", "");
+
+/* ---------- Datum ---------- */
+const heute = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const zuDatum = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
+const zuIso = (d) => d.toISOString().slice(0, 10);
+const plusTage = (iso, n) => { const d = zuDatum(iso); d.setUTCDate(d.getUTCDate() + n); return zuIso(d); };
+function plusMonate(iso, n) {
+  const j = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n, t = +iso.slice(8, 10);
+  const jj = j + Math.floor(m / 12), mm = ((m % 12) + 12) % 12, max = new Date(Date.UTC(jj, mm + 1, 0)).getUTCDate();
+  return `${jj}-${String(mm + 1).padStart(2, "0")}-${String(Math.min(t, max)).padStart(2, "0")}`;
+}
+const datumDe = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
+const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const wochentag = (iso) => WT[zuDatum(iso).getUTCDay()];
+const euro = (n) => (isFinite(n) ? n.toLocaleString("de-DE", { style: "currency", currency: "EUR" }) : "");
+const zahl = (s) => { const n = parseFloat(String(s ?? "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
+const PERSON_VAR = { "Peter": "var(--p-peter)", "Jana": "var(--p-jana)", "Peter & Jana": "var(--p-beide)", "Kinder": "var(--p-kinder)", "Familie": "var(--p-familie)" };
+
+/* ---------- Fachlogik ---------- */
+// Routinen: wann = "taeglich" | "mo".."so" | "monatsanfang" (die ersten zwei Arbeitstage im Monat)
+const WT_KURZ = ["so", "mo", "di", "mi", "do", "fr", "sa"];
+const WANN = [["taeglich", "täglich"], ["mo", "montags"], ["di", "dienstags"], ["mi", "mittwochs"], ["do", "donnerstags"], ["fr", "freitags"], ["sa", "samstags"], ["so", "sonntags"], ["monatsanfang", "erste 2 Arbeitstage im Monat"]];
+const TAGESZEIT = [["morgen", "Morgen"], ["tag", "Tagsüber"], ["abend", "Abend"]];
+function ersteArbeitstage(iso) {
+  const aus = []; let d = iso.slice(0, 8) + "01";
+  while (aus.length < 2) { const w = zuDatum(d).getUTCDay(); if (w !== 0 && w !== 6) aus.push(d); d = plusTage(d, 1); }
+  return aus;
+}
+const routineHeute = (r, h = heute()) => r.wann === "taeglich" || r.wann === WT_KURZ[zuDatum(h).getUTCDay()] || (r.wann === "monatsanfang" && ersteArbeitstage(h).includes(h));
+
+// Verträge: Ende der laufenden Laufzeit und letzter Kündigungstag
+function vertragFristen(v, h = heute()) {
+  if (!v.beginn || !v.laufzeit) return {};
+  let ende = plusMonate(v.beginn, +v.laufzeit), i = 0;
+  const verl = +v.verlaengerung || 0;
+  if (!verl) {   // nach der Erstlaufzeit monatlich kündbar (§ 309 Nr. 9 BGB, Verträge ab 01.03.2022)
+    if (ende > plusMonate(h, +v.frist || 0)) return { ende, kuendigenBis: plusMonate(ende, -(+v.frist || 0)) };
+    return { ende: null, kuendigenBis: null, monatlich: true };
+  }
+  while (plusMonate(ende, -(+v.frist || 0)) < h && i++ < 200) ende = plusMonate(ende, verl);
+  return { ende, kuendigenBis: plusMonate(ende, -(+v.frist || 0)) };
+}
+const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
+
+/* ---------- Vorschläge von Claude ---------- */
+const SAMMLUNG_BEREICH = { listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
+const SAMMLUNG_TEXT = { listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
+async function vorschlaegeLaden() {
+  try {
+    const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
+    S.vorschlaege = (await Promise.all(dateien.map(async (f) => {
+      try { const j = await (await fetch(f["@microsoft.graph.downloadUrl"])).json(); return j?.format === "rueb-vorschlag" && SAMMLUNG_BEREICH[j.sammlung] && Array.isArray(j.eintraege) ? { ...j, datei: f.name } : null; } catch { return null; }
+    }))).filter(Boolean);
+  } catch (e) { console.warn("Vorschläge", e); S.vorschlaege = []; }
+}
+function vorschlagHtml(bereich) {
+  return (S.vorschlaege || []).filter((v) => SAMMLUNG_BEREICH[v.sammlung] === bereich).map((v) => `<div class="karte vorschlag">
+    <div class="karte-kopf"><h2>Vorschlag von Claude</h2><span class="neben">${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]}</span></div>
+    <p class="hinweis" style="margin:0 0 10px">${esc(v.titel || "")}</p>
+    <ul class="vorschau-liste">${v.eintraege.slice(0, 8).map((e) => `<li>${esc(e.titel || e.text || e.name || e.bemerkung || "")}</li>`).join("")}${v.eintraege.length > 8 ? `<li>… und ${v.eintraege.length - 8} weitere</li>` : ""}</ul>
+    <div class="knopf-reihe"><button type="button" class="knopf" data-vs-weg="${esc(v.datei)}">Verwerfen</button><button type="button" class="knopf primaer" data-vs-ok="${esc(v.datei)}">Übernehmen</button></div>
+  </div>`).join("");
+}
+async function vorschlagErledigen(datei, uebernehmen) {
+  const v = S.vorschlaege.find((x) => x.datei === datei);
+  if (!v) return;
+  try {
+    if (uebernehmen) await speichern((d) => { d[v.sammlung] = d[v.sammlung] || []; d[v.sammlung].push(...v.eintraege.map((e) => ({ ...e, id: uid() }))); });
+    await OD.loeschen(`${CFG.eingang}/${datei}`).catch(() => {});
+    S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
+    status(uebernehmen ? `${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]} übernommen` : "Vorschlag verworfen");
+    render();
+  } catch (e) { fehler(e); }
+}
+
+/* ---------- Ansichten ---------- */
+function render() {
+  const b = aktuellerBereich();
+  $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === b ? "page" : "false"));
+  $("#titel").textContent = BEREICHE.find(([x]) => x === b)[1];
+  $(".nav").hidden = false; $(".plus").hidden = false;
+  const main = $("#inhalt");
+  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, wiki: viewWiki }[b])();
+  binde(main);
+  const o = (S.daten.routinen || []).filter((r) => routineHeute(r) && r.erledigt !== heute()).length;
+  $("#stand").textContent = o ? `${o} Routinen offen` : "";
+  document.documentElement.style.setProperty("--nav-h", $(".nav").offsetHeight + "px");
+}
+const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
+
+function viewListen() {
+  const l = S.daten.listen;
+  if (!l.length) return leerKarte("Noch keine Liste. Mit + anlegen, zum Beispiel „Einkauf“ oder „Packliste Urlaub“.");
+  return l.map((liste) => {
+    const offen = liste.punkte.filter((p) => !p.erledigt), fertig = liste.punkte.filter((p) => p.erledigt);
+    const zeile = (p) => `<li class="a-zeile"><button type="button" class="haken${p.erledigt ? " an" : ""}" data-punkt="${esc(liste.id)}|${esc(p.id)}" aria-label="„${esc(p.text)}“ ${p.erledigt ? "wieder öffnen" : "abhaken"}"></button>
+      <span class="zeile"><span class="zeile-haupt"><span class="zeile-titel${p.erledigt ? " erledigt" : ""}">${esc(p.text)}</span>${p.von ? `<span class="zeile-sub"><span>${esc(p.von)}</span></span>` : ""}</span></span></li>`;
+    return `<div class="karte">
+      <div class="karte-kopf"><button type="button" class="kopf-knopf" data-liste="${esc(liste.id)}"><h2>${esc(liste.name)}</h2></button><span class="neben">${offen.length} offen</span></div>
+      <ul class="liste">${offen.map(zeile).join("")}${fertig.map(zeile).join("")}</ul>
+      <form class="neu-zeile" data-neu-punkt="${esc(liste.id)}"><input name="t" placeholder="Hinzufügen …" autocomplete="off" enterkeyhint="done"><button class="knopf knopf-klein">+</button></form>
+      ${fertig.length ? `<button type="button" class="knopf knopf-klein" data-aufraeumen="${esc(liste.id)}">${fertig.length} Erledigte entfernen</button>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function viewRoutinen() {
+  const r = S.daten.routinen, h = heute();
+  if (!r.length) return leerKarte("Noch keine Routinen. Mit + anlegen: Was, wann (täglich, montags, Monatsanfang) und Tageszeit.");
+  const jetzt = r.filter((x) => routineHeute(x)), sonst = r.filter((x) => !routineHeute(x));
+  const zeile = (x) => `<li class="a-zeile"><button type="button" class="haken${x.erledigt === h ? " an" : ""}" data-routine="${esc(x.id)}" aria-label="„${esc(x.text)}“ heute erledigt"></button>
+    <button class="zeile" data-routine-bearb="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.erledigt === h ? " erledigt" : ""}">${esc(x.text)}</span>
+    <span class="zeile-sub"><span>${esc(WANN.find(([w]) => w === x.wann)?.[1] || "")}</span>${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
+  const erledigt = jetzt.filter((x) => x.erledigt === h).length;
+  return `${TAGESZEIT.map(([k, t]) => { const l = jetzt.filter((x) => (x.zeit || "tag") === k); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${t}</h2><span class="neben">${l.filter((x) => x.erledigt === h).length}/${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; }).join("")}
+  ${jetzt.length ? `<p class="fuss">Heute ${erledigt} von ${jetzt.length} erledigt. Die Haken gelten nur für heute.</p>` : leerKarte("Heute steht keine Routine an.")}
+  ${sonst.length ? `<details class="karte klapp"><summary class="karte-kopf"><h2>Nicht heute</h2><span class="neben">${sonst.length}</span></summary><ul class="liste">${sonst.map(zeile).join("")}</ul></details>` : ""}`;
+}
+
+function viewGeld() {
+  const h = heute();
+  const v = S.daten.vertraege.map((x) => ({ x, f: vertragFristen(x) })).sort((a, b) => (a.f.kuendigenBis || "9999").localeCompare(b.f.kuendigenBis || "9999"));
+  const summe = S.daten.vertraege.reduce((s, x) => s + proMonat(x), 0);
+  const vz = ({ x, f }) => {
+    const bald = f.kuendigenBis && f.kuendigenBis <= plusTage(h, 30);
+    return `<li><button class="zeile" data-vertrag="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.name)}</span>
+      <span class="zeile-sub">${x.betrag ? `<span>${euro(zahl(x.betrag))} / ${esc({ monat: "Monat", quartal: "Quartal", halbjahr: "Halbjahr", jahr: "Jahr" }[x.intervall] || "Monat")}</span>` : ""}
+      ${f.kuendigenBis ? `<span class="${bald ? "neg" : ""}">kündigen bis ${datumDe(f.kuendigenBis)}</span>` : f.monatlich ? "<span>monatlich kündbar</span>" : x.beginn ? "" : "<span>Laufzeit fehlt</span>"}
+      ${x.kategorie ? `<span class="chip">${esc(x.kategorie)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
+  };
+  const d = S.daten.darlehen;
+  const saldo = {}; for (const x of d) { const k = `${x.richtung === "verliehen" ? "Verliehen an" : "Geliehen von"} ${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
+  return `<div class="karte"><div class="karte-kopf"><h2>Verträge</h2><span class="neben">${euro(summe)} / Monat</span></div>
+    ${v.length ? `<ul class="liste">${v.map(vz).join("")}</ul>` : `<p class="leer">Noch keine Verträge. Mit + anlegen: Versicherung, Strom, Handy, Abos. Die App rechnet aus, bis wann gekündigt werden muss.</p>`}</div>
+  <div class="karte"><div class="karte-kopf"><h2>Darlehen und Leihgaben</h2><span class="neben">${d.length || ""}</span></div>
+    ${Object.keys(saldo).length ? `<div class="feldgruppe" style="margin-bottom:10px">${Object.entries(saldo).map(([k, s]) => `<div class="feld"><span class="lbl">${esc(k)}</span><span class="wert num">${euro(s)}</span></div>`).join("")}</div>` : ""}
+    ${d.length ? `<ul class="liste">${[...d].sort((a, b) => (b.datum || "").localeCompare(a.datum || "")).map((x) => `<li><button class="zeile" data-darlehen="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.bemerkung || "–")}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span><span class="num">${euro(zahl(x.betrag))}</span><span>${esc(x.richtung === "verliehen" ? "an" : "von")} ${esc(x.person || "")}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch nichts eingetragen.</p>`}</div>`;
+}
+
+function viewHaus() {
+  const h = heute(), D = S.daten;
+  const fr = [...D.fristen].filter((x) => !x.erledigt).sort((a, b) => (a.datum || "").localeCompare(b.datum || ""));
+  const ma = [...D.maengel].sort((a, b) => (a.status === "erledigt") - (b.status === "erledigt") || (b.datum || "").localeCompare(a.datum || ""));
+  const foto = (x) => (x.foto ? `<a class="foto-link" href="${esc(x.foto)}" target="_blank" rel="noopener">${ic("foto")}Foto</a>` : "");
+  return `<div class="karte"><div class="karte-kopf"><h2>Fristen</h2><span class="neben">${fr.length || ""}</span></div>
+    ${fr.length ? `<ul class="liste">${fr.map((x) => `<li class="a-zeile"><button type="button" class="haken" data-frist-ok="${esc(x.id)}" aria-label="„${esc(x.titel)}“ erledigt"></button><button class="zeile" data-frist="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span class="${x.datum < h ? "neg" : x.datum <= plusTage(h, 30) ? "bald" : ""}">${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine offenen Fristen (z. B. Nebenkostenabrechnung, Mietanpassung, Wartung).</p>`}</div>
+  <div class="karte"><div class="karte-kopf"><h2>Zähler</h2><span class="neben">${D.zaehler.length || ""}</span></div>
+    ${D.zaehler.length ? `<ul class="liste">${D.zaehler.map((z) => { const l = [...(z.staende || [])].sort((a, b) => b.datum.localeCompare(a.datum)); const v = l[1] && l[0] ? zahl(l[0].wert) - zahl(l[1].wert) : null;
+      return `<li><button class="zeile" data-zaehler="${esc(z.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(z.name)}</span><span class="zeile-sub">${l[0] ? `<span class="num">${esc(l[0].wert)} ${esc(z.einheit || "")}</span><span>${datumDe(l[0].datum)}</span>${v != null ? `<span class="num">+${v.toLocaleString("de-DE")} seit ${datumDe(l[1].datum)}</span>` : ""}` : "<span>noch kein Stand</span>"}${z.objekt ? `<span class="chip">${esc(z.objekt)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`; }).join("")}</ul>` : `<p class="leer">Noch keine Zähler (Strom, Wasser, Gas, PV-Erzeugung).</p>`}</div>
+  <div class="karte"><div class="karte-kopf"><h2>Mängel</h2><span class="neben">${ma.filter((x) => x.status !== "erledigt").length} offen</span></div>
+    ${ma.length ? `<ul class="liste">${ma.map((x) => `<li><button class="zeile" data-mangel="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.status === "erledigt" ? " erledigt" : ""}">${esc(x.titel)}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span>${x.gewerk ? `<span class="chip">${esc(x.gewerk)}</span>` : ""}${x.ort ? `<span>${esc(x.ort)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine Mängel erfasst.</p>`}</div>
+  <div class="karte"><div class="karte-kopf"><h2>Bautagebuch</h2><span class="neben">${D.tagebuch.length || ""}</span></div>
+    ${D.tagebuch.length ? `<ul class="liste">${[...D.tagebuch].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 30).map((x) => `<li><button class="zeile" data-tagebuch="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.text.split("\n")[0].slice(0, 80))}</span><span class="zeile-sub"><span>${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Einträge. Täglich kurz: wer war da, was ist passiert, Foto.</p>`}</div>`;
+}
+
+function md(text) {
+  const inl = (z) => esc(z).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  let html = "", liste = "";
+  const zu = () => { if (liste) { html += `</${liste}>`; liste = ""; } };
+  for (const z of String(text || "").split(/\r?\n/)) {
+    let m;
+    if ((m = /^(#{1,3})\s+(.*)$/.exec(z))) { zu(); html += `<h${m[1].length + 2}>${inl(m[2])}</h${m[1].length + 2}>`; }
+    else if ((m = /^\s*[-*•]\s+(.*)$/.exec(z))) { if (liste !== "ul") { zu(); html += "<ul>"; liste = "ul"; } html += `<li>${inl(m[1])}</li>`; }
+    else if (!z.trim()) zu();
+    else { zu(); html += `<p>${inl(z)}</p>`; }
+  }
+  zu(); return html;
+}
+let offeneSeite = null;
+function viewWiki() {
+  const w = [...S.daten.wiki].sort((a, b) => a.titel.localeCompare(b.titel, "de"));
+  const seite = w.find((x) => x.id === offeneSeite);
+  const einst = `<div class="gruppe"><h2>Dieses Gerät</h2><div class="seg-feld"><span class="lbl">Wer nutzt dieses Gerät?</span><div class="segment" id="m-ich">${ICH.map((p) => `<button type="button" data-w="${p}" aria-pressed="${wer() === p}">${p}</button>`).join("")}</div></div></div>
+    <div class="gruppe"><h2>Konto</h2><div class="eintrag"><span class="e-text">${esc(LS.get("konto", null)?.name || "Angemeldet")}<span class="e-sub">Daten: ${esc(CFG.datei)}</span></span></div>
+    <button class="eintrag gefahr" id="m-ab"><span class="e-text">Abmelden</span></button></div><p class="fuss">Familie ${VERSION}</p>`;
+  if (seite) return `<div class="karte"><div class="karte-kopf"><button type="button" class="knopf knopf-klein" id="w-zurueck">Alle Seiten</button><button type="button" class="knopf knopf-klein" data-wiki="${esc(seite.id)}">Bearbeiten</button></div>
+    <h2 style="margin:10px 0 6px">${esc(seite.titel)}</h2><div class="md">${md(seite.text)}</div><p class="hinweis">Geändert ${seite.geaendert ? new Date(seite.geaendert).toLocaleString("de-DE") : ""}${seite.von ? " von " + esc(seite.von) : ""}</p></div>`;
+  return `<div class="karte"><div class="karte-kopf"><h2>Familien-Wiki</h2><span class="neben">${w.length || ""}</span></div>
+    <p class="hinweis" style="margin:0 0 8px">Wichtige Nummern, Notfallinfos, Versicherungen, Hausinfos. <b>Keine Passwörter</b> – die gehören in den Passwortmanager.</p>
+    ${w.length ? `<ul class="liste">${w.map((x) => `<li><button class="zeile" data-seite="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span>${esc((x.text || "").replace(/[#*\-]/g, "").trim().slice(0, 60))}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Seite. Mit + anlegen.</p>`}</div>${einst}`;
+}
+
+/* ---------- Formulare ---------- */
+const blattHtml = (titel, inhalt, leiste, formId = "bform") =>
+  `<form class="blatt-form" id="${formId}" novalidate><header class="blatt-titel"><h2 id="dlg-titel">${titel}</h2></header><div class="blatt-inhalt">${inhalt}</div><footer class="blatt-leiste">${leiste}</footer></form>`;
+function blattOeffnen(html, { dlg = $("#dlg"), klein = false } = {}) {
+  dlg.className = "blatt" + (klein ? " klein" : ""); dlg.innerHTML = html;
+  $$("[data-zu]", dlg).forEach((b) => b.addEventListener("click", () => dlg.close()));
+  if (!dlg.open) dlg.showModal();
+  return dlg;
+}
+for (const id of ["dlg", "dlg2"]) { const d = document.getElementById(id); d.addEventListener("click", (e) => { if (e.target === d) d.close(); }); }
+function frage(titel, text, ja = "Löschen") {
+  return new Promise((fertig) => {
+    const dlg = $("#dlg2"); let antwort = false;
+    blattOeffnen(blattHtml(titel, `<p style="margin:4px 4px 8px;color:var(--text-2)">${esc(text)}</p>`, `<button type="button" class="knopf" data-zu>Abbrechen</button><button type="submit" class="knopf primaer">${esc(ja)}</button>`, "frform"), { dlg, klein: true });
+    $("#frform").addEventListener("submit", (e) => { e.preventDefault(); antwort = true; dlg.close(); });
+    dlg.addEventListener("close", () => fertig(antwort), { once: true });
+  });
+}
+// felder: [key, label, typ, optionen]; typ: text | date | number | select | textarea | foto
+function feldHtml([k, label, typ = "text", opt], w) {
+  const v = w[k] ?? "";
+  if (typ === "textarea") return `<div class="feld block"><label for="f-${k}">${label}</label><textarea id="f-${k}" rows="${opt || 4}">${esc(v)}</textarea></div>`;
+  if (typ === "select") return `<div class="feld"><label for="f-${k}">${label}</label><select id="f-${k}">${opt.map(([o, t]) => `<option value="${esc(o)}" ${String(v) === String(o) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+  if (typ === "foto") return `<div class="feld"><label for="f-${k}">${label}${v ? ` · <a href="${esc(v)}" target="_blank" rel="noopener">ansehen</a>` : ""}</label><input type="file" id="f-${k}" accept="image/*" capture="environment"></div>`;
+  return `<div class="feld${typ === "text" ? " block" : ""}"><label for="f-${k}">${label}</label><input id="f-${k}" type="${typ === "number" ? "text" : typ}" ${typ === "number" ? 'inputmode="decimal"' : ""} value="${esc(v)}" autocomplete="off"></div>`;
+}
+async function fotoHochladen(datei) {
+  // verkleinern auf max. 1600 px, JPEG – passt in einen Schritt (< 4 MB)
+  const bild = await createImageBitmap(datei);
+  const f = Math.min(1, 1600 / Math.max(bild.width, bild.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
+  await OD.ordnerSicher(CFG.fotos);
+  const m = await OD.dateiSchreiben(`${CFG.fotos}/${heute()} ${uid()}.jpg`, blob, "image/jpeg");
+  return m?.webUrl || "";
+}
+function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nachSpeichern }) {
+  const neu = !werte.id;
+  const dlg = blattOeffnen(blattHtml(titel, `<div class="feldgruppe">${felder.map((f) => feldHtml(f, werte)).join("")}</div>`,
+    `${neu ? `<button type="button" class="knopf" data-zu>Abbrechen</button>` : `<button type="button" class="knopf gefahr" id="f-loeschen">Löschen</button>`}<button type="submit" class="knopf primaer">Sichern</button>`, "fform"));
+  $("#f-loeschen", dlg)?.addEventListener("click", async () => {
+    if (!(await frage("Löschen?", "Der Eintrag wird gelöscht."))) return;
+    try { await speichern((d) => { d[sammlung] = d[sammlung].filter((x) => x.id !== werte.id); }); dlg.close(); offeneSeite = null; status("Gelöscht"); render(); } catch (e) { fehler(e); }
+  });
+  $("#fform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const w = {};
+    for (const [k, , typ] of felder) {
+      if (typ === "foto") { const f = $(`#f-${k}`, dlg).files[0]; if (f) { status("Foto wird hochgeladen …"); w[k] = await fotoHochladen(f).catch((err) => { fehler(err); return werte[k] || ""; }); } else w[k] = werte[k] || ""; }
+      else w[k] = $(`#f-${k}`, dlg).value.trim();
+    }
+    if (pflicht && !w[pflicht]) { status("Bitte ausfüllen: " + felder.find(([k]) => k === pflicht)[1], true); return; }
+    try {
+      let id = werte.id;
+      await speichern((d) => {
+        if (neu) { id = uid(); d[sammlung].push({ id, ...werte, ...w, angelegt: new Date().toISOString(), von: wer() }); }
+        else Object.assign(d[sammlung].find((x) => x.id === werte.id), w, sammlung === "wiki" ? { geaendert: new Date().toISOString(), von: wer() } : {});
+      });
+      dlg.close(); status("Gesichert"); if (nachSpeichern) nachSpeichern(id); render();
+    } catch (err) { fehler(err); }
+  });
+}
+const PERSONEN = [["", "–"], ["Peter", "Peter"], ["Jana", "Jana"], ["Peter & Jana", "Peter & Jana"], ["Kinder", "Kinder"], ["Familie", "Familie"]];
+const F = {
+  liste: (x = {}) => formular({ titel: x.id ? "Liste" : "Neue Liste", sammlung: "listen", pflicht: "name", werte: { punkte: [], ...x }, felder: [["name", "Name der Liste"]] }),
+  routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", ...x },
+    felder: [["text", "Was?"], ["wann", "Wann", "select", WANN], ["zeit", "Tageszeit", "select", TAGESZEIT], ["person", "Person", "select", PERSONEN]] }),
+  vertrag: (x = {}) => formular({ titel: x.id ? "Vertrag" : "Neuer Vertrag", sammlung: "vertraege", pflicht: "name", werte: { intervall: "monat", verlaengerung: "12", ...x },
+    felder: [["name", "Vertrag (z. B. Haftpflicht, Strom)"], ["anbieter", "Anbieter"], ["kategorie", "Kategorie"], ["betrag", "Betrag in €", "number"],
+      ["intervall", "Zahlweise", "select", [["monat", "monatlich"], ["quartal", "vierteljährlich"], ["halbjahr", "halbjährlich"], ["jahr", "jährlich"]]],
+      ["beginn", "Vertragsbeginn", "date"], ["laufzeit", "Erstlaufzeit in Monaten", "number"], ["frist", "Kündigungsfrist in Monaten", "number"],
+      ["verlaengerung", "Verlängerung danach", "select", [["12", "um 12 Monate"], ["24", "um 24 Monate"], ["1", "um 1 Monat"], ["0", "monatlich kündbar"]]],
+      ["vertragsnummer", "Vertragsnummer"], ["person", "Person", "select", PERSONEN], ["notiz", "Notiz", "textarea", 3]] }),
+  darlehen: (x = {}) => formular({ titel: x.id ? "Darlehen" : "Neuer Eintrag", sammlung: "darlehen", pflicht: "betrag", werte: { richtung: "geliehen", datum: heute(), ...x },
+    felder: [["richtung", "Richtung", "select", [["geliehen", "wir haben geliehen (Schuld)"], ["verliehen", "wir haben verliehen (Forderung)"]]], ["person", "Von / an"], ["datum", "Datum", "date"], ["betrag", "Betrag in € (Tilgung negativ)", "number"], ["bemerkung", "Bemerkung"]] }),
+  frist: (x = {}) => formular({ titel: x.id ? "Frist" : "Neue Frist", sammlung: "fristen", werte: { datum: heute(), ...x }, felder: [["titel", "Was?"], ["datum", "Bis wann", "date"], ["objekt", "Objekt"], ["notiz", "Notiz", "textarea", 3]] }),
+  zaehler: (x = {}) => formular({ titel: x.id ? "Zähler" : "Neuer Zähler", sammlung: "zaehler", pflicht: "name", werte: { staende: [], ...x }, felder: [["name", "Zähler (z. B. Strom Wohnung VS)"], ["nummer", "Zählernummer"], ["einheit", "Einheit", "select", [["kWh", "kWh"], ["m³", "m³"], ["l", "Liter"], ["", "–"]]], ["objekt", "Objekt"]] }),
+  mangel: (x = {}) => formular({ titel: x.id ? "Mangel" : "Neuer Mangel", sammlung: "maengel", werte: { datum: heute(), status: "offen", ...x },
+    felder: [["titel", "Was ist kaputt / fehlt?"], ["ort", "Wo (Raum)"], ["gewerk", "Gewerk / Firma"], ["datum", "Festgestellt am", "date"], ["status", "Status", "select", [["offen", "offen"], ["gemeldet", "gemeldet"], ["erledigt", "erledigt"]]], ["foto", "Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
+  tagebuch: (x = {}) => formular({ titel: x.id ? "Bautagebuch" : "Neuer Eintrag", sammlung: "tagebuch", pflicht: "text", werte: { datum: heute(), ...x },
+    felder: [["datum", "Datum", "date"], ["objekt", "Objekt"], ["text", "Was ist passiert? Wer war da?", "textarea", 5], ["foto", "Foto", "foto"]] }),
+  wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; } }),
+};
+function zaehlerStand(z) {
+  const dlg = blattOeffnen(blattHtml(z.name, `<div class="feldgruppe">${feldHtml(["datum", "Datum", "date"], { datum: heute() })}${feldHtml(["wert", `Stand${z.einheit ? " in " + z.einheit : ""}`, "number"], {})}${feldHtml(["foto", "Foto vom Zähler", "foto"], {})}</div>
+    ${(z.staende || []).length ? `<div class="gruppen-titel">Bisherige Stände</div><div class="feldgruppe">${[...z.staende].sort((a, b) => b.datum.localeCompare(a.datum)).map((s) => `<div class="feld"><span class="lbl">${datumDe(s.datum)}</span><span class="wert num">${esc(s.wert)} ${esc(z.einheit || "")}${s.foto ? ` · <a href="${esc(s.foto)}" target="_blank" rel="noopener">Foto</a>` : ""}</span></div>`).join("")}</div>` : ""}`,
+    `<button type="button" class="knopf" id="z-bearb">Zähler bearbeiten</button><button type="submit" class="knopf primaer">Stand sichern</button>`, "zform"));
+  $("#z-bearb", dlg).addEventListener("click", () => F.zaehler(z));
+  $("#zform").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s = { datum: $("#f-datum", dlg).value, wert: $("#f-wert", dlg).value.trim() };
+    if (!s.datum || !s.wert) { status("Bitte Datum und Stand angeben.", true); return; }
+    const f = $("#f-foto", dlg).files[0];
+    if (f) { status("Foto wird hochgeladen …"); s.foto = await fotoHochladen(f).catch(() => ""); }
+    try { await speichern((d) => { const y = d.zaehler.find((x) => x.id === z.id); (y.staende = y.staende || []).push(s); }); dlg.close(); status("Stand gesichert"); render(); } catch (err) { fehler(err); }
+  });
+}
+function neuWahl() {
+  const b = aktuellerBereich();
+  if (b === "listen") return F.liste();
+  if (b === "routinen") return F.routine();
+  if (b === "wiki") return F.wiki();
+  const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"]];
+  const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
+  $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
+}
+
+/* ---------- Ereignisse ---------- */
+const finde = (s, id) => S.daten[s].find((x) => x.id === id);
+function binde(main) {
+  $$("[data-vs-ok]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsOk, true)));
+  $$("[data-vs-weg]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsWeg, false)));
+  $$("[data-liste]", main).forEach((b) => b.addEventListener("click", () => F.liste(finde("listen", b.dataset.liste))));
+  $$("[data-neu-punkt]", main).forEach((f) => f.addEventListener("submit", async (e) => {
+    e.preventDefault(); const t = f.t.value.trim(); if (!t) return;
+    try { await speichern((d) => { d.listen.find((x) => x.id === f.dataset.neuPunkt).punkte.push({ id: uid(), text: t, erledigt: false, von: wer() }); }); render(); $(`[data-neu-punkt="${f.dataset.neuPunkt}"] input`)?.focus(); } catch (err) { fehler(err); }
+  }));
+  $$("[data-punkt]", main).forEach((b) => b.addEventListener("click", async () => {
+    const [l, p] = b.dataset.punkt.split("|");
+    try { await speichern((d) => { const x = d.listen.find((y) => y.id === l).punkte.find((y) => y.id === p); x.erledigt = !x.erledigt; }); render(); } catch (e) { fehler(e); }
+  }));
+  $$("[data-aufraeumen]", main).forEach((b) => b.addEventListener("click", async () => {
+    try { await speichern((d) => { const x = d.listen.find((y) => y.id === b.dataset.aufraeumen); x.punkte = x.punkte.filter((p) => !p.erledigt); }); render(); } catch (e) { fehler(e); }
+  }));
+  $$("[data-routine]", main).forEach((b) => b.addEventListener("click", async () => {
+    try { await speichern((d) => { const x = d.routinen.find((y) => y.id === b.dataset.routine); x.erledigt = x.erledigt === heute() ? null : heute(); }); render(); } catch (e) { fehler(e); }
+  }));
+  $$("[data-routine-bearb]", main).forEach((b) => b.addEventListener("click", () => F.routine(finde("routinen", b.dataset.routineBearb))));
+  $$("[data-vertrag]", main).forEach((b) => b.addEventListener("click", () => F.vertrag(finde("vertraege", b.dataset.vertrag))));
+  $$("[data-darlehen]", main).forEach((b) => b.addEventListener("click", () => F.darlehen(finde("darlehen", b.dataset.darlehen))));
+  $$("[data-frist]", main).forEach((b) => b.addEventListener("click", () => F.frist(finde("fristen", b.dataset.frist))));
+  $$("[data-frist-ok]", main).forEach((b) => b.addEventListener("click", async () => {
+    b.classList.add("an");
+    try { await speichern((d) => { d.fristen.find((y) => y.id === b.dataset.fristOk).erledigt = heute(); }); status("Frist erledigt"); render(); } catch (e) { fehler(e); }
+  }));
+  $$("[data-zaehler]", main).forEach((b) => b.addEventListener("click", () => zaehlerStand(finde("zaehler", b.dataset.zaehler))));
+  $$("[data-mangel]", main).forEach((b) => b.addEventListener("click", () => F.mangel(finde("maengel", b.dataset.mangel))));
+  $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
+  $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
+  $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
+  $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
+  $("#w-zurueck", main)?.addEventListener("click", () => { offeneSeite = null; render(); });
+  $$("#m-ich button", main).forEach((b) => b.addEventListener("click", () => { LS.set("ich", b.dataset.w); render(); }));
+  $("#m-ab", main)?.addEventListener("click", () => AUTH.abmelden());
+}
+$(".plus").addEventListener("click", neuWahl);
+addEventListener("hashchange", () => { offeneSeite = null; if (S.daten) render(); });
+
+/* ---------- Übergabe an die Startseite ---------- */
+function cockpitDaten() {
+  const h = heute(), bis = plusTage(h, 60), e = [];
+  for (const v of S.daten.vertraege) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld" }); }
+  for (const x of S.daten.fristen) if (!x.erledigt && x.datum <= bis) e.push({ id: "f:" + x.id, art: "aufgabe", titel: x.titel, datum: x.datum, bereich: x.objekt || "Frist", link: "https://rueb-verwaltung.github.io/familie/#haus", ueberfaellig: x.datum < h });
+  return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e };
+}
+function cockpitBald() {
+  clearTimeout(cockpitBald.t);
+  cockpitBald.t = setTimeout(async () => {
+    try { await OD.ordnerSicher(CFG.cockpit.split("/").slice(0, -1).join("/")); await OD.dateiSchreiben(CFG.cockpit, JSON.stringify(cockpitDaten(), null, 1), "application/json"); LS.set("cockpitTag", heute()); }
+    catch (e) { console.warn("Cockpit", e); }
+  }, 3000);
+}
+
+/* ---------- Meldungen, Start ---------- */
+function status(t, istFehler = false) {
+  const el = $("#meldung");
+  el.textContent = t; el.classList.toggle("fehler", istFehler); el.classList.add("an");
+  clearTimeout(status.t); status.t = setTimeout(() => el.classList.remove("an"), istFehler ? 6000 : 2800);
+}
+function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLogin("Bitte erneut anmelden."); else status(e.message || String(e), true); }
+function zeigeLogin(text) {
+  $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true;
+  $("#inhalt").innerHTML = `<div class="login"><img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
+    <h2>Anmelden</h2><p>${esc(text || "Mit dem Microsoft-Konto anmelden. Listen, Routinen, Verträge und Hausdaten liegen in eurem OneDrive.")}</p>
+    <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
+  $("#btn-login").addEventListener("click", () => AUTH.anmelden());
+}
+(function design() {
+  const t = LS.get("design", "dunkel"), r = document.documentElement;
+  if (t === "dunkel") r.setAttribute("data-theme", "dark"); else if (t === "hell") r.setAttribute("data-theme", "light"); else r.removeAttribute("data-theme");
+})();
+async function start() {
+  $("#stand").textContent = "Laden …";
+  try {
+    await AUTH.rueckkehr();
+    if (!LS.get("token", null)) { zeigeLogin(); return; }
+    await laden();
+    await vorschlaegeLaden();
+    render();
+    if (LS.get("cockpitTag") !== heute()) cockpitBald();
+  } catch (e) { if (e instanceof NichtAngemeldet) zeigeLogin(); else fehler(e); }
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+start();
