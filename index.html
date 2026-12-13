@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rüb</title>
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Rüb">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    /* Startseite der Rüb-Apps. Nur Links, keine Anmeldung, keine Daten.
+       Jedes Modul ist eine eigene App mit eigenem Repo und eigenen Daten. */
+    @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fonts/barlow-500.woff2") format("woff2"); }
+    @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-600.woff2") format("woff2"); }
+    :root {
+      color-scheme: dark;
+      --grund: #0b0b0b; --flaeche: #151515; --flaeche-2: #1f1f1f; --linie: #2e2e2e;
+      --text: #f2f1ee; --text-2: #a9a7a2; --akzent: #f2f1ee; --r: 14px;
+      --schrift: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--grund); -webkit-text-size-adjust: 100%; }
+    body { margin: 0; min-height: 100dvh; background: var(--grund); color: var(--text);
+      font: 500 15px/1.4 var(--schrift); -webkit-font-smoothing: antialiased; }
+    main { max-width: 720px; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+    .kopf { display: flex; align-items: center; gap: 10px; padding: 0 0 18px; }
+    .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
+      -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
+    h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+    .module { display: grid; gap: 10px; }
+    a.modul { display: flex; align-items: center; gap: 14px; padding: 16px; min-height: 76px;
+      background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
+      color: inherit; text-decoration: none; }
+    a.modul:active { background: var(--flaeche-2); }
+    a.modul:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    .symbol { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--flaeche-2);
+      display: grid; place-items: center; }
+    .symbol svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.7;
+      stroke-linecap: round; stroke-linejoin: round; }
+    .text { flex: 1; min-width: 0; }
+    .name { display: block; font-size: 17px; font-weight: 600; }
+    .zweck { display: block; color: var(--text-2); font-size: 14px; }
+    .pfeil { width: 18px; height: 18px; fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="kopf">
+      <span class="logo" role="img" aria-label="Rüb"></span>
+      <h1>Rüb</h1>
+    </header>
+
+    <nav class="module" aria-label="Apps">
+      <a class="modul" href="realcash/">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
+        <span class="text"><span class="name">Real Cash</span><span class="zweck">Liquidität und Kontenkalender</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <a class="modul" href="scan-eingang/">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20M4 13.5 6.5 5h11l2.5 8.5V19H4z"/></svg></span>
+        <span class="text"><span class="name">Scan-Eingang</span><span class="zweck">Scans prüfen, To-Dos, Ablage</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </nav>
+  </main>
+</body>
+</html>
