@@ -72,6 +72,13 @@
     .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
     .stand .alt { color: #f5c76b; }
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    .einrichtung { margin: 26px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .einrichtung summary { cursor: pointer; font-weight: 600; }
+    .einrichtung p { color: var(--text-2); font-size: 14px; }
+    .einrichtung ul { margin: 0; padding: 0 0 0 18px; }
+    .einrichtung li { margin: 6px 0; }
+    .einrichtung a { color: var(--text); }
+    .einrichtung code { font-size: 13px; overflow-wrap: anywhere; }
     .pfeil { width: 18px; height: 18px; fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
   </style>
 </head>
@@ -102,6 +109,26 @@
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
     </nav>
+
+    <details class="einrichtung">
+      <summary>Einrichtung</summary>
+      <p>Verwaltung im Hintergrund. Alle Links öffnen die Microsoft- bzw. GitHub-Seite, angemeldet mit dem gemeinsamen Konto.</p>
+      <ul class="links">
+        <li><a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/Authentication/appId/d6c8954f-e242-407e-a7d3-45919bc259c7" target="_blank" rel="noopener">Entra · Anmeldeadressen (Umleitungs-URIs)</a></li>
+        <li><a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/CallAnAPI/appId/d6c8954f-e242-407e-a7d3-45919bc259c7" target="_blank" rel="noopener">Entra · API-Berechtigungen</a></li>
+        <li><a href="https://make.powerautomate.com/" target="_blank" rel="noopener">Power Automate · Flows (Monatssicherung, Morgenhinweis)</a></li>
+        <li><a href="https://www.office.com/launch/onedrive" target="_blank" rel="noopener">OneDrive · Daten, „Rüb Cockpit“, „Rüb Sicherung“</a></li>
+        <li><a href="https://github.com/Rueb-Verwaltung" target="_blank" rel="noopener">GitHub · Code der Module</a></li>
+      </ul>
+      <p>In Entra unter „Single-Page-Webanwendung“ müssen genau diese Adressen stehen (mit Schrägstrich am Ende):</p>
+      <ul class="adressen">
+        <li><code>https://rueb-verwaltung.github.io/</code></li>
+        <li><code>https://rueb-verwaltung.github.io/realcash/</code></li>
+        <li><code>https://rueb-verwaltung.github.io/scan-eingang/</code></li>
+        <li><code>https://rueb-verwaltung.github.io/kalender/</code></li>
+      </ul>
+      <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
+    </details>
   </main>
   <script src="cockpit.js?v=2"></script>
 </body>
