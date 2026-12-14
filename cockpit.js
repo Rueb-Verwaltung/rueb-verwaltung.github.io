@@ -304,7 +304,9 @@ const ZIELE = [
   ["haus", "Haus", "familie/#haus"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"], ["scans", "Scans", "scan-eingang/#eingang"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["ki", "KI", "#ki"],
 ];
-const favoriten = () => LS.get("favoriten", ["sprechen", "aufgaben", "listen", "post"]);
+// Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
+const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen"] };
+const favoriten = () => LS.get("favoriten", FAV_STANDARD[person()] || ["sprechen", "aufgaben", "listen", "post"]);
 function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
@@ -395,7 +397,7 @@ function starthilfeRender() {
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
     <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Verträge, Haus, Gesundheit, Wiki.</li>
-    <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche.</li>
+    <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post, Scans ablegen, To-Dos.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
     <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
