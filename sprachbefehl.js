@@ -24,6 +24,12 @@
       var punkte = m[1].split(/\s*,\s*|\s+und\s+/i).map(gross).filter(Boolean);
       return { art: "liste", liste: liste, punkte: punkte, text: punkte.join(", ") + " → Liste „" + liste + "“" };
     }
+    // Zuruf: „Sag Peter, bitte Müll rausbringen“ · „Sag Jana, sie soll morgen das Paket holen“ · „Zuruf an Peter: …“
+    m = /^(?:sag(?:e)?|zuruf an|nachricht an)\s+(peter|jana)\b[,:]?\s*(?:(?:er|sie|du)\s+soll(?:st|te)?\s+|dass\s+(?:er|sie)\s+)?(?:bitte\s+)?(.+)$/i.exec(t);
+    if (m && m[2]) {
+      var an = gross(m[1].toLowerCase()), was = gross(m[2].replace(/\s+soll(?:st|te)?$/i, ""));
+      return { art: "zuruf", an: an, sprache: was, text: "Zuruf an " + an + ": „" + was + "“ (wird eine Aufgabe für " + an + ", mit Mitteilung)" };
+    }
     // Abhaken: „Steuererklärung erledigt“ · „Hake Müll rausbringen ab“
     m = /^(?:die\s+|der\s+|das\s+)?(.+?)\s+(?:ist\s+|sind\s+)?(?:erledigt|abhaken|abgehakt|fertig|gemacht)$/i.exec(t) || /^hak(?:e)?\s+(.+?)\s+ab$/i.exec(t);
     if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Aufgaben, Listen, Routinen)" };
@@ -58,11 +64,12 @@
       }).then(function (r) { if (!r.ok) throw new Error("Speichern im OneDrive fehlgeschlagen (" + r.status + ")"); });
     });
   }
-  function wer() { return lies("ka.ich") || lies("fa.ich") || ""; }
+  function wer() { return lies("ka.ich") || lies("fa.ich") || lies("rb.person") || ""; }
   function ausfuehren(b) {
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
     if (b.art === "liste") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "punkte", liste: b.liste, eintraege: b.punkte.map(function (p) { return { text: p }; }) }));
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
+    if (b.art === "zuruf") return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: wer(), zuruf: true }] }));
     return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
   }
 
@@ -90,7 +97,7 @@
   dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
-    '<p class="rb-hinweis">Beispiele: „Morgen 10 Uhr Zahnarzt für Jana“ · „Steuererklärung erledigt“ · „Batterien auf die Einkaufsliste“</p>' +
+    '<p class="rb-hinweis">Beispiele: „Morgen 10 Uhr Zahnarzt für Jana“ · „Sag Peter, bitte Müll rausbringen“ · „Batterien auf die Einkaufsliste“</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
   function einbauen() { document.body.appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);

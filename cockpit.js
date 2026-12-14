@@ -423,9 +423,15 @@ function render(module) {
   const kal = module.find((m) => m.modul === "kalender");
   if (kal && ERLEDIGT_HIER.size) { const stand = new Date(kal.stand).getTime(); if (stand > (LS.get("erledigtHierZeit", 0) || 0)) { ERLEDIGT_HIER.clear(); LS.del("erledigtHier"); } }
   if (kal && ERLEDIGT_HIER.size) kal.eintraege = kal.eintraege.filter((e) => !ERLEDIGT_HIER.has(e.id));
+  // Pinnwand: offene Zurufe an diese Person (oder an alle, solange keine Person gewählt ist)
+  const ich = person();
+  const zurufe = (kal?.zurufe || []).filter((z) => (!ich || z.an === ich || z.an === "Peter & Jana") && !ERLEDIGT_HIER.has(z.id));
+  const zurufIds = new Set(zurufe.map((z) => z.id));
+  if (kal) kal.eintraege = kal.eintraege.filter((e) => !zurufIds.has(e.id));
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen", woche: "Nächste 7 Tage", spaeter: "Bis 14 Tage" };
   let html = ausbauHtml(ausbau).split("<details")[0];
+  if (zurufe.length) html += `<section class="gruppe g-pinnwand"><h2>Zurufe an dich <span>${zurufe.length}</span></h2>${zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join("")}</section>`;
   let leer = true;
   for (const k of ["ueber", "heute", "morgen", "woche", "spaeter"]) {
     if (!g[k].length) continue;
