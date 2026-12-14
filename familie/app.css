@@ -548,9 +548,9 @@ a.zeile { color: inherit; text-decoration: none; }
 .vorschau-liste { margin: 0 0 12px; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .knopf-reihe { display: flex; gap: 8px; justify-content: flex-end; }
 .knopf-reihe .knopf { flex: 1 1 0; }
-.neu-zeile { display: flex; gap: 8px; margin: 10px 0 6px; }
+.neu-zeile { display: flex; gap: 8px; margin: 10px 0 6px; align-items: stretch; }
 .neu-zeile input { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie, rgba(128,128,128,.35)); background: transparent; color: inherit; font: inherit; }
-.neu-zeile .knopf { min-width: 44px; }
+.neu-zeile .knopf { flex: 0 0 52px; width: 52px; min-height: 44px; margin: 0; padding: 0; font-size: 24px; line-height: 1; }
 .kopf-knopf { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; min-height: 44px; }
 .foto-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
 .foto-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }

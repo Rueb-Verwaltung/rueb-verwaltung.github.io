@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.3";
+const VERSION = "0.4";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -11,7 +11,9 @@ const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden
 const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"]];
 const aktuellerBereich = () => { const h = location.hash.slice(1); return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 const ICH = ["Peter", "Jana"];
-const wer = () => LS.get("ich", "");
+// Person dieses Geräts: in Familie gewählt, sonst die auf der Startseite gewählte (gleiche Adresse)
+const geraetePerson = () => { try { const n = JSON.parse(localStorage.getItem("rb.person") || '""'); return ICH.includes(n) ? n : ""; } catch { return ""; } };
+const wer = () => LS.get("ich", "") || geraetePerson();
 
 /* ---------- Datum ---------- */
 const heute = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -149,7 +151,7 @@ function viewListen() {
     return `<div class="karte">
       <div class="karte-kopf"><button type="button" class="kopf-knopf" data-liste="${esc(liste.id)}"><h2>${esc(liste.name)}</h2></button><span class="neben">${offen.length} offen</span></div>
       <ul class="liste">${offen.map(zeile).join("")}${fertig.map(zeile).join("")}</ul>
-      <form class="neu-zeile" data-neu-punkt="${esc(liste.id)}"><input name="t" placeholder="Hinzufügen …" autocomplete="off" enterkeyhint="done"><button class="knopf knopf-klein">+</button></form>
+      <form class="neu-zeile" data-neu-punkt="${esc(liste.id)}"><input name="t" placeholder="Hinzufügen …" autocomplete="off" enterkeyhint="done"><button class="knopf knopf-klein" aria-label="Hinzufügen">+</button></form>
       ${fertig.length ? `<button type="button" class="knopf knopf-klein" data-aufraeumen="${esc(liste.id)}">${fertig.length} Erledigte entfernen</button>` : ""}
     </div>`;
   }).join("");
