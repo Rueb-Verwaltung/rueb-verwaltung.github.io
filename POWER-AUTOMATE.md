@@ -1,6 +1,7 @@
 # Power Automate für Rüb-Verwaltung
 
-Die Flows laufen bei Microsoft, unabhängig von den Apps und von Claude. Sie lesen nur die Übergabedateien in `Rüb Cockpit/` bzw. das Postfach.
+Die Flows laufen bei Microsoft, unabhängig von den Apps und von Claude. Sie lesen nur die Übergabedateien in `Rüb-Verwaltung App/Startseite/` bzw. das Postfach.
+Pfade gelten seit dem Ordnerumzug am 14.12.2026 (alles unter `Rüb-Verwaltung App`). Bestehende Flows mit `Rüb Cockpit` oder `Scans` im Pfad umstellen, sonst legen sie die alten Ordner neu an.
 Vorher einmal: App **Power Automate** aufs Handy, mit dem gemeinsamen Konto anmelden, Benachrichtigungen erlauben.
 
 | Flow | Auslöser | Ergebnis |
@@ -8,8 +9,8 @@ Vorher einmal: App **Power Automate** aufs Handy, mit dem gemeinsamen Konto anme
 | Rüb Monatssicherung | 1. des Monats | Kopien der Datendateien |
 | Rüb Morgenhinweis | täglich 06:45 | Push: was heute fällig/überfällig ist |
 | **Rüb Erinnerung** | alle 15 Minuten | Push vor Einträgen mit Uhrzeit |
-| **Rüb Mail-Eingang** | jede neue E-Mail | PDF-Anhänge nach `Scans`, Zeile im Mail-Protokoll |
-| **Rüb Mitteilungen** | neue Datei in `Rüb Cockpit/Meldungen` | Push: neue Aufgabe für den anderen, Kommentar, erledigt |
+| **Rüb Mail-Eingang** | jede neue E-Mail | PDF-Anhänge nach `Büro/Scans`, Zeile im Mail-Protokoll |
+| **Rüb Mitteilungen** | neue Datei in `Rüb-Verwaltung App/Startseite/Meldungen` | Push: neue Aufgabe für den anderen, Kommentar, erledigt |
 
 ---
 
@@ -19,7 +20,7 @@ Der Kalender schreibt zu jedem Eintrag mit Uhrzeit das Feld `erinnerung` (UTC, S
 
 1. **Erstellen → Geplanter Cloud-Flow**, Name `Rüb Erinnerung`, alle **15 Minuten**. Unter „Erweiterte Optionen“ Startzeit auf eine volle Viertelstunde setzen (z. B. heute 00:00), Zeitzone Berlin.
 2. **OneDrive for Business → Dateiinhalt mithilfe des Pfads abrufen**, umbenennen in `Kalender`.
-   Pfad `/Rüb Cockpit/kalender.json`, Inhaltstyp ableiten **Nein**.
+   Pfad `/Rüb-Verwaltung App/Startseite/kalender.json`, Inhaltstyp ableiten **Nein**.
 3. **Verfassen**, umbenennen in `Jetzt`, **fx**:
    ```
    formatDateTime(utcNow(), 'yyyy-MM-ddTHH:mm:ssZ')
@@ -46,12 +47,12 @@ Hinweis: Die Datei enthält die nächsten 14 Tage und wird bei jeder Änderung i
 
 ## Rüb Mail-Eingang (jede neue E-Mail, ohne Kennzeichnen)
 
-Ablage: `Scans` (wird vom Scan-Eingang erkannt). Protokoll: `Scans/_Scan-Eingang/Mail-Protokoll.xlsx`, Tabelle `Mails` (liegt bereit).
+Ablage: `Rüb-Verwaltung App/Büro/Scans` (wird vom Scan-Eingang erkannt). Protokoll: `Rüb-Verwaltung App/Büro/Mail-Protokoll.xlsx`, Tabelle `Mails` (liegt bereit).
 
 1. **Erstellen → Automatisierter Cloud-Flow**, Name `Rüb Mail-Eingang`, Trigger **Office 365 Outlook → Wenn eine neue E-Mail eingeht (V3)**.
    Ordner **Posteingang**, Anlagen einschließen **Ja**, Nur mit Anlage **Nein**.
 2. **Excel Online (Business) → Zeile in eine Tabelle einfügen**.
-   Ort OneDrive for Business, Datei `/Scans/_Scan-Eingang/Mail-Protokoll.xlsx`, Tabelle `Mails`:
+   Ort OneDrive for Business, Datei `/Rüb-Verwaltung App/Büro/Mail-Protokoll.xlsx`, Tabelle `Mails`:
    - Eingang **fx** `convertFromUtc(triggerOutputs()?['body/receivedDateTime'], 'W. Europe Standard Time', 'yyyy-MM-dd HH:mm')`
    - Von: dynamischer Inhalt **Von**
    - Adresse: dynamischer Inhalt **Von** (Adresse), falls angeboten, sonst leer lassen
@@ -62,7 +63,7 @@ Ablage: `Scans` (wird vom Scan-Eingang erkannt). Protokoll: `Scans/_Scan-Eingang
    @and(not(items('Anhang')?['isInline']), endsWith(toLower(items('Anhang')?['name']), '.pdf'))
    ```
    Zweig **True**: **OneDrive for Business → Datei erstellen**
-   - Ordnerpfad `/Scans`
+   - Ordnerpfad `/Rüb-Verwaltung App/Büro/Scans`
    - Dateiname **fx** `concat(formatDateTime(triggerOutputs()?['body/receivedDateTime'], 'yyyy-MM-dd'), ' ', items('Anhang')?['name'])`
    - Dateiinhalt **fx** `base64ToBinary(items('Anhang')?['contentBytes'])`
 4. Nach der Schleife: **Office 365 Outlook → Outlook-Kategorie zuweisen**, Nachrichten-ID dynamischer Inhalt **Nachrichten-ID**, Kategorie `Scan-Eingang`.
@@ -75,9 +76,9 @@ Nur PDFs werden abgelegt, damit Logos und Newsletter-Bilder nicht im Eingang lan
 
 ## Rüb Mitteilungen (Aufgaben füreinander, Kommentare, erledigt)
 
-Der Kalender legt für jede Meldung eine kleine Datei in `Rüb Cockpit/Meldungen` ab (Format `rueb-meldung` 1: `an`, `von`, `text`, `link`). Der Flow schickt sie als Push und löscht die Datei.
+Der Kalender legt für jede Meldung eine kleine Datei in `Rüb-Verwaltung App/Startseite/Meldungen` ab (Format `rueb-meldung` 1: `an`, `von`, `text`, `link`). Der Flow schickt sie als Push und löscht die Datei.
 
-1. **Erstellen → Automatisierter Cloud-Flow**, Name `Rüb Mitteilungen`, Trigger **OneDrive for Business → Wenn eine Datei erstellt wird (nur Eigenschaften)**, Ordner `/Rüb Cockpit/Meldungen`.
+1. **Erstellen → Automatisierter Cloud-Flow**, Name `Rüb Mitteilungen`, Trigger **OneDrive for Business → Wenn eine Datei erstellt wird (nur Eigenschaften)**, Ordner `/Rüb-Verwaltung App/Startseite/Meldungen`.
    (Den Ordner legt der Kalender bei der ersten Meldung an. Vorher einmal eine Aufgabe für den anderen anlegen.)
 2. **OneDrive for Business → Dateiinhalt abrufen**, umbenennen in `Meldung`, Datei: dynamischer Inhalt **Bezeichner**, Inhaltstyp ableiten **Nein**.
 3. **Verfassen**, umbenennen in `M`, **fx**: `json(base64ToString(body('Meldung')?['$content']))`
