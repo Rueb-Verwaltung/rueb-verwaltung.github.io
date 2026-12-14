@@ -63,7 +63,7 @@ function pdf(text) {
   pruef('Chip „Regel“ und Empfehlung in der Liste', /Regel/i.test(text) && /Ablegen in „Haus › Gebuehren“ – wie zuletzt bei Abfallwirtschaft Beispielkreis/.test(text), text);
   pruef('E-Mail-Regel nach Domain', /Ablegen in „Haus › Stadtwerke“/.test(text), text);
   pruef('Claude-Vorschlag ohne Empfehlung bekommt eine gebildete', /Bescheid prüfen bis 05\.01\.2027 – danach ablegen in „Steuer › 2025“/.test(text), text);
-  pruef('Hinweis nennt 20:43', /20:43/.test(text), text);
+  pruef('Hinweis nennt stündlichen Lauf', /stündlich/.test(text), text);
   await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/regeln-liste.png' });
   pruef('Nichts bewegt vor Bestätigung', aenderungen.length === 0, aenderungen);
   await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(800);
