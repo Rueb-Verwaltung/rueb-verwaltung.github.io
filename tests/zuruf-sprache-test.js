@@ -46,13 +46,14 @@ const tag = new Date().toLocaleDateString('sv');
   pruef('Verstehen „Zuruf an Peter: …“', v[2].art === 'zuruf' && v[2].sprache === 'Reifen wechseln', v[2]);
   pruef('Andere Befehle unverändert', v[3].art === 'eintrag' && v[4].art === 'liste');
   await j.click('#rb-mikro'); await j.fill('#rb-text', 'Sag Peter, bitte Müll rausbringen'); await j.dispatchEvent('#rb-text', 'input'); await j.click('#rb-ok'); await j.waitForTimeout(1200);
+  pruef('Mitteilung an Peter sofort beim Sprechen', meldungen.length === 1 && meldungen[0].an === 'Peter' && meldungen[0].von === 'Jana', meldungen);
   const datei = Object.values(eingang)[0]; const vor = datei && JSON.parse(datei);
   pruef('Vorschlag im Kalender-Eingang mit von=Jana', vor?.eintraege?.[0]?.zuruf === true && vor.eintraege[0].von === 'Jana' && vor.eintraege[0].person === 'Peter', vor);
   // Jana öffnet den Kalender: wird übernommen
   await j.goto('http://localhost:8780/kalender/#aufgaben'); await j.waitForTimeout(3000);
   const z = kal.aufgaben.find((a) => a.zuruf);
   pruef('Kalender: Zuruf-Aufgabe angelegt', z && z.titel === 'Müll rausbringen' && z.person === 'Peter' && z.von === 'Jana', kal.aufgaben);
-  pruef('Kalender: Meldung an Peter', meldungen.some((m) => m.an === 'Peter' && /Zuruf von Jana: Müll rausbringen/.test(m.text)), meldungen);
+  pruef('Kalender: keine zweite Mitteilung', meldungen.length === 1 && /Zuruf von Jana: Müll rausbringen/.test(meldungen[0].text), meldungen);
   pruef('Kalender: erscheint bei Jana unter „Meine Zurufe“', /Müll rausbringen/.test(await j.innerText('body')));
   pruef('Eingang geleert', Object.keys(eingang).length === 0, Object.keys(eingang));
   await j.waitForTimeout(5000);

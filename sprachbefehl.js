@@ -8,6 +8,7 @@
   if (window.RB_SPRACHE) return;
   var KONTO = { clientId: "d6c8954f-e242-407e-a7d3-45919bc259c7", tenantId: "6340eda6-50c9-41ee-97fc-6651dae5e2a6" };
   var EINGANG = { familie: "Familie App/Eingang", kalender: "Kalender App/Eingang" };
+  var MELDUNGEN = "Rüb Cockpit/Meldungen";  // Power Automate schickt jede Datei als Push
   var HUB = new URL("/", location.href).href;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -69,7 +70,12 @@
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
     if (b.art === "liste") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "punkte", liste: b.liste, eintraege: b.punkte.map(function (p) { return { text: p }; }) }));
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
-    if (b.art === "zuruf") return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: wer(), zuruf: true }] }));
+    if (b.art === "zuruf") {
+      // Mitteilung sofort (nicht erst, wenn der Kalender geöffnet wird); der Kalender meldet dann nicht noch einmal
+      var von = wer(), selbst = von === b.an;
+      var meldung = selbst ? Promise.resolve() : ablegen(MELDUNGEN, { format: "rueb-meldung", version: 1, an: b.an, von: von || "?", text: "Zuruf von " + (von || "?") + ": " + b.sprache, link: HUB + "kalender/#aufgaben", zeit: new Date().toISOString() }).catch(function () { selbst = true; });
+      return meldung.then(function () { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })); });
+    }
     return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
   }
 
