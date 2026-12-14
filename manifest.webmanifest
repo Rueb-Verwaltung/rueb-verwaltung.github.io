@@ -29,9 +29,9 @@
   "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Scan-Eingang, Real Cash",
   "shortcuts": [
     {
-      "name": "Neuer Eintrag per Sprache",
+      "name": "Sprachbefehl (Liste, Termin, Abhaken)",
       "short_name": "Sprechen",
-      "url": "kalender/#sprechen",
+      "url": "./#befehl",
       "icons": [
         {
           "src": "icons/icon-192.png",

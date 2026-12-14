@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.1";
+const VERSION = "0.2";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -57,8 +57,8 @@ function vertragFristen(v, h = heute()) {
 const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
 
 /* ---------- Vorschläge von Claude ---------- */
-const SAMMLUNG_BEREICH = { listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
-const SAMMLUNG_TEXT = { listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
+const SAMMLUNG_BEREICH = { punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
+const SAMMLUNG_TEXT = { punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
 async function vorschlaegeLaden() {
   try {
     const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
@@ -85,6 +85,28 @@ async function vorschlagErledigen(datei, uebernehmen) {
     status(uebernehmen ? `${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]} übernommen` : "Vorschlag verworfen");
     render();
   } catch (e) { fehler(e); }
+}
+
+// Bestätigte Sprachbefehle („sofort“) ohne Rückfrage übernehmen
+async function sofortAnwenden() {
+  const liste = (S.vorschlaege || []).filter((v) => v.sofort);
+  if (!liste.length) return;
+  for (const v of liste) {
+    try {
+      if (v.sammlung === "punkte") {
+        await speichern((d) => {
+          const name = String(v.liste || "Einkauf").trim();
+          let l = d.listen.find((x) => x.name.toLowerCase().startsWith(name.toLowerCase()) || name.toLowerCase().startsWith(x.name.toLowerCase()));
+          if (!l) { l = { id: uid(), name, punkte: [], angelegt: new Date().toISOString(), von: v.von || wer() }; d.listen.push(l); }
+          for (const e of v.eintraege) l.punkte.push({ id: uid(), text: e.text, erledigt: false, von: v.von || wer() });
+        });
+        await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
+        S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
+        status(`${v.eintraege.length} auf „${v.liste}“ gesetzt`);
+      } else await vorschlagErledigen(v.datei, true);
+    } catch (e) { fehler(e); }
+  }
+  render();
 }
 
 /* ---------- Ansichten ---------- */
@@ -384,8 +406,17 @@ async function start() {
     await laden();
     await vorschlaegeLaden();
     render();
+    await sofortAnwenden();
     if (LS.get("cockpitTag") !== heute()) cockpitBald();
   } catch (e) { if (e instanceof NichtAngemeldet) zeigeLogin(); else fehler(e); }
 }
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !S.daten || $("#dlg").open || Date.now() - S.geladenUm < 30000) return;
+  try { await laden(); await vorschlaegeLaden(); render(); await sofortAnwenden(); } catch (e) { if (!(e instanceof NichtAngemeldet)) console.warn(e); }
+});
+document.addEventListener("rb-sprachbefehl", async (e) => {
+  if (e.detail.art !== "liste") return;
+  try { await vorschlaegeLaden(); await sofortAnwenden(); } catch (err) { fehler(err); }
+});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 start();

@@ -235,7 +235,7 @@ function kiRender() {
 }
 /* ---------- Favoriten und Mehr ---------- */
 const ZIELE = [
-  ["sprechen", "Sprechen", "kalender/#sprechen"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
+  ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
   ["haus", "Haus", "familie/#haus"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"], ["scans", "Scans", "scan-eingang/#eingang"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["ki", "KI", "#ki"],
