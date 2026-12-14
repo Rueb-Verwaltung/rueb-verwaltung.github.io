@@ -45,6 +45,13 @@ function ersteArbeitstage(iso) {
 // Routinen gehören einer Person; ohne Person oder „Peter & Jana“/„Familie“ gelten sie für alle
 const meineRoutine = (r, ich = wer()) => !ich || !r.person || r.person === ich || r.person === "Familie" || (r.person.includes("&") && r.person.includes(ich));
 const routineAnsicht = () => LS.get("routinenAlle", false) ? "alle" : "meine";
+// C23: erledigt-Verlauf je Routine (additiv, höchstens 60 Tage)
+function verlaufSetzen(r, tag, an) {
+  const v = new Set(Array.isArray(r.verlauf) ? r.verlauf : []);
+  if (r.erledigt && /^\d{4}-\d{2}-\d{2}$/.test(r.erledigt)) v.add(r.erledigt);   // bisherigen Haken mitnehmen
+  if (an) v.add(tag); else v.delete(tag);
+  r.verlauf = [...v].sort().slice(-60);
+}
 const routineHeute = (r, h = heute()) => r.wann === "taeglich" || r.wann === WT_KURZ[zuDatum(h).getUTCDay()] || (r.wann === "monatsanfang" && ersteArbeitstage(h).includes(h));
 
 // Verträge: Ende der laufenden Laufzeit und letzter Kündigungstag
@@ -105,7 +112,7 @@ async function sofortAnwenden() {
         await speichern((d) => {
           for (const e of v.eintraege) {
             for (const l of d.listen) for (const p of l.punkte) if (!p.erledigt && trifft(e.titel, p.text)) { p.erledigt = true; n++; }
-            for (const r of d.routinen) if (meineRoutine(r) && routineHeute(r) && r.erledigt !== heute() && trifft(e.titel, r.text)) { r.erledigt = heute(); n++; }
+            for (const r of d.routinen) if (meineRoutine(r) && routineHeute(r) && r.erledigt !== heute() && trifft(e.titel, r.text)) { r.erledigt = heute(); verlaufSetzen(r, heute(), true); n++; }
           }
         });
         await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
@@ -180,6 +187,37 @@ function viewListen() {
   }).join("");
 }
 
+// C23: Serie (Tage in Folge, an denen alles Fällige erledigt war) und Wochenquote (letzte 7 Tage) je Person
+function routinenStatistik(person) {
+  const l = (S.daten.routinen || []).filter((r) => r.person && meineRoutine(r, person));
+  const erledigtAm = (r, t) => (Array.isArray(r.verlauf) && r.verlauf.includes(t)) || r.erledigt === t;
+  const start = l.flatMap((r) => (Array.isArray(r.verlauf) ? r.verlauf : [])).sort()[0];
+  if (!l.length || !start) return null;
+  const h = heute();
+  let faellig = 0, erledigt = 0;
+  for (let i = 0; i < 7; i++) {
+    const t = plusTage(h, -i); if (t < start) break;
+    for (const r of l) if (routineHeute(r, t)) { faellig++; if (erledigtAm(r, t)) erledigt++; }
+  }
+  let serie = 0;
+  for (let i = 0; i < 60; i++) {
+    const t = plusTage(h, -i); if (t < start) break;
+    const f = l.filter((r) => routineHeute(r, t)); if (!f.length) continue;   // Tage ohne Fälliges unterbrechen nicht
+    if (f.every((r) => erledigtAm(r, t))) serie++;
+    else if (i === 0) continue;   // heute zählt erst, wenn alles erledigt ist
+    else break;
+  }
+  return { serie, quote: faellig ? Math.round((erledigt / faellig) * 100) : null, faellig, erledigt };
+}
+function statistikKarte() {
+  const zeilen = ["Peter", "Jana"].map((p) => [p, routinenStatistik(p)]).filter(([, x]) => x);
+  if (!zeilen.length) return `<p class="fuss">Statistik je Person startet mit dem ersten Haken.</p>`;
+  return `<div class="karte"><div class="karte-kopf"><h2>Statistik</h2><span class="neben">letzte 7 Tage</span></div><ul class="liste">${zeilen.map(([p, x]) => `<li><div class="zeile statistik-zeile">
+    <span class="chip chip-person" style="--pf:${PERSON_VAR[p]}">${esc(p)}</span>
+    <span class="zeile-haupt"><span class="zeile-titel">${x.serie === 1 ? "1 Tag" : x.serie + " Tage"} in Folge</span>
+    <span class="zeile-sub"><span>${x.quote == null ? "diese Woche nichts fällig" : `${x.erledigt} von ${x.faellig} erledigt · ${x.quote} %`}</span></span></span>
+    ${x.quote == null ? "" : `<span class="quote-balken" aria-hidden="true"><i style="width:${x.quote}%"></i></span>`}</div></li>`).join("")}</ul></div>`;
+}
 function viewRoutinen() {
   const ich = wer(), alle = routineAnsicht() === "alle" || !ich, h = heute();
   const r = S.daten.routinen.filter((x) => alle || meineRoutine(x, ich));
@@ -192,7 +230,8 @@ function viewRoutinen() {
   const erledigt = jetzt.filter((x) => x.erledigt === h).length;
   return umschalter + `${TAGESZEIT.map(([k, t]) => { const l = jetzt.filter((x) => (x.zeit || "tag") === k); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${t}</h2><span class="neben">${l.filter((x) => x.erledigt === h).length}/${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; }).join("")}
   ${jetzt.length ? `<p class="fuss">Heute ${erledigt} von ${jetzt.length} erledigt. Die Haken gelten nur für heute.</p>` : leerKarte("Heute steht keine Routine an.")}
-  ${sonst.length ? `<details class="karte klapp"><summary class="karte-kopf"><h2>Nicht heute</h2><span class="neben">${sonst.length}</span></summary><ul class="liste">${sonst.map(zeile).join("")}</ul></details>` : ""}`;
+  ${sonst.length ? `<details class="karte klapp"><summary class="karte-kopf"><h2>Nicht heute</h2><span class="neben">${sonst.length}</span></summary><ul class="liste">${sonst.map(zeile).join("")}</ul></details>` : ""}
+  ${statistikKarte()}`;
 }
 
 function viewGeld() {
@@ -399,7 +438,7 @@ function binde(main) {
     try { await speichern((d) => { const x = d.listen.find((y) => y.id === b.dataset.aufraeumen); x.punkte = x.punkte.filter((p) => !p.erledigt); }); render(); } catch (e) { fehler(e); }
   }));
   $$("[data-routine]", main).forEach((b) => b.addEventListener("click", async () => {
-    try { await speichern((d) => { const x = d.routinen.find((y) => y.id === b.dataset.routine); x.erledigt = x.erledigt === heute() ? null : heute(); }); render(); } catch (e) { fehler(e); }
+    try { await speichern((d) => { const x = d.routinen.find((y) => y.id === b.dataset.routine); const an = x.erledigt !== heute(); x.erledigt = an ? heute() : null; verlaufSetzen(x, heute(), an); }); render(); } catch (e) { fehler(e); }
   }));
   $$("[data-routinen-ansicht]", main).forEach((b) => b.addEventListener("click", () => { LS.set("routinenAlle", b.dataset.routinenAnsicht === "alle"); render(); }));
   $$("[data-routine-bearb]", main).forEach((b) => b.addEventListener("click", () => F.routine(finde("routinen", b.dataset.routineBearb))));
@@ -432,7 +471,12 @@ function cockpitDaten() {
   for (const x of S.daten.gesundheit || []) if (x.naechste && x.naechste <= bis) e.push({ id: "g:" + x.id, art: "hinweis", titel: `${x.art || "Gesundheit"}: ${x.titel}`, datum: x.naechste, person: x.person || "", bereich: "Gesundheit", link: "https://rueb-verwaltung.github.io/familie/#gesundheit", erinnerung: erinnerung(plusTage(x.naechste, -14)) });
   for (const v of S.daten.vertraege) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld", erinnerung: erinnerung(plusTage(f.kuendigenBis, -14)) }); }
   for (const x of S.daten.fristen) if (!x.erledigt && x.datum <= bis) e.push({ id: "f:" + x.id, art: "aufgabe", titel: x.titel, datum: x.datum, bereich: x.objekt || "Frist", link: "https://rueb-verwaltung.github.io/familie/#haus", ueberfaellig: x.datum < h, erinnerung: erinnerung(plusTage(x.datum, -7)) });
-  return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e };
+  // C26: Darlehens-Saldo je Richtung und Person – Real Cash liest ihn nur (keine eigene Anlage dort)
+  const saldo = {};
+  for (const x of S.daten.darlehen || []) { const k = `${x.richtung === "verliehen" ? "verliehen" : "geliehen"}|${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
+  const darlehen = Object.entries(saldo).filter(([, b]) => Math.abs(b) >= 0.005).map(([k, betrag]) => { const [richtung, person] = k.split("|"); return { richtung, person, saldo: Math.round(betrag * 100) / 100 }; });
+  return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e,
+    ...(darlehen.length ? { kennzahlen: { darlehen } } : {}) };
 }
 function cockpitBald() {
   clearTimeout(cockpitBald.t);
