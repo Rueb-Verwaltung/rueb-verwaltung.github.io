@@ -334,7 +334,10 @@ function favWahlRender() {
 }
 function mehrRender() {
   const konto = LS.get("konto", null), an = !!LS.get("token", null), f = favoriten();
-  $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
+  $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Dieses Gerät</h2><p>Wer nutzt dieses Handy? Steuert Begrüßung und Ansicht.</p>
+      <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
+      <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
+    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
@@ -343,6 +346,8 @@ function mehrRender() {
   favWahlRender();
   $("#m-ab")?.addEventListener("click", () => { if (confirm("In allen Modulen auf diesem Gerät abmelden?")) ueberallAbmelden(); });
   $("#m-an").addEventListener("click", () => AUTH.anmelden());
+  $("#mehr").querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
+  $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
   $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
 }
 function ansicht() {
@@ -356,6 +361,49 @@ function ansicht() {
   if (ki) { kiRender(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
 }
 addEventListener("hashchange", ansicht);
+
+/* ---------- Person auf diesem Gerät und Starthilfe ---------- */
+const PERSONEN = ["Peter", "Jana"];
+const person = () => LS.get("person", "");
+function personSetzen(n) {
+  LS.set("person", n);
+  document.body.classList.toggle("nutzer-jana", n === "Jana");
+  starthilfeRender();
+  if (location.hash === "#mehr") mehrRender();
+}
+const istInstalliert = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const istIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function starthilfeRender() {
+  const box = $("#start-hilfe");
+  if (!box) return;
+  const aus = LS.get("starthilfeFertig", false);
+  document.body.classList.toggle("starthilfe-an", !aus);
+  if (aus) { box.hidden = true; return; }
+  const an = !!LS.get("token", null), inst = istInstalliert(), wer = person();
+  const schritt = (fertig, titel, inhalt) => `<li class="${fertig ? "fertig" : ""}"><span class="sh-haken" aria-hidden="true">${fertig ? "✓" : ""}</span><div><b>${titel}</b>${fertig ? "" : inhalt}</div></li>`;
+  box.hidden = false;
+  box.innerHTML = `<h2>Willkommen${wer ? ", " + esc(wer) : ""}</h2><p>Drei Schritte, dann ist alles eingerichtet.</p><ol class="sh-schritte">
+    ${schritt(inst, "Auf den Startbildschirm legen", istIos()
+      ? `<p>In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.</p>`
+      : `<p>Im Browser-Menü „App installieren“ wählen${window.__rbInstall ? ` oder hier tippen:</p><button type="button" class="knopf" id="sh-inst">Installieren</button>` : ".</p>"}`)}
+    ${schritt(an, "Einmal anmelden", `<p>Mit dem gemeinsamen Familienkonto. Danach sind alle Module angemeldet.</p><button type="button" class="knopf" id="sh-an">Mit Microsoft anmelden</button>`)}
+    ${schritt(!!wer, "Wer nutzt dieses Handy?", `<div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}">${n}</button>`).join("")}</div>`)}
+  </ol>
+  <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
+    <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Verträge, Haus, Gesundheit, Wiki.</li>
+    <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche.</li>
+    <li><b>Büro</b>: Post, Scans ablegen, To-Dos.</li>
+    <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
+    <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
+  </ul></details>
+  <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer ? "Fertig" : "Später"} – ausblenden</button>`;
+  $("#sh-an", box)?.addEventListener("click", () => AUTH.anmelden());
+  $("#sh-inst", box)?.addEventListener("click", () => $("#inst-knopf")?.click());
+  box.querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
+  $("#sh-fertig", box).addEventListener("click", () => { LS.set("starthilfeFertig", true); starthilfeRender(); });
+}
+document.body.classList.toggle("nutzer-jana", person() === "Jana");
 
 function render(module) {
   const ziel = $("#tag");
@@ -449,4 +497,5 @@ async function start() {
   }
 }
 ansicht();
+starthilfeRender();
 start();

@@ -159,6 +159,29 @@
     .gedaechtnis .sitzungen a { color: var(--text-2); }
     .ki-karte .ausbau { margin: 0; padding: 0; border: 0; background: none; }
     .ab-chip { display: inline-block; font-size: 12px; color: var(--text-2); border: 1px solid var(--linie); border-radius: 99px; padding: 0 7px; margin: 2px 4px 0 0; }
+    /* Starthilfe */
+    .start-hilfe { margin: 0 0 16px; padding: 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .start-hilfe h2 { margin: 0 0 4px; font-size: 19px; }
+    .start-hilfe > p { margin: 0 0 10px; color: var(--text-2); }
+    .sh-schritte { list-style: none; margin: 0; padding: 0; }
+    .sh-schritte li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linie); }
+    .sh-schritte li:first-child { border-top: 0; }
+    .sh-schritte p { margin: 4px 0 8px; color: var(--text-2); font-size: 15px; }
+    .sh-haken { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--linie); display: grid; place-items: center; font-weight: 700; }
+    .sh-schritte li.fertig .sh-haken { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent, #fff); }
+    .sh-schritte li.fertig b { color: var(--text-2); }
+    .start-hilfe .segment { display: flex; gap: 8px; }
+    .start-hilfe .segment button, .mehr-karte .segment button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; }
+    .mehr-karte .segment { display: flex; gap: 8px; }
+    .mehr-karte .segment button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent, #fff); border-color: var(--akzent); }
+    .sh-wo { margin: 8px 0 12px; }
+    .sh-wo summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+    .sh-wo ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 15px; }
+    .sh-wo li { margin: 0 0 6px; }
+    .sh-fertig { width: 100%; }
+    body.starthilfe-an #installieren, body.starthilfe-an .tag-leer { display: none !important; }
+    /* Für Jana ausgeblendet: Verwaltung und Ausbauplan */
+    body.nutzer-jana .einrichtung, body.nutzer-jana #tag .ausbau, body.nutzer-jana #tag .ausbau-faellig, body.nutzer-jana #tag .ausbau-kopf, body.nutzer-jana #tag .g-ausbau { display: none; }
     /* Ausbauplan */
     .ausbau { margin: 18px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .ausbau summary { cursor: pointer; font-weight: 600; min-height: 28px; }
@@ -192,6 +215,7 @@
       <a href="#mehr" data-ansicht="mehr">Mehr</a>
     </nav>
 
+    <section id="start-hilfe" class="start-hilfe" aria-label="Starthilfe" hidden></section>
     <div class="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <section id="treffer" aria-label="Suchergebnisse" hidden></section>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
@@ -258,7 +282,8 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=14"></script>
+  <script src="anmeldung-teilen.js?v=1"></script>
+  <script src="cockpit.js?v=15"></script>
   <script src="gemeinsam.js?v=1" defer></script>
   <script src="sprachbefehl.js?v=3" defer></script>
   <script>
@@ -267,7 +292,7 @@
       var box = document.getElementById("installieren"), knopf = document.getElementById("inst-knopf"), hinweis = document.getElementById("inst-hinweis"), aufruf = null;
       var installiert = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
       if (installiert) return;
-      addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); aufruf = e; box.hidden = false; });
+      addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); aufruf = e; box.hidden = false; window.__rbInstall = true; if (window.starthilfeRender) starthilfeRender(); });
       addEventListener("appinstalled", function () { box.hidden = true; });
       if (/iphone|ipad|ipod/i.test(navigator.userAgent)) { box.hidden = false; knopf.hidden = true; hinweis.textContent = "In Safari unten auf Teilen tippen, dann „Zum Home-Bildschirm“."; }
       knopf.addEventListener("click", function () { if (!aufruf) return; aufruf.prompt(); aufruf.userChoice.then(function () { aufruf = null; box.hidden = true; }); });
