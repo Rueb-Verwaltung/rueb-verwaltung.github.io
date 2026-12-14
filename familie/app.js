@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.4";
+const VERSION = "0.5";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -59,8 +59,8 @@ function vertragFristen(v, h = heute()) {
 const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
 
 /* ---------- Vorschläge von Claude ---------- */
-const SAMMLUNG_BEREICH = { abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
-const SAMMLUNG_TEXT = { abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
+const SAMMLUNG_BEREICH = { staende: "haus", abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
+const SAMMLUNG_TEXT = { staende: "Zählerstände", abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
 async function vorschlaegeLaden() {
   try {
     const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
@@ -108,6 +108,26 @@ async function sofortAnwenden() {
         await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
         S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
         if (n) status(`${n} abgehakt`);
+        continue;
+      }
+      if (v.sammlung === "staende") {
+        // Zählerstand per Sprache (C38): Zähler über den Namen finden, sonst neu anlegen
+        const norm = (s) => String(s || "").toLowerCase().replace(/[^a-zäöüß0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1);
+        const namen = [];
+        await speichern((d) => {
+          d.zaehler = d.zaehler || [];
+          for (const e of v.eintraege) {
+            const q = norm(e.zaehler);
+            const treffer = d.zaehler.filter((z) => { const w = norm(z.name); return q.length && q.every((x) => w.some((y) => y.startsWith(x) || x.startsWith(y))); });
+            let z = treffer.length === 1 ? treffer[0] : null;
+            if (!z) { z = { id: uid(), name: String(e.zaehler || "Zähler"), staende: [], angelegt: new Date().toISOString(), von: v.von || wer() }; d.zaehler.push(z); }
+            (z.staende = z.staende || []).push({ datum: e.datum || heute(), wert: String(e.wert), von: v.von || wer() });
+            namen.push(z.name);
+          }
+        });
+        await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
+        S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
+        status(`Zählerstand gesichert: ${namen.join(", ")}`);
         continue;
       }
       if (v.sammlung === "punkte") {

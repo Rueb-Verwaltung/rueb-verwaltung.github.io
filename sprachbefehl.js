@@ -14,9 +14,56 @@
 
   /* ---------- Verstehen ---------- */
   function gross(s) { s = String(s || "").trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Datum aus gesprochenem Text (C38): heute/morgen/übermorgen, „in 2 Wochen“, 31.7.(2027), „31. Juli (2027)“, „Ende Juli“
+  var MONATE = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
+  function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function datumAus(s, jetzt) {
+    var h = jetzt ? new Date(jetzt) : new Date(); h = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    s = String(s || "").toLowerCase().replace(/^(?:zum|den|am)\s+/, "").trim();
+    var plus = function (n, e) { var d = new Date(h); if (e === "m") d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n * (e === "w" ? 7 : 1)); return d; };
+    if (s === "heute") return iso(h);
+    if (s === "morgen") return iso(plus(1));
+    if (s === "übermorgen") return iso(plus(2));
+    var zahlwort = { ein: 1, eine: 1, einen: 1, einem: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12 };
+    var m = /^in\s+(\d+|[a-zäöü]+)\s+(tag|tagen|woche|wochen|monat|monaten)$/.exec(s);
+    if (m) { var n = /\d/.test(m[1]) ? +m[1] : zahlwort[m[1]]; if (n) return iso(plus(n, m[2][0] === "w" ? "w" : m[2][0] === "m" ? "m" : "t")); }
+    var jahrWahl = function (tag, mon, jahr) {
+      if (jahr) { jahr = +jahr; if (jahr < 100) jahr += 2000; return new Date(jahr, mon, tag); }
+      var d = new Date(h.getFullYear(), mon, tag); if (d < h) d = new Date(h.getFullYear() + 1, mon, tag); return d;
+    };
+    var gueltig = function (d, tag, mon) { return d.getDate() === tag && d.getMonth() === mon ? iso(d) : null; };
+    m = /^(\d{1,2})\.\s*(\d{1,2})\.?(?:\s*(\d{2,4}))?$/.exec(s);
+    if (m) return gueltig(jahrWahl(+m[1], +m[2] - 1, m[3]), +m[1], +m[2] - 1);
+    m = /^(\d{1,2})\.?\s+([a-zä]+)(?:\s+(\d{4}))?$/.exec(s);
+    if (m && MONATE.indexOf(m[2]) >= 0) return gueltig(jahrWahl(+m[1], MONATE.indexOf(m[2]), m[3]), +m[1], MONATE.indexOf(m[2]));
+    m = /^ende\s+([a-zä]+)(?:\s+(\d{4}))?$/.exec(s);
+    if (m && MONATE.indexOf(m[1]) >= 0) { var mo = MONATE.indexOf(m[1]); var e = jahrWahl(1, mo, m[2]); return iso(new Date(e.getFullYear(), mo + 1, 0)); }
+    return null;
+  }
+  function betragAus(s) { var m = /(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)/i.exec(s || ""); return m ? Number(m[1].replace(",", ".")) : null; }
   function verstehen(text) {
-    var t = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!]+$/, "").replace(/^(bitte|hey|ok)\s+/i, "");
+    var t = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(bitte|hey|ok)\s+/i, "");
     var m;
+    // Vorlesen (C38): „Was steht heute an?“ · „Was ist heute los?“ · „Lies mir den Tag vor“
+    if (/^(?:was\s+(?:steht|ist|habe ich|haben wir)\s+(?:heute\s+)?(?:an|los|vor)|was\s+steht\s+an|lies\s+(?:mir\s+)?(?:den\s+tag|heute)\s+vor|tagesüberblick)(?:\s+heute)?$/i.test(t))
+      return { art: "vorlesen", text: "Ich lese vor, was heute ansteht" };
+    // Frist (C38): „Frist Steuererklärung bis 31. Juli“ · „Steuererklärung muss bis Ende Juli erledigt sein“
+    m = /^frist(?:\s+für)?[:,]?\s+(.+?)\s+bis\s+(.+)$/i.exec(t) || /^(.+?)\s+muss\s+bis\s+(.+?)\s+(?:erledigt|fertig|abgegeben|bezahlt|eingereicht)(?:\s+sein)?$/i.exec(t);
+    if (m) {
+      var fd = datumAus(m[2]);
+      return { art: "frist", titel: gross(m[1]), datum: fd, text: fd ? "Frist „" + gross(m[1]) + "“ bis " + fd.split("-").reverse().join(".") + " (Familie → Haus)" : "Frist „" + gross(m[1]) + "“ – Datum nicht erkannt, bitte z. B. „bis 31. Juli“ sagen" };
+    }
+    // Vertrag (C38): „Vertrag Handy Telekom 25 Euro monatlich“ · „Neuer Vertrag Haftpflicht 89 € jährlich“
+    m = /^(?:neuer\s+)?vertrag[:,]?\s+(.+)$/i.exec(t);
+    if (m) {
+      var rest = m[1], betrag = betragAus(rest);
+      var iv = /vierteljährlich|im quartal|pro quartal/i.test(rest) ? "quartal" : /halbjährlich/i.test(rest) ? "halbjahr" : /jährlich|im jahr|pro jahr/i.test(rest) ? "jahr" : "monat";
+      var name = gross(rest.replace(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)/i, "").replace(/\b(?:monatlich|im monat|pro monat|vierteljährlich|im quartal|pro quartal|halbjährlich|jährlich|im jahr|pro jahr)\b/gi, "").replace(/\s+/g, " ").trim());
+      if (name) return { art: "vertrag", name: name, betrag: betrag, intervall: iv, text: "Vertrag „" + name + "“" + (betrag != null ? ", " + betrag.toLocaleString("de-DE") + " € " + { monat: "monatlich", quartal: "vierteljährlich", halbjahr: "halbjährlich", jahr: "jährlich" }[iv] : "") + " (Familie → Geld; Laufzeit und Frist dort ergänzen)" };
+    }
+    // Zählerstand (C38): „Zählerstand Strom 12345“ · „Zählerstand Wasser 345,6 Kubikmeter“
+    m = /^z(?:ä|ae)hlerstand(?:\s+(?:für|vom|von))?\s+(.+?)[:,]?\s+(\d[\d.]*(?:,\d+)?)\s*(?:kwh|kilowattstunden|m³|kubikmeter|liter)?$/i.exec(t);
+    if (m) return { art: "zaehlerstand", zaehler: gross(m[1]), wert: m[2], text: "Zählerstand „" + gross(m[1]) + "“: " + m[2] + " (heute, Familie → Haus)" };
     // Liste: „Milch und Brot auf die Einkaufsliste (setzen)“ · „Einkaufsliste: Milch, Brot“ · „Schreib Milch auf die Einkaufsliste“
     m = /^(?:(?:schreib|setz|pack|trag)e?\s+)?(.+?)\s+(?:auf|in|zur|zu)\s+(?:die|der|den|meine|unsere|unserer)?\s*([a-zäöüß]+?)-?liste(?:\s+(?:setzen|schreiben|packen|hinzufügen|eintragen))?$/i.exec(t)
       || (function () { var x = /^([a-zäöüß]+?)-?liste:?\s+(.+)$/i.exec(t); return x ? [x[0], x[2], x[1]] : null; })();
@@ -66,8 +113,56 @@
     });
   }
   function wer() { return lies("ka.ich") || lies("fa.ich") || lies("rb.person") || ""; }
+
+  /* ---------- Vorlesen: „Was steht heute an?“ (C38) ---------- */
+  function cockpitLesen(tok, datei) {
+    var pfad = ((window.ORDNER ? ORDNER.pfad("Rüb Cockpit") : "Rüb Cockpit") + "/" + datei).split("/").map(encodeURIComponent).join("/");
+    return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", { headers: { Authorization: "Bearer " + tok } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
+  function tagesText(daten, ich, jetzt) {
+    var h = iso(jetzt || new Date()), heute = [], ueber = 0, zurufe = [];
+    daten.forEach(function (d) {
+      (d && d.eintraege || []).forEach(function (e) {
+        if (!fuerMich(e, ich) || e.bereich === "Feiertag" && e.datum !== h) return;
+        if (e.datum === h) heute.push(e); else if (e.ueberfaellig) ueber++;
+      });
+      (d && d.zurufe || []).forEach(function (z) { if (z.an === ich || z.an === "Peter & Jana") zurufe.push(z); });
+    });
+    heute.sort(function (a, b) { return (a.zeit || "99").localeCompare(b.zeit || "99"); });
+    var wt = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][(jetzt || new Date()).getDay()];
+    var teile = [(ich ? "Hallo " + ich + ". " : "") + "Heute, " + wt + ", " + (heute.length ? (heute.length === 1 ? "steht eine Sache an." : "stehen " + heute.length + " Sachen an.") : "steht nichts Festes an.")];
+    heute.forEach(function (e) { teile.push((e.zeit ? (e.zeit.slice(3) === "00" ? +e.zeit.slice(0, 2) + " Uhr" : +e.zeit.slice(0, 2) + " Uhr " + +e.zeit.slice(3)) + ": " : "") + e.titel + "."); });
+    if (ueber) teile.push(ueber === 1 ? "Eine Aufgabe ist überfällig." : ueber + " Aufgaben sind überfällig.");
+    if (zurufe.length) teile.push(zurufe.length === 1 ? "Ein offener Zuruf: " + zurufe[0].titel + "." : zurufe.length + " offene Zurufe.");
+    return teile.join(" ");
+  }
+  function sprechen(text) {
+    if (!window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = 1;
+      var stimme = (speechSynthesis.getVoices() || []).filter(function (v) { return /^de(-|_|$)/i.test(v.lang); })[0];
+      if (stimme) u.voice = stimme;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function vorlesen() {
+    return token().then(function (tok) {
+      return Promise.all(["kalender.json", "familie.json"].map(function (f) { return cockpitLesen(tok, f); }));
+    }).then(function (daten) {
+      var text = tagesText(daten, wer());
+      sprechen(text);
+      return { gelesen: text };
+    });
+  }
   function ausfuehren(b) {
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
+    if (b.art === "vorlesen") return vorlesen();
+    if (b.art === "frist") { if (!b.datum) return Promise.reject(new Error("Datum nicht erkannt – bitte z. B. „bis 31. Juli“ sagen.")); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "fristen", eintraege: [{ titel: b.titel, datum: b.datum, notiz: "per Sprache", angelegt: new Date().toISOString(), von: wer() }] })); }
+    if (b.art === "vertrag") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "vertraege", eintraege: [{ name: b.name, art: "Vertrag", betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall, verlaengerung: "12", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen", angelegt: new Date().toISOString(), von: wer() }] }));
+    if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
     if (b.art === "liste") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "punkte", liste: b.liste, eintraege: b.punkte.map(function (p) { return { text: p }; }) }));
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
     if (b.art === "zuruf") {
@@ -103,7 +198,7 @@
   dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
-    '<p class="rb-hinweis">Beispiele: „Morgen 10 Uhr Zahnarzt für Jana“ · „Sag Peter, bitte Müll rausbringen“ · „Batterien auf die Einkaufsliste“</p>' +
+    '<p class="rb-hinweis">Beispiele: „Morgen 10 Uhr Zahnarzt für Jana“ · „Sag Peter, bitte Müll rausbringen“ · „Batterien auf die Einkaufsliste“ · „Was steht heute an?“ · „Frist Steuererklärung bis 31. Juli“ · „Zählerstand Strom 12345“</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
   function einbauen() { document.body.appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);
@@ -113,7 +208,8 @@
   function zeigen() {
     befehl = verstehen(feld().value);
     dlg.querySelector("#rb-vers").textContent = befehl ? "Verstanden: " + befehl.text : "…";
-    dlg.querySelector("#rb-ok").disabled = !befehl;
+    dlg.querySelector("#rb-ok").disabled = !befehl || (befehl.art === "frist" && !befehl.datum);
+    dlg.querySelector("#rb-ok").textContent = befehl && befehl.art === "vorlesen" ? "Vorlesen" : "Speichern";
   }
   function hoeren() {
     if (!SR) { dlg.querySelector("#rb-vers").textContent = "Spracheingabe gibt es in diesem Browser nicht – bitte tippen."; return; }
@@ -134,12 +230,13 @@
   dlg.querySelector("#rb-ok").addEventListener("click", function () {
     if (!befehl) return;
     var b = befehl, ok = dlg.querySelector("#rb-ok");
-    ok.disabled = true; ok.textContent = "Speichert …";
-    ausfuehren(b).then(function () {
+    ok.disabled = true; ok.textContent = b.art === "vorlesen" ? "Lädt …" : "Speichert …";
+    ausfuehren(b).then(function (erg) {
+      if (b.art === "vorlesen") { dlg.querySelector("#rb-vers").textContent = erg.gelesen; return; }
       dlg.close(); melden("Gespeichert: " + b.text + (b.art === "liste" ? "" : ""));
       document.dispatchEvent(new CustomEvent("rb-sprachbefehl", { detail: b }));
     }, function (err) { dlg.querySelector("#rb-vers").textContent = err.message || String(err); })
-      .then(function () { ok.disabled = false; ok.textContent = "Speichern"; });
+      .then(function () { ok.disabled = false; ok.textContent = befehl && befehl.art === "vorlesen" ? "Vorlesen" : "Speichern"; });
   });
   function melden(t) {
     var m = document.createElement("div");
@@ -151,5 +248,5 @@
   function abhaken(id, titel) {
     return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
   }
-  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken };
+  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText };
 })();

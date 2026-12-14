@@ -70,3 +70,12 @@ Code-Änderungen dürfen Inhalte (Aufgaben, Termine, Listen, Status) nie veränd
 ## Speicherort im OneDrive
 
 Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, Kalender, Familie, Real Cash, Büro, Büro/Steuer, KI-Gedächtnis). Der Code nennt weiter die alten Pfade (z. B. „Kalender App/…“); `/ordner.js` lenkt sie um, sobald der neue Ordner existiert. Jeder Ordner wird einzeln geprüft, angelegt oder verschoben wird nichts. Test: `tests/ordner-test.js` im Repo der Startseite.
+
+## Sprachbefehle (Stand Kalender 2.7 / Familie 0.5)
+
+| Gesagt | Wirkung |
+|---|---|
+| „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus `kalender.json`/`familie.json` (Rüb Cockpit) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
+| „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Familie → Haus → Fristen (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
+| „Vertrag Handy Telekom 25 Euro monatlich“ | Familie → Geld → Verträge (Laufzeit und Kündigungsfrist dort ergänzen) |
+| „Zählerstand Strom 12.345“ | Stand mit heutigem Datum beim passenden Zähler; gibt es keinen eindeutigen, wird ein neuer Zähler angelegt (Sammlung `staende` im Familie-Eingang) |
