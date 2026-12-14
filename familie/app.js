@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.5";
+const VERSION = "0.6";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -42,6 +42,9 @@ function ersteArbeitstage(iso) {
   while (aus.length < 2) { const w = zuDatum(d).getUTCDay(); if (w !== 0 && w !== 6) aus.push(d); d = plusTage(d, 1); }
   return aus;
 }
+// Routinen gehören einer Person; ohne Person oder „Peter & Jana“/„Familie“ gelten sie für alle
+const meineRoutine = (r, ich = wer()) => !ich || !r.person || r.person === ich || r.person === "Familie" || (r.person.includes("&") && r.person.includes(ich));
+const routineAnsicht = () => LS.get("routinenAlle", false) ? "alle" : "meine";
 const routineHeute = (r, h = heute()) => r.wann === "taeglich" || r.wann === WT_KURZ[zuDatum(h).getUTCDay()] || (r.wann === "monatsanfang" && ersteArbeitstage(h).includes(h));
 
 // Verträge: Ende der laufenden Laufzeit und letzter Kündigungstag
@@ -81,7 +84,7 @@ async function vorschlagErledigen(datei, uebernehmen) {
   const v = S.vorschlaege.find((x) => x.datei === datei);
   if (!v) return;
   try {
-    if (uebernehmen) await speichern((d) => { d[v.sammlung] = d[v.sammlung] || []; d[v.sammlung].push(...v.eintraege.map((e) => ({ ...e, id: uid() }))); });
+    if (uebernehmen) await speichern((d) => { d[v.sammlung] = d[v.sammlung] || []; d[v.sammlung].push(...v.eintraege.map((e) => ({ ...(v.sammlung === "routinen" && !e.person && wer() ? { person: wer() } : {}), ...e, id: uid() }))); });
     await OD.loeschen(`${CFG.eingang}/${datei}`).catch(() => {});
     S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
     status(uebernehmen ? `${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]} übernommen` : "Vorschlag verworfen");
@@ -102,7 +105,7 @@ async function sofortAnwenden() {
         await speichern((d) => {
           for (const e of v.eintraege) {
             for (const l of d.listen) for (const p of l.punkte) if (!p.erledigt && trifft(e.titel, p.text)) { p.erledigt = true; n++; }
-            for (const r of d.routinen) if (routineHeute(r) && r.erledigt !== heute() && trifft(e.titel, r.text)) { r.erledigt = heute(); n++; }
+            for (const r of d.routinen) if (meineRoutine(r) && routineHeute(r) && r.erledigt !== heute() && trifft(e.titel, r.text)) { r.erledigt = heute(); n++; }
           }
         });
         await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
@@ -155,7 +158,7 @@ function render() {
   const main = $("#inhalt");
   main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki }[b])();
   binde(main);
-  const o = (S.daten.routinen || []).filter((r) => routineHeute(r) && r.erledigt !== heute()).length;
+  const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
   $("#stand").textContent = o ? `${o} Routinen offen` : "";
   document.documentElement.style.setProperty("--nav-h", $(".nav").offsetHeight + "px");
 }
@@ -178,14 +181,16 @@ function viewListen() {
 }
 
 function viewRoutinen() {
-  const r = S.daten.routinen, h = heute();
-  if (!r.length) return leerKarte("Noch keine Routinen. Mit + anlegen: Was, wann (täglich, montags, Monatsanfang) und Tageszeit.");
+  const ich = wer(), alle = routineAnsicht() === "alle" || !ich, h = heute();
+  const r = S.daten.routinen.filter((x) => alle || meineRoutine(x, ich));
+  const umschalter = ich ? `<div class="segment" role="group" aria-label="Ansicht" style="margin-bottom:10px">${[["meine", `Meine (${esc(ich)})`], ["alle", "Alle"]].map(([w, t]) => `<button type="button" data-routinen-ansicht="${w}" aria-pressed="${(alle ? "alle" : "meine") === w}">${t}</button>`).join("")}</div>` : "";
+  if (!r.length) return umschalter + leerKarte(alle ? "Noch keine Routinen. Mit + anlegen: Was, wann (täglich, montags, Monatsanfang) und Tageszeit." : `Noch keine eigenen Routinen für ${ich}. Mit + anlegen – jede Person pflegt ihre eigenen.`);
   const jetzt = r.filter((x) => routineHeute(x)), sonst = r.filter((x) => !routineHeute(x));
   const zeile = (x) => `<li class="a-zeile"><button type="button" class="haken${x.erledigt === h ? " an" : ""}" data-routine="${esc(x.id)}" aria-label="„${esc(x.text)}“ heute erledigt"></button>
     <button class="zeile" data-routine-bearb="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.erledigt === h ? " erledigt" : ""}">${esc(x.text)}</span>
     <span class="zeile-sub"><span>${esc(WANN.find(([w]) => w === x.wann)?.[1] || "")}</span>${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   const erledigt = jetzt.filter((x) => x.erledigt === h).length;
-  return `${TAGESZEIT.map(([k, t]) => { const l = jetzt.filter((x) => (x.zeit || "tag") === k); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${t}</h2><span class="neben">${l.filter((x) => x.erledigt === h).length}/${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; }).join("")}
+  return umschalter + `${TAGESZEIT.map(([k, t]) => { const l = jetzt.filter((x) => (x.zeit || "tag") === k); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${t}</h2><span class="neben">${l.filter((x) => x.erledigt === h).length}/${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; }).join("")}
   ${jetzt.length ? `<p class="fuss">Heute ${erledigt} von ${jetzt.length} erledigt. Die Haken gelten nur für heute.</p>` : leerKarte("Heute steht keine Routine an.")}
   ${sonst.length ? `<details class="karte klapp"><summary class="karte-kopf"><h2>Nicht heute</h2><span class="neben">${sonst.length}</span></summary><ul class="liste">${sonst.map(zeile).join("")}</ul></details>` : ""}`;
 }
@@ -330,7 +335,7 @@ function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nach
 const PERSONEN = [["", "–"], ["Peter", "Peter"], ["Jana", "Jana"], ["Peter & Jana", "Peter & Jana"], ["Kinder", "Kinder"], ["Familie", "Familie"]];
 const F = {
   liste: (x = {}) => formular({ titel: x.id ? "Liste" : "Neue Liste", sammlung: "listen", pflicht: "name", werte: { punkte: [], ...x }, felder: [["name", "Name der Liste"]] }),
-  routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", ...x },
+  routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", person: x.id ? "" : wer(), ...x },
     felder: [["text", "Was?"], ["wann", "Wann", "select", WANN], ["zeit", "Tageszeit", "select", TAGESZEIT], ["person", "Person", "select", PERSONEN]] }),
   vertrag: (x = {}) => formular({ titel: x.id ? "Vertrag" : "Neuer Vertrag", sammlung: "vertraege", pflicht: "name", werte: { intervall: "monat", verlaengerung: "12", ...x },
     felder: [["name", "Name (z. B. Haftpflicht, Sportverein, Netflix)"], ["art", "Art", "select", [["Vertrag", "Vertrag"], ["Versicherung", "Versicherung"], ["Mitgliedschaft", "Mitgliedschaft"], ["Abo", "Abo"]]], ["anbieter", "Anbieter / Verein"], ["kategorie", "Kategorie"], ["betrag", "Betrag in €", "number"],
@@ -396,6 +401,7 @@ function binde(main) {
   $$("[data-routine]", main).forEach((b) => b.addEventListener("click", async () => {
     try { await speichern((d) => { const x = d.routinen.find((y) => y.id === b.dataset.routine); x.erledigt = x.erledigt === heute() ? null : heute(); }); render(); } catch (e) { fehler(e); }
   }));
+  $$("[data-routinen-ansicht]", main).forEach((b) => b.addEventListener("click", () => { LS.set("routinenAlle", b.dataset.routinenAnsicht === "alle"); render(); }));
   $$("[data-routine-bearb]", main).forEach((b) => b.addEventListener("click", () => F.routine(finde("routinen", b.dataset.routineBearb))));
   $$("[data-vertrag]", main).forEach((b) => b.addEventListener("click", () => F.vertrag(finde("vertraege", b.dataset.vertrag))));
   $$("[data-darlehen]", main).forEach((b) => b.addEventListener("click", () => F.darlehen(finde("darlehen", b.dataset.darlehen))));

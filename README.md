@@ -48,7 +48,7 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 
 ## Familie (`/familie/`)
 
-Listen, Routinen (täglich, Wochentag, erste 2 Arbeitstage im Monat), Verträge mit errechnetem Kündigungstermin, Darlehen, Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+Listen, Routinen je Person (täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Verträge mit errechnetem Kündigungstermin, Darlehen, Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
 
 ## Teilen-Menü
 
