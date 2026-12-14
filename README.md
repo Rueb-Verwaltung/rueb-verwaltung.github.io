@@ -79,3 +79,12 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 | „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Familie → Haus → Fristen (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
 | „Vertrag Handy Telekom 25 Euro monatlich“ | Familie → Geld → Verträge (Laufzeit und Kündigungsfrist dort ergänzen) |
 | „Zählerstand Strom 12.345“ | Stand mit heutigem Datum beim passenden Zähler; gibt es keinen eindeutigen, wird ein neuer Zähler angelegt (Sammlung `staende` im Familie-Eingang) |
+| „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Haus, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
+| „Was steht morgen an?“ · „… diese Woche“ | liest Kalender, Familie und Real-Cash-Zahlungen für den Zeitraum vor |
+| „Wie viel muss heute aufs Konto?“ | liest `kennzahlen` aus `realcash.json` vor (Marke, Planstand, Abstand, Einmalzahlungen, echter Stand) |
+| „Was liegt im Büro?“ · „Was steht auf der Einkaufsliste?“ | liest `scan-eingang.json` bzw. die offenen Punkte der Liste (nur lesend aus `familie-daten.json`) vor |
+| „Einmalzahlung Einbehalt Küche 500 Euro“ · „Eingang Tantieme 10.000 Euro am 30. April“ | öffnet Real Cash mit ausgefülltem Formular (Auftrag über `sessionStorage` „rb.auftrag“); gespeichert wird erst nach Bestätigung |
+| „Kontostand Giro 3.450 Euro“ | öffnet in Real Cash die Eingabe „Echter Kontostand“ vorausgefüllt |
+| „Hilfe“ | zeigt alle Befehle |
+
+Was nicht sicher erkannt wird und keinen Zeitbezug hat, wird nicht mehr still zum Kalendereintrag: Das Fenster sagt „Nicht sicher verstanden“, der Knopf „Als Aufgabe speichern“ bleibt als bewusste Wahl.

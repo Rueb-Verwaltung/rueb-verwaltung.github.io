@@ -40,10 +40,68 @@
     if (m && MONATE.indexOf(m[1]) >= 0) { var mo = MONATE.indexOf(m[1]); var e = jahrWahl(1, mo, m[2]); return iso(new Date(e.getFullYear(), mo + 1, 0)); }
     return null;
   }
-  function betragAus(s) { var m = /(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)/i.exec(s || ""); return m ? Number(m[1].replace(",", ".")) : null; }
+  var RE_BETRAG = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|euro)/i;
+  function betragAus(s) { var m = RE_BETRAG.exec(s || ""); return m ? Number(m[1].replace(/\./g, "") + (m[2] ? "." + m[2] : "")) : null; }
+  // Ziele für „Öffne …“ (Seitenwechsel in allen Modulen)
+  var ZIELE = [
+    [/^(?:die\s+)?(?:startseite|übersicht|cockpit|home)$/, "", "Startseite"],
+    [/^(?:den\s+|die\s+)?(?:kalender|termine)$/, "kalender/#kalender", "Kalender"],
+    [/^(?:die\s+)?(?:aufgaben|to-?dos?)$/, "kalender/#aufgaben", "Aufgaben"],
+    [/^(?:die\s+)?(?:einkaufsliste|einkauf|listen?)$/, "familie/#listen", "Listen"],
+    [/^(?:die\s+)?(?:routinen?)$/, "familie/#routinen", "Routinen"],
+    [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "familie/#geld", "Verträge"],
+    [/^(?:die\s+|das\s+)?(?:zählern?|zählerständen?|fristen|haus)$/, "familie/#haus", "Haus"],
+    [/^(?:die\s+)?(?:gesundheit)$/, "familie/#gesundheit", "Gesundheit"],
+    [/^(?:das\s+)?(?:wiki)$/, "familie/#wiki", "Wiki"],
+    [/^(?:die\s+)?familie$/, "familie/", "Familie"],
+    [/^(?:real\s*cash|das\s+konto|finanzen|geld)$/, "realcash/#heute", "Real Cash"],
+    [/^(?:den\s+)?(?:plan|finanzplan)$/, "realcash/#plan", "Real Cash Plan"],
+    [/^(?:das\s+)?vermögen$/, "realcash/#vermoegen", "Vermögen"],
+    [/^(?:das\s+)?(?:büro|scan-?eingang|scans?|eingang)$/, "scan-eingang/#eingang", "Büro"],
+    [/^(?:die\s+)?post$/, "scan-eingang/#post", "Post"],
+    [/^(?:die\s+)?steuer(?:n|erklärung)?$/, "scan-eingang/#steuer", "Steuer"],
+  ];
+  // Deutliche Hinweise auf einen Kalendereintrag; ohne sie wird nicht still ein Termin angelegt
+  var RE_ZEITWORT = /\b(?:heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|wochenende|uhr|termin|aufgabe|erinner\w*|nächste\w*\s+woche|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\b|\d{1,2}\.\d{1,2}\.?/i;
   function verstehen(text) {
     var t = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(bitte|hey|ok)\s+/i, "");
     var m;
+    // Hilfe
+    if (/^(?:hilfe|was kannst du|welche befehle(?: gibt es)?|befehle)$/i.test(t)) return { art: "hilfe", text: "Ich zeige, was ich kann" };
+    // Öffnen: „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“
+    m = /^(?:öffne|zeig(?:e)?(?:\s+mir)?|geh(?:e)?\s+(?:zu(?:r|m)?|in\s+(?:den|die|das))|wechsel(?:e)?\s+(?:zu(?:r|m)?|in\s+(?:den|die|das)))\s+(.+)$/i.exec(t);
+    if (m) {
+      var z = m[1].toLowerCase().replace(/^(?:mir\s+)?(?:die|den|das|der|zu|zur|zum)\s+/, "").trim();
+      for (var i = 0; i < ZIELE.length; i++) if (ZIELE[i][0].test(z)) return { art: "oeffnen", ziel: ZIELE[i][1], text: "Öffne „" + ZIELE[i][2] + "“" };
+    }
+    // Fragen, die vorgelesen werden
+    if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+morgen(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "morgen", text: "Ich lese vor, was morgen ansteht" };
+    if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+(?:diese|in dieser|die)\s+woche(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "woche", text: "Ich lese vor, was in den nächsten 7 Tagen ansteht" };
+    if (/(?:wie\s*viel|wieviel)\s+(?:geld\s+)?(?:muss|soll|brauche ich|brauchen wir)|heute\s+mindestens|wie\s+steh(?:t|en)\s+(?:es\s+um\s+)?(?:das\s+konto|real\s*cash|unser(?:e)?\s+(?:geld|finanzen)|die\s+finanzen)|kontostand\s*\?*$/i.test(t))
+      return { art: "frage", was: "realcash", text: "Ich lese „Heute mindestens“ aus Real Cash vor" };
+    if (/^(?:was\s+(?:liegt|ist|gibt es)\s+(?:neu(?:es)?\s+)?im\s+büro|(?:gibt es\s+)?neue\s+post|was\s+ist\s+in\s+der\s+post)(?:\s+an)?$/i.test(t)) return { art: "frage", was: "buero", text: "Ich lese vor, was im Büro liegt" };
+    m = /^was\s+steht\s+auf\s+(?:der|die|meiner|unserer)\s+([a-zäöüß]+?)-?liste$/i.exec(t);
+    if (m) return { art: "frage", was: "liste", liste: gross(m[1]), text: "Ich lese die Liste „" + gross(m[1]) + "“ vor" };
+    // Real Cash: Einmalzahlung (C59) – öffnet das ausgefüllte Formular, gespeichert wird erst nach Bestätigung
+    m = /^(?:einmal(?:ige)?\s*zahlung|einmalig(?:e)?(?:\s+(?:ausgabe|einnahme|zahlung))?|einmalige\s+(?:ausgabe|einnahme)|(?:geplante\s+)?(?:ausgabe|einnahme|eingang|gutschrift|erstattung))[:,]?\s+(.+)$/i.exec(t);
+    if (m && betragAus(m[1]) != null) {
+      var roh = m[1], rein = /^(?:einnahme|eingang|gutschrift|erstattung)|einmalige\s+einnahme|einmalig\s+einnahme/i.test(t) || /\b(?:eingang|einnahme|gutschrift|bekomme|bekommen)\b/i.test(roh);
+      var datum = null, dm = /\b(?:am|zum|bis|ab)\s+(.+?)$/i.exec(roh.replace(RE_BETRAG, "").trim()) || /\bim\s+([a-zä]+(?:\s+\d{4})?)$/i.exec(roh.replace(RE_BETRAG, "").trim());
+      if (dm) {
+        datum = datumAus(dm[1]);
+        if (!datum && /^[a-zä]+(?:\s+\d{4})?$/i.test(dm[1])) datum = rein ? datumAus("ende " + dm[1]) : datumAus("1. " + dm[1]);
+      }
+      var bez = gross(roh.replace(RE_BETRAG, "").replace(/\b(?:am|zum|bis|ab|im)\s+.+$/i, "").replace(/\b(?:eingang|einnahme|ausgabe|ohne datum|termin offen)\b/gi, "").replace(/\s+/g, " ").trim());
+      var bet = betragAus(roh);
+      return { art: "einmalzahlung", bezeichnung: bez || (rein ? "Eingang" : "Ausgabe"), betrag: bet, richtung: rein ? "Zugang" : "Abgang", datum: datum,
+        text: (rein ? "Einmaliger Eingang" : "Einmalige Ausgabe") + " „" + (bez || "?") + "“ " + bet.toLocaleString("de-DE") + " € " + (datum ? "am " + datum.split("-").reverse().join(".") : "ohne Termin") + " – Real Cash öffnet das Formular zum Bestätigen" };
+    }
+    // Real Cash: echter Kontostand „Kontostand Giro 3.450 Euro“
+    m = /^(?:echter\s+)?kontostand(?:\s+(?:auf\s+dem\s+|vom\s+)?([a-zäöüß-]+))?[:,]?\s+(?:ist\s+)?(?:minus\s+)?(\d.*)$/i.exec(t);
+    if (m && betragAus(m[2] + (/€|euro/i.test(m[2]) ? "" : " €")) != null) {
+      var kb = betragAus(m[2] + (/€|euro/i.test(m[2]) ? "" : " €")) * (/minus/i.test(t) ? -1 : 1);
+      return { art: "kontostand", konto: m[1] || "", betrag: kb, text: "Echter Kontostand" + (m[1] ? " " + gross(m[1]) : "") + ": " + kb.toLocaleString("de-DE") + " € – Real Cash öffnet die Eingabe zum Bestätigen" };
+    }
     // Vorlesen (C38): „Was steht heute an?“ · „Was ist heute los?“ · „Lies mir den Tag vor“
     if (/^(?:was\s+(?:steht|ist|habe ich|haben wir)\s+(?:heute\s+)?(?:an|los|vor)|was\s+steht\s+an|lies\s+(?:mir\s+)?(?:den\s+tag|heute)\s+vor|tagesüberblick)(?:\s+heute)?$/i.test(t))
       return { art: "vorlesen", text: "Ich lese vor, was heute ansteht" };
@@ -83,7 +141,8 @@
     if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Aufgaben, Listen, Routinen)" };
     // sonst: Eintrag im Kalender (Datum, Uhrzeit, Person liest der Kalender wie bei der Schnelleingabe)
     if (!t) return null;
-    return { art: "eintrag", sprache: t, text: "Neuer Eintrag: „" + t + "“ (Kalender liest Datum, Uhrzeit, Person)" };
+    if (RE_ZEITWORT.test(t)) return { art: "eintrag", sprache: t, text: "Neuer Eintrag: „" + t + "“ (Kalender liest Datum, Uhrzeit, Person)" };
+    return { art: "unklar", sprache: t, text: "Nicht sicher verstanden: „" + t + "“. Sagen Sie z. B. „Öffne Real Cash“, „Was steht heute an?“ oder „Hilfe“. Mit dem Knopf wird es eine Aufgabe ohne Datum." };
   }
 
   /* ---------- Anmeldung: vorhandene Anmeldung eines Moduls mit Schreibrecht nutzen ---------- */
@@ -121,8 +180,62 @@
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
-  function tagesText(daten, ich, jetzt) {
-    var h = iso(jetzt || new Date()), heute = [], ueber = 0, zurufe = [];
+  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen („Morgen 10 Uhr Zahnarzt“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“).";
+  // Auftrag an ein anderes Modul: über sessionStorage (gleicher Tab), das Modul führt ihn beim Laden aus
+  function auftrag(daten, ziel) {
+    if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
+    var url = new URL(ziel, HUB);
+    if (daten && location.pathname === url.pathname) { document.dispatchEvent(new CustomEvent("rb-auftrag")); if (url.hash && location.hash !== url.hash) location.hash = url.hash; return Promise.resolve({ weiter: true }); }
+    location.href = url.href;
+    return Promise.resolve({ weiter: true });
+  }
+  function euro(n) { return Math.round(n).toLocaleString("de-DE") + " Euro"; }
+  function fragen(b) {
+    return token().then(function (tok) {
+      if (b.was === "realcash") return cockpitLesen(tok, "realcash.json").then(function (d) {
+        var k = d && d.kennzahlen;
+        if (!k) return { gelesen: "Real Cash hat noch keine Zahlen geliefert. Bitte Real Cash einmal öffnen." };
+        var t = "Heute mindestens " + euro(k.marke) + " auf " + k.konto + ". Laut Plan " + euro(k.stand) + ", also " + euro(Math.abs(k.abstand)) + (k.abstand >= -0.5 ? " über" : " unter") + " der Marke.";
+        if (k.einmal > 0.5) t += " Davon Einmalzahlungen " + euro(k.einmal) + ".";
+        if (k.ist) t += " Echter Stand am " + k.ist.datum.split("-").reverse().slice(0, 2).join(".") + ".: " + euro(k.ist.betrag) + ".";
+        return { gelesen: t };
+      });
+      if (b.was === "buero") return cockpitLesen(tok, "scan-eingang.json").then(function (d) {
+        var e = (d && d.eintraege) || [];
+        if (!e.length) return { gelesen: "Im Büro liegt nichts Neues." };
+        return { gelesen: (e.length === 1 ? "Im Büro liegt eine Sache: " : "Im Büro liegen " + e.length + " Sachen. ") + e.slice(0, 3).map(function (x) { return x.titel; }).join(". ") + "." };
+      });
+      if (b.was === "liste") {
+        var pfad = ((window.ORDNER ? ORDNER.pfad("Familie App") : "Familie App") + "/familie-daten.json").split("/").map(encodeURIComponent).join("/");
+        return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", { headers: { Authorization: "Bearer " + tok } })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            var n = b.liste.toLowerCase(), l = ((d && d.listen) || []).filter(function (x) { var y = String(x.name).toLowerCase(); return y.indexOf(n) === 0 || n.indexOf(y) === 0; })[0];
+            if (!l) return { gelesen: "Eine Liste „" + b.liste + "“ gibt es nicht." };
+            var offen = (l.punkte || []).filter(function (p) { return !p.erledigt; }).map(function (p) { return p.text; });
+            return { gelesen: offen.length ? "Auf der Liste " + l.name + ": " + offen.join(", ") + "." : "Die Liste " + l.name + " ist leer." };
+          });
+      }
+      return { gelesen: "" };
+    }).then(function (r) { if (r.gelesen) sprechen(r.gelesen); return r; });
+  }
+  function tagesText(daten, ich, jetzt, wann) {
+    var j = jetzt || new Date(), tage = wann === "woche" ? 7 : 1, ab = new Date(j.getFullYear(), j.getMonth(), j.getDate() + (wann === "morgen" ? 1 : 0));
+    var bisIso = iso(new Date(ab.getFullYear(), ab.getMonth(), ab.getDate() + tage - 1));
+    if (wann === "morgen" || wann === "woche") {
+      var liste = [];
+      daten.forEach(function (d) { (d && d.eintraege || []).forEach(function (e) { if (fuerMich(e, ich) && e.datum >= iso(ab) && e.datum <= bisIso) liste.push(e); }); });
+      liste.sort(function (a, b) { return (a.datum + (a.zeit || "99")).localeCompare(b.datum + (b.zeit || "99")); });
+      var WT = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+      var zeitText = function (e) { return e.zeit ? (e.zeit.slice(3) === "00" ? +e.zeit.slice(0, 2) + " Uhr" : +e.zeit.slice(0, 2) + " Uhr " + +e.zeit.slice(3)) + ": " : ""; };
+      if (!liste.length) return (wann === "morgen" ? "Morgen" : "In den nächsten 7 Tagen") + " steht nichts Festes an.";
+      var out = [(wann === "morgen" ? "Morgen, " + WT[ab.getDay()] + ", " : "In den nächsten 7 Tagen ") + (liste.length === 1 ? "steht eine Sache an." : "stehen " + liste.length + " Sachen an.")], tag0 = "";
+      liste.forEach(function (e) {
+        if (wann === "woche" && e.datum !== tag0) { tag0 = e.datum; var dd = new Date(+e.datum.slice(0, 4), +e.datum.slice(5, 7) - 1, +e.datum.slice(8, 10)); out.push(WT[dd.getDay()] + ":"); }
+        out.push(zeitText(e) + e.titel + (e.betragText ? ", " + e.betragText : "") + ".");
+      });
+      return out.join(" ");
+    }
+    var h = iso(j), heute = [], ueber = 0, zurufe = [];
     daten.forEach(function (d) {
       (d && d.eintraege || []).forEach(function (e) {
         if (!fuerMich(e, ich) || e.bereich === "Feiertag" && e.datum !== h) return;
@@ -133,7 +246,7 @@
     heute.sort(function (a, b) { return (a.zeit || "99").localeCompare(b.zeit || "99"); });
     var wt = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][(jetzt || new Date()).getDay()];
     var teile = [(ich ? "Hallo " + ich + ". " : "") + "Heute, " + wt + ", " + (heute.length ? (heute.length === 1 ? "steht eine Sache an." : "stehen " + heute.length + " Sachen an.") : "steht nichts Festes an.")];
-    heute.forEach(function (e) { teile.push((e.zeit ? (e.zeit.slice(3) === "00" ? +e.zeit.slice(0, 2) + " Uhr" : +e.zeit.slice(0, 2) + " Uhr " + +e.zeit.slice(3)) + ": " : "") + e.titel + "."); });
+    heute.forEach(function (e) { teile.push((e.zeit ? (e.zeit.slice(3) === "00" ? +e.zeit.slice(0, 2) + " Uhr" : +e.zeit.slice(0, 2) + " Uhr " + +e.zeit.slice(3)) + ": " : "") + e.titel + (e.betragText ? ", " + e.betragText : "") + "."); });
     if (ueber) teile.push(ueber === 1 ? "Eine Aufgabe ist überfällig." : ueber + " Aufgaben sind überfällig.");
     if (zurufe.length) teile.push(zurufe.length === 1 ? "Ein offener Zuruf: " + zurufe[0].titel + "." : zurufe.length + " offene Zurufe.");
     return teile.join(" ");
@@ -148,18 +261,24 @@
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  function vorlesen() {
+  function vorlesen(wann) {
     return token().then(function (tok) {
-      return Promise.all(["kalender.json", "familie.json"].map(function (f) { return cockpitLesen(tok, f); }));
+      return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return cockpitLesen(tok, f); }));
     }).then(function (daten) {
-      var text = tagesText(daten, wer());
+      var text = tagesText(daten, wer(), null, wann);
       sprechen(text);
       return { gelesen: text };
     });
   }
   function ausfuehren(b) {
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
-    if (b.art === "vorlesen") return vorlesen();
+    if (b.art === "vorlesen") return vorlesen(b.wann);
+    if (b.art === "frage") return fragen(b);
+    if (b.art === "hilfe") return Promise.resolve({ gelesen: HILFE });
+    if (b.art === "oeffnen") return auftrag(null, b.ziel);
+    if (b.art === "einmalzahlung") return auftrag({ modul: "realcash", art: "einmalzahlung", bezeichnung: b.bezeichnung, betrag: b.betrag, richtung: b.richtung, datum: b.datum }, "realcash/#plan");
+    if (b.art === "kontostand") return auftrag({ modul: "realcash", art: "kontostand", konto: b.konto, betrag: b.betrag }, "realcash/#kalender");
+    if (b.art === "unklar") return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
     if (b.art === "frist") { if (!b.datum) return Promise.reject(new Error("Datum nicht erkannt – bitte z. B. „bis 31. Juli“ sagen.")); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "fristen", eintraege: [{ titel: b.titel, datum: b.datum, notiz: "per Sprache", angelegt: new Date().toISOString(), von: wer() }] })); }
     if (b.art === "vertrag") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "vertraege", eintraege: [{ name: b.name, art: "Vertrag", betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall, verlaengerung: "12", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen", angelegt: new Date().toISOString(), von: wer() }] }));
     if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
@@ -198,18 +317,20 @@
   dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
-    '<p class="rb-hinweis">Beispiele: „Morgen 10 Uhr Zahnarzt für Jana“ · „Sag Peter, bitte Müll rausbringen“ · „Batterien auf die Einkaufsliste“ · „Was steht heute an?“ · „Frist Steuererklärung bis 31. Juli“ · „Zählerstand Strom 12345“</p>' +
+    '<p class="rb-hinweis">Beispiele: „Was steht heute an?“ · „Öffne Real Cash“ · „Milch auf die Einkaufsliste“ · „Einmalzahlung Einbehalt Küche 500 Euro“ · „Hilfe“ zeigt alle Befehle</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
   function einbauen() { document.body.appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);
 
   var feld = function () { return dlg.querySelector("#rb-text"); };
+  var LESEN = { vorlesen: 1, frage: 1, hilfe: 1 };
+  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "unklar" ? "Als Aufgabe speichern" : "Speichern"; }
   var befehl = null, erkennung = null;
   function zeigen() {
     befehl = verstehen(feld().value);
     dlg.querySelector("#rb-vers").textContent = befehl ? "Verstanden: " + befehl.text : "…";
     dlg.querySelector("#rb-ok").disabled = !befehl || (befehl.art === "frist" && !befehl.datum);
-    dlg.querySelector("#rb-ok").textContent = befehl && befehl.art === "vorlesen" ? "Vorlesen" : "Speichern";
+    dlg.querySelector("#rb-ok").textContent = knopfText(befehl);
   }
   function hoeren() {
     if (!SR) { dlg.querySelector("#rb-vers").textContent = "Spracheingabe gibt es in diesem Browser nicht – bitte tippen."; return; }
@@ -230,13 +351,14 @@
   dlg.querySelector("#rb-ok").addEventListener("click", function () {
     if (!befehl) return;
     var b = befehl, ok = dlg.querySelector("#rb-ok");
-    ok.disabled = true; ok.textContent = b.art === "vorlesen" ? "Lädt …" : "Speichert …";
+    ok.disabled = true; ok.textContent = LESEN[b.art] ? "Lädt …" : "Speichert …";
     ausfuehren(b).then(function (erg) {
-      if (b.art === "vorlesen") { dlg.querySelector("#rb-vers").textContent = erg.gelesen; return; }
+      if (erg && erg.weiter) { dlg.close(); return; }
+      if (erg && erg.gelesen != null) { dlg.querySelector("#rb-vers").textContent = erg.gelesen; return; }
       dlg.close(); melden("Gespeichert: " + b.text + (b.art === "liste" ? "" : ""));
       document.dispatchEvent(new CustomEvent("rb-sprachbefehl", { detail: b }));
     }, function (err) { dlg.querySelector("#rb-vers").textContent = err.message || String(err); })
-      .then(function () { ok.disabled = false; ok.textContent = befehl && befehl.art === "vorlesen" ? "Vorlesen" : "Speichern"; });
+      .then(function () { ok.disabled = false; ok.textContent = knopfText(befehl); });
   });
   function melden(t) {
     var m = document.createElement("div");
@@ -248,5 +370,5 @@
   function abhaken(id, titel) {
     return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
   }
-  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText };
+  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag };
 })();
