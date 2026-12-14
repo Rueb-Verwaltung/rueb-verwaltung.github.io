@@ -133,8 +133,11 @@
     .mehr-karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; }
     .mehr-karte h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     .mehr-karte p { margin: 4px 0 10px; color: var(--text-2); font-size: 14px; }
-    .fav-wahl label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--linie); font-size: 15px; }
-    .fav-wahl label:first-child { border-top: 0; }
+    .fav-zeile { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--linie); }
+    .fav-zeile:first-child { border-top: 0; }
+    .fav-wahl label { display: flex; flex: 1; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; }
+    .fav-pfeil { width: 44px; height: 44px; border: 0; background: none; color: var(--text); font-size: 18px; border-radius: 10px; }
+    .fav-pfeil:disabled { opacity: .3; }
     .fav-wahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
     .mehr-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
     .mehr-knoepfe button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
@@ -255,7 +258,7 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=13"></script>
+  <script src="cockpit.js?v=14"></script>
   <script src="gemeinsam.js?v=1" defer></script>
   <script src="sprachbefehl.js?v=3" defer></script>
   <script>

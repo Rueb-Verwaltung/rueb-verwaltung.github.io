@@ -305,7 +305,7 @@ const ZIELE = [
 const favoriten = () => LS.get("favoriten", ["sprechen", "aufgaben", "listen", "post"]);
 function favoritenRender() {
   const f = favoriten();
-  $("#favoriten").innerHTML = ZIELE.filter(([k]) => f.includes(k)).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
+  $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
 // Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
 const PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
@@ -316,17 +316,31 @@ function ueberallAbmelden() {
   }
   location.replace(location.pathname + "#heute"); location.reload();
 }
+// Favoriten wählen und sortieren: gewählte oben in ihrer Reihenfolge, mit Pfeilen verschiebbar
+function favWahlRender() {
+  const f = favoriten();
+  const reihe = [...f.filter((k) => ZIELE.some(([x]) => x === k)), ...ZIELE.map(([k]) => k).filter((k) => !f.includes(k))];
+  const titel = (k) => ZIELE.find(([x]) => x === k)[1];
+  const box = $("#fav-wahl");
+  box.innerHTML = reihe.map((k) => {
+    const i = f.indexOf(k), an = i >= 0;
+    return `<div class="fav-zeile"><label><input type="checkbox" value="${k}" ${an ? "checked" : ""}>${esc(titel(k))}</label>${an ? `<button type="button" class="fav-pfeil" data-hoch="${k}" aria-label="${esc(titel(k))} nach oben" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="fav-pfeil" data-runter="${k}" aria-label="${esc(titel(k))} nach unten" ${i === f.length - 1 ? "disabled" : ""}>↓</button>` : ""}</div>`;
+  }).join("");
+  const sichern = (neu) => { LS.set("favoriten", neu); favoritenRender(); favWahlRender(); };
+  box.querySelectorAll("input").forEach((x) => x.addEventListener("change", () => sichern(x.checked ? [...favoriten(), x.value] : favoriten().filter((k) => k !== x.value))));
+  const schieben = (k, d) => { const n = favoriten(), i = n.indexOf(k), j = i + d; if (i < 0 || j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; sichern(n); };
+  box.querySelectorAll("[data-hoch]").forEach((b) => b.addEventListener("click", () => schieben(b.dataset.hoch, -1)));
+  box.querySelectorAll("[data-runter]").forEach((b) => b.addEventListener("click", () => schieben(b.dataset.runter, 1)));
+}
 function mehrRender() {
   const konto = LS.get("konto", null), an = !!LS.get("token", null), f = favoriten();
   $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
-      <div class="fav-wahl">${ZIELE.map(([k, t]) => `<label><input type="checkbox" value="${k}" ${f.includes(k) ? "checked" : ""}>${esc(t)}</label>`).join("")}</div></div>
+      <div class="fav-wahl" id="fav-wahl"></div></div>
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte"><h2>App</h2><p>Updates kommen automatisch. Bei einer neuen Version erscheint oben „Aktualisieren“.</p>
       <div class="mehr-knoepfe"><button type="button" id="m-update">Jetzt neu laden</button></div></div>`;
-  $("#mehr").querySelectorAll(".fav-wahl input").forEach((x) => x.addEventListener("change", () => {
-    LS.set("favoriten", [...$("#mehr").querySelectorAll(".fav-wahl input:checked")].map((y) => y.value)); favoritenRender();
-  }));
+  favWahlRender();
   $("#m-ab")?.addEventListener("click", () => { if (confirm("In allen Modulen auf diesem Gerät abmelden?")) ueberallAbmelden(); });
   $("#m-an").addEventListener("click", () => AUTH.anmelden());
   $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
