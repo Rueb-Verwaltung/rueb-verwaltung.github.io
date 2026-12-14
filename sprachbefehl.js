@@ -52,7 +52,7 @@
   }
   function ablegen(ordner, inhalt) {
     return token().then(function (tok) {
-      var pfad = (ordner + "/" + new Date().toISOString().replace(/[:.]/g, "-") + " Sprache.json").split("/").map(encodeURIComponent).join("/");
+      var pfad = ((window.ORDNER ? ORDNER.pfad(ordner) : ordner) + "/" + new Date().toISOString().replace(/[:.]/g, "-") + " Sprache.json").split("/").map(encodeURIComponent).join("/");
       return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", {
         method: "PUT", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(inhalt),
       }).then(function (r) { if (!r.ok) throw new Error("Speichern im OneDrive fehlgeschlagen (" + r.status + ")"); });

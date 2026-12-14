@@ -80,7 +80,8 @@ const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
 async function cockpitLaden() {
   const tok = await AUTH.token();
   if (!tok) return null;
-  const pfad = CFG.ordner.split("/").map(encodeURIComponent).join("/");
+  await window.ORDNER?.klaeren(tok);
+  const pfad = op(CFG.ordner).split("/").map(encodeURIComponent).join("/");
   const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=name,file,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
   if (res.status === 404) return [];
   if (res.status === 401) { LS.del("token"); return null; }
@@ -175,7 +176,8 @@ async function graphJson(url) {
   if (!res.ok) return null;
   return res.json();
 }
-const pfadTeile = (p) => p.split("/").map(encodeURIComponent).join("/");
+const op = (p) => (window.ORDNER ? ORDNER.pfad(p) : p);  // Speicherort nach Ordner-Umzug (ordner.js)
+const pfadTeile = (p) => op(p).split("/").map(encodeURIComponent).join("/");
 async function textLaden(pfad) {
   const m = await graphJson(`${GRAPH}/root:/${pfadTeile(pfad)}?$select=name,@microsoft.graph.downloadUrl`);
   if (!m?.["@microsoft.graph.downloadUrl"]) return null;
@@ -339,6 +341,7 @@ function mehrRender() {
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
+    ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte"><h2>App</h2><p>Updates kommen automatisch. Bei einer neuen Version erscheint oben „Aktualisieren“.</p>
