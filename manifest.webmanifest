@@ -26,7 +26,7 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Scan-Eingang, Real Cash",
+  "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Büro, Real Cash",
   "shortcuts": [
     {
       "name": "Sprachbefehl (Liste, Termin, Abhaken)",
@@ -101,7 +101,7 @@
       ]
     },
     {
-      "name": "Scan-Eingang",
+      "name": "Büro (Post und Scans)",
       "short_name": "Scans",
       "url": "scan-eingang/#eingang",
       "icons": [

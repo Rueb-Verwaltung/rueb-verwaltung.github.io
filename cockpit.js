@@ -346,7 +346,7 @@ addEventListener("hashchange", ansicht);
 function render(module) {
   const ziel = $("#tag");
   if (module === null) {
-    ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Scan-Eingang und Real Cash an einem Ort.</p>
+    ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Büro und Real Cash an einem Ort.</p>
       <button class="knopf" id="anmelden">Mit Microsoft anmelden</button></div>`;
     $("#anmelden").onclick = () => AUTH.anmelden();
     return;
