@@ -5,9 +5,11 @@
    Wird von allen Modulen vor ihren eigenen Skripten geladen (gleiche Adresse, gemeinsamer Speicher). */
 (function () {
   const OBEN = "Rüb-Verwaltung App";
-  // [alter Pfad, Unterordner unter OBEN] – längere Pfade zuerst
+  // [alter Pfad, Unterordner unter OBEN, Kontrolldatei] – längere Pfade zuerst.
+  // Kontrolldatei: umgelenkt wird erst, wenn sie am neuen Ort liegt (Daten wirklich umgezogen, nicht nur Ordner angelegt).
   const UMZUG = [
-    ["Scans/_Scan-Eingang", "Büro"],
+    ["Scans/_Scan-Eingang", "Büro", "status.json"],
+    ["Scans", "Büro/Scans"],                                 // Zielordner des ScanSnap; „_Offen“ zieht mit um
     ["Steuer App", "Büro/Steuer"],
     ["Rüb Cockpit", "Startseite"],
     ["Kalender App", "Kalender"],
@@ -22,8 +24,9 @@
   // Logischen (alten) Pfad auf den tatsächlichen Ort abbilden
   function pfad(p) {
     p = String(p || "").replace(/^\/+/, "");
+    // Der genaueste passende Eintrag entscheidet: Daten unter „Scans/_Scan-Eingang“ folgen nie dem Scans-Ordner allein
     for (const [alt] of UMZUG) {
-      if (karte[alt] && (p === alt || p.startsWith(alt + "/"))) return karte[alt] + p.slice(alt.length);
+      if (p === alt || p.startsWith(alt + "/")) return karte[alt] ? karte[alt] + p.slice(alt.length) : p;
     }
     return p;
   }
@@ -31,19 +34,20 @@
   // Einmal je Minute höchstens: nachsehen, welche neuen Ordner es schon gibt (ein $batch-Aufruf)
   async function pruefen(tok) {
     const ziele = [OBEN, ...UMZUG.map(([, n]) => `${OBEN}/${n}`)];
+    const kontrolle = UMZUG.map(([, n, k], i) => k ? [i, `${OBEN}/${n}/${k}`] : null).filter(Boolean);
     const res = await fetch("https://graph.microsoft.com/v1.0/$batch", {
       method: "POST",
       headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" },
-      body: JSON.stringify({ requests: ziele.map((z, i) => ({ id: String(i), method: "GET",
-        url: `/me/drive/root:/${z.split("/").map(encodeURIComponent).join("/")}?$select=id,folder` })) }),
+      body: JSON.stringify({ requests: [...ziele.map((z, i) => [String(i), z]), ...kontrolle.map(([i, z]) => ["k" + i, z])].map(([id, z]) => ({ id, method: "GET",
+        url: `/me/drive/root:/${z.split("/").map(encodeURIComponent).join("/")}?$select=id` })) }),
     });
     if (!res.ok) return;
     const st = {};
     for (const r of (await res.json()).responses || []) st[r.id] = r.status;
     // Nur eindeutige Antworten zählen; bei Störungen bleibt die bisherige Karte
-    if (ziele.some((_, i) => st[i] !== 200 && st[i] !== 404)) return;
+    if ([...ziele.map((_, i) => String(i)), ...kontrolle.map(([i]) => "k" + i)].some((id) => st[id] !== 200 && st[id] !== 404)) return;
     const neu = {};
-    UMZUG.forEach(([alt], i) => { if (st[i + 1] === 200) neu[alt] = ziele[i + 1]; });
+    UMZUG.forEach(([alt, , k], i) => { if (st[i + 1] === 200 && (!k || st["k" + i] === 200)) neu[alt] = ziele[i + 1]; });
     karte = neu;
     localStorage.setItem(SCHL, JSON.stringify({ stand: Date.now(), karte }));
   }

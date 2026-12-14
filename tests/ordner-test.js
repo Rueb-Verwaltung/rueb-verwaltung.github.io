@@ -64,8 +64,20 @@ async function lauf(b, vorhanden, schritte) {
   pruef('B Cockpit-Übergabe am neuen Ort', z.some((x) => x.startsWith(`PUT ${OBEN}/Startseite/kalender.json`)), z.filter((x) => x.includes('kalender.json')));
   pruef('B Real Cash liest am neuen Ort', z.some((x) => x === `GET ${OBEN}/Real Cash/realcash-daten.json`), z.filter((x) => x.includes('realcash')));
   pruef('B Startseite liest Startseite-Ordner', z.some((x) => x.startsWith(`GET ${OBEN}/Startseite`)), z.filter((x) => x.includes('Startseite') || x.includes('Cockpit')));
-  pruef('B Mehr zeigt Stand 3 von 7', /3 von 7 App-Ordnern/.test(r.erg), r.erg.slice(0, 300));
+  pruef('B Mehr zeigt Stand 3 von 8', /3 von 8 App-Ordnern/.test(r.erg), r.erg.slice(0, 300));
   pruef('B keine Fehler', !r.errs.length, r.errs);
+
+  // C: Büro-Ordner und Büro/Scans angelegt, Büro-Daten (status.json) aber noch nicht umgezogen
+  const seLauf = (vorh) => lauf(b, vorh, async (p) => { await p.goto('http://localhost:8780/scan-eingang/#mehr'); await p.waitForTimeout(2500); return (await p.innerText('main').catch(() => '')).replace(/\s+/g, ' '); });
+  r = await seLauf([OBEN, `${OBEN}/Büro`, `${OBEN}/Büro/Scans`]);
+  pruef('C Scans aus Büro/Scans', r.zugriffe.some((x) => x.startsWith(`GET ${OBEN}/Büro/Scans`)) && !r.zugriffe.some((x) => x === 'GET Scans'), r.zugriffe);
+  pruef('C Daten bleiben am alten Ort', r.zugriffe.some((x) => x.startsWith('GET Scans/_Scan-Eingang/')) && !r.zugriffe.some((x) => x.includes('Büro/Scans/_Scan-Eingang') || x === `GET ${OBEN}/Büro/status.json`), r.zugriffe);
+  pruef('C Offen unter Büro/Scans', r.zugriffe.some((x) => x.startsWith(`GET ${OBEN}/Büro/Scans/_Offen`)), r.zugriffe);
+  pruef('C Einstellungen zeigen neuen Zielordner', r.erg.includes(`${OBEN}/Büro/Scans`), r.erg.slice(0, 400));
+  pruef('C keine Fehler', !r.errs.length, r.errs);
+  // D: alles umgezogen (status.json am neuen Ort)
+  r = await seLauf([OBEN, `${OBEN}/Büro`, `${OBEN}/Büro/status.json`, `${OBEN}/Büro/Scans`]);
+  pruef('D Daten aus Büro', r.zugriffe.some((x) => x === `GET ${OBEN}/Büro/status.json`) && !r.zugriffe.some((x) => x.startsWith('GET Scans')), r.zugriffe);
 
   await b.close(); console.log(ok ? '\nORDNER-UMZUG: BESTANDEN' : '\nORDNER-UMZUG: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();
