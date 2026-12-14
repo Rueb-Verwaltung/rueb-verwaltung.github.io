@@ -85,6 +85,11 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 | „Was liegt im Büro?“ · „Was steht auf der Einkaufsliste?“ | liest `scan-eingang.json` bzw. die offenen Punkte der Liste (nur lesend aus `familie-daten.json`) vor |
 | „Einmalzahlung Einbehalt Küche 500 Euro“ · „Eingang Tantieme 10.000 Euro am 30. April“ | öffnet Real Cash mit ausgefülltem Formular (Auftrag über `sessionStorage` „rb.auftrag“); gespeichert wird erst nach Bestätigung |
 | „Kontostand Giro 3.450 Euro“ | öffnet in Real Cash die Eingabe „Echter Kontostand“ vorausgefüllt |
+| „Was ist am Freitag?“ · „Was steht am 24. Dezember an?“ | liest einen bestimmten Tag vor (nur die nächsten 14 Tage, aus den Übergabedateien) |
+| „Verschiebe Zahnarzt auf Freitag 10 Uhr“ · „Elternabend auf morgen 19:30 verschieben“ | öffnet im Kalender den passenden Eintrag mit neuem Datum/Uhrzeit; gespeichert wird erst mit „Sichern“ |
+| „Lösche Termin Zahnarzt“ · „Termin … absagen“ | öffnet den Eintrag und stellt die Löschen-Rückfrage des Kalenders |
+| „Neue Routine jeden Montag abends Altpapier“ | öffnet in Familie das Routine-Formular vorausgefüllt (Person = Gerät) |
+| „Post von Stadtwerke erledigt“ · „Archiviere die Mail von Telekom“ | Büro → Post: ein Treffer → Rückfrage, dann archivieren; mehrere → Liste gefiltert |
 | „Hilfe“ | zeigt alle Befehle |
 
 Was nicht sicher erkannt wird und keinen Zeitbezug hat, wird nicht mehr still zum Kalendereintrag: Das Fenster sagt „Nicht sicher verstanden“, der Knopf „Als Aufgabe speichern“ bleibt als bewusste Wahl.

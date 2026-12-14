@@ -40,6 +40,36 @@
     if (m && MONATE.indexOf(m[1]) >= 0) { var mo = MONATE.indexOf(m[1]); var e = jahrWahl(1, mo, m[2]); return iso(new Date(e.getFullYear(), mo + 1, 0)); }
     return null;
   }
+  // C60: Wochentag oder Datum → nächstes Vorkommen (heute zählt mit)
+  var WTAGE = ["sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag"];
+  function tagAus(s, jetzt) {
+    s = String(s || "").toLowerCase().replace(/^(?:am|zum|den|nächsten|kommenden)\s+/, "").trim();
+    var i = WTAGE.indexOf(s);
+    if (i >= 0) { var h = jetzt ? new Date(jetzt) : new Date(); h = new Date(h.getFullYear(), h.getMonth(), h.getDate()); var d = new Date(h); d.setDate(h.getDate() + ((i - h.getDay() + 7) % 7)); return iso(d); }
+    return datumAus(s, jetzt);
+  }
+  function tagText(isoDatum) { var d = new Date(+isoDatum.slice(0, 4), +isoDatum.slice(5, 7) - 1, +isoDatum.slice(8, 10)); return WTAGE[d.getDay()].charAt(0).toUpperCase() + WTAGE[d.getDay()].slice(1) + ", " + isoDatum.slice(8, 10) + "." + isoDatum.slice(5, 7) + "."; }
+  // „Freitag 10 Uhr“ · „morgen um 14:30“ · „15 Uhr“ → { datum, zeit }
+  function zeitpunktAus(s, jetzt) {
+    s = String(s || "").toLowerCase().trim(); var zeit = null;
+    var z = /(?:um\s+)?(\d{1,2})(?:[:.](\d{2})(?:\s*uhr)?|\s*uhr(?:\s+(\d{1,2}))?)/.exec(s);
+    if (z && +z[1] < 24) { zeit = ("0" + z[1]).slice(-2) + ":" + (z[2] || (z[3] ? ("0" + z[3]).slice(-2) : "00")); s = s.replace(z[0], "").trim(); }
+    s = s.replace(/\s+um$/, "").replace(/,$/, "").trim();
+    return { datum: s ? tagAus(s, jetzt) : null, zeit: zeit };
+  }
+  // „jeden Montag Altpapier“ · „abends Zähne putzen“ · „täglich morgens Vitamin D“
+  function routineAus(s) {
+    var w = "taeglich", wt = "täglich", zt = "morgen", ztt = "morgens", m;
+    s = " " + String(s || "").trim() + " ";
+    m = /\s(?:jeden\s+|immer\s+)?(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)s?\s/i.exec(s);
+    if (m) { w = ["so", "mo", "di", "mi", "do", "fr", "sa"][WTAGE.indexOf(m[1].toLowerCase())]; wt = m[1].toLowerCase() + "s"; s = s.replace(m[0], " "); }
+    m = /\s(?:an\s+den\s+|am\s+|zum\s+)?(?:monatsanfang|anfang\s+(?:des|jedes)\s+monats|ersten\s+(?:zwei|2)\s+arbeitstage(?:n)?(?:\s+im\s+monat)?)\s/i.exec(s);
+    if (m) { w = "monatsanfang"; wt = "Monatsanfang"; s = s.replace(m[0], " "); }
+    m = /\s(?:täglich|jeden\s+tag)\s/i.exec(s); if (m) s = s.replace(m[0], " ");
+    m = /\s(morgens|früh|am\s+morgen|abends|am\s+abend|mittags|tagsüber|nachmittags)\s/i.exec(s);
+    if (m) { var k = m[1].toLowerCase(); zt = /abend/.test(k) ? "abend" : /morgen|früh/.test(k) ? "morgen" : "tag"; ztt = zt === "abend" ? "abends" : zt === "morgen" ? "morgens" : "tagsüber"; s = s.replace(m[0], " "); }
+    return { text: s.replace(/\s+/g, " ").trim(), wann: w, wannText: wt, zeit: zt, zeitText: ztt };
+  }
   var RE_BETRAG = /(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|euro)/i;
   function betragAus(s) { var m = RE_BETRAG.exec(s || ""); return m ? Number(m[1].replace(/\./g, "") + (m[2] ? "." + m[2] : "")) : null; }
   // Ziele für „Öffne …“ (Seitenwechsel in allen Modulen)
@@ -75,6 +105,9 @@
       for (var i = 0; i < ZIELE.length; i++) if (ZIELE[i][0].test(z)) return { art: "oeffnen", ziel: ZIELE[i][1], text: "Öffne „" + ZIELE[i][2] + "“" };
     }
     // Fragen, die vorgelesen werden
+    // C60: „Was ist am Freitag?“ · „Was steht am 20. Dezember an?“ · „Was ist übermorgen?“
+    m = /^was\s+(?:steht|ist|habe ich|hab ich|haben wir)\s+(?:(?:am|an dem)\s+)?(übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d{1,2}\.\s*\d{1,2}\.?(?:\s*\d{2,4})?|\d{1,2}\.?\s+[a-zä]+(?:\s+\d{4})?)(?:\s+an|\s+los|\s+vor)?$/i.exec(t);
+    if (m) { var tag = tagAus(m[1]); if (tag) return { art: "vorlesen", wann: { tag: tag }, text: "Ich lese vor, was am " + tagText(tag) + " ansteht" }; }
     if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+morgen(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "morgen", text: "Ich lese vor, was morgen ansteht" };
     if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+(?:diese|in dieser|die)\s+woche(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "woche", text: "Ich lese vor, was in den nächsten 7 Tagen ansteht" };
     if (/(?:wie\s*viel|wieviel)\s+(?:geld\s+)?(?:muss|soll|brauche ich|brauchen wir)|heute\s+mindestens|wie\s+steh(?:t|en)\s+(?:es\s+um\s+)?(?:das\s+konto|real\s*cash|unser(?:e)?\s+(?:geld|finanzen)|die\s+finanzen)|kontostand\s*\?*$/i.test(t))
@@ -136,6 +169,21 @@
       var an = gross(m[1].toLowerCase()), was = gross(m[2].replace(/\s+soll(?:st|te)?$/i, ""));
       return { art: "zuruf", an: an, sprache: was, text: "Zuruf an " + an + ": „" + was + "“ (wird eine Aufgabe für " + an + ", mit Mitteilung)" };
     }
+    // C60 Kalender: „Verschiebe Zahnarzt auf Freitag 10 Uhr“ · „Zahnarzt auf Montag verschieben“ (Kalender öffnet den Eintrag, Sichern tippt der Mensch)
+    m = /^(?:verschieb(?:e)?|verleg(?:e)?)\s+(?:den\s+|die\s+|das\s+)?(?:termin\s+|aufgabe\s+)?(.+?)\s+(?:auf|nach|zum|zu)\s+(.+)$/i.exec(t) || /^(?:den\s+|die\s+|das\s+)?(?:termin\s+|aufgabe\s+)?(.+?)\s+(?:auf|nach)\s+(.+?)\s+(?:verschieben|verlegen)$/i.exec(t);
+    if (m) {
+      var ziel = zeitpunktAus(m[2]);
+      if (ziel.datum || ziel.zeit) return { art: "verschieben", titel: m[1], datum: ziel.datum, zeit: ziel.zeit, text: "„" + gross(m[1]) + "“ verschieben auf " + [ziel.datum ? tagText(ziel.datum) : "", ziel.zeit ? ziel.zeit + " Uhr" : ""].filter(Boolean).join(", ") + " (Kalender, zum Bestätigen)" };
+    }
+    // C60 Kalender: „Lösche Termin Zahnarzt“ · „Termin Zahnarzt absagen“ (Löschen nur nach Rückfrage im Kalender)
+    m = /^(?:lösch(?:e)?|entfern(?:e)?|streich(?:e)?)\s+(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+)$/i.exec(t) || /^(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+?)\s+(?:löschen|absagen|streichen|entfernen)$/i.exec(t) || /^sag(?:e)?\s+(?:den\s+|die\s+|das\s+)?(?:termin\s+)?(.+?)\s+ab$/i.exec(t);
+    if (m && !/liste/i.test(m[1])) return { art: "loeschen", titel: m[1], text: "„" + gross(m[1]) + "“ löschen (Kalender fragt vorher nach)" };
+    // C60 Familie: „Neue Routine jeden Montag Altpapier“ · „Routine abends Zähne putzen“
+    m = /^(?:neue\s+|lege\s+(?:eine\s+)?)?routine(?:\s+an)?:?\s+(.+)$/i.exec(t);
+    if (m) { var r = routineAus(m[1]); if (r.text) return { art: "routine", routine: r.text, wann: r.wann, zeit: r.zeit, text: "Neue Routine „" + gross(r.text) + "“ · " + r.wannText + " · " + r.zeitText + " (Familie, zum Bestätigen)" }; }
+    // C60 Büro: „Post von Stadtwerke erledigt“ · „Archiviere die Mail von Telekom“ (Büro fragt vorher nach)
+    m = /^(?:die\s+)?(?:post|mail|e-mail|email)\s+(?:von|vom|der|des|zu|zur|zum|wegen|über)\s+(.+?)\s+(?:ist\s+)?(?:erledigt|archivieren|archiviert|ablegen)$/i.exec(t) || /^archivier(?:e)?\s+(?:die\s+)?(?:post|mail|e-mail|email)\s+(?:von|vom|der|des|zu|zur|zum|wegen|über)\s+(.+)$/i.exec(t);
+    if (m) return { art: "posterledigt", suche: m[1], text: "E-Mail „" + m[1] + "“ archivieren (Büro → Post, mit Rückfrage)" };
     // Abhaken: „Steuererklärung erledigt“ · „Hake Müll rausbringen ab“
     m = /^(?:die\s+|der\s+|das\s+)?(.+?)\s+(?:ist\s+|sind\s+)?(?:erledigt|abhaken|abgehakt|fertig|gemacht)$/i.exec(t) || /^hak(?:e)?\s+(.+?)\s+ab$/i.exec(t);
     if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Aufgaben, Listen, Routinen)" };
@@ -163,8 +211,9 @@
         return j.access_token;
       });
   }
+  function ordnerKlar(tok) { return Promise.resolve(window.ORDNER && ORDNER.klaeren ? ORDNER.klaeren(tok) : null).catch(function () {}).then(function () { return tok; }); }
   function ablegen(ordner, inhalt) {
-    return token().then(function (tok) {
+    return token().then(ordnerKlar).then(function (tok) {
       var pfad = ((window.ORDNER ? ORDNER.pfad(ordner) : ordner) + "/" + new Date().toISOString().replace(/[:.]/g, "-") + " Sprache.json").split("/").map(encodeURIComponent).join("/");
       return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", {
         method: "PUT", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(inhalt),
@@ -180,7 +229,7 @@
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
-  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen („Morgen 10 Uhr Zahnarzt“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“).";
+  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen („Morgen 10 Uhr Zahnarzt“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
   // Auftrag an ein anderes Modul: über sessionStorage (gleicher Tab), das Modul führt ihn beim Laden aus
   function auftrag(daten, ziel) {
     if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
@@ -191,7 +240,7 @@
   }
   function euro(n) { return Math.round(n).toLocaleString("de-DE") + " Euro"; }
   function fragen(b) {
-    return token().then(function (tok) {
+    return token().then(ordnerKlar).then(function (tok) {
       if (b.was === "realcash") return cockpitLesen(tok, "realcash.json").then(function (d) {
         var k = d && d.kennzahlen;
         if (!k) return { gelesen: "Real Cash hat noch keine Zahlen geliefert. Bitte Real Cash einmal öffnen." };
@@ -220,15 +269,23 @@
   }
   function tagesText(daten, ich, jetzt, wann) {
     var j = jetzt || new Date(), tage = wann === "woche" ? 7 : 1, ab = new Date(j.getFullYear(), j.getMonth(), j.getDate() + (wann === "morgen" ? 1 : 0));
+    var amTag = wann && wann.tag;
+    if (amTag) {
+      ab = new Date(+amTag.slice(0, 4), +amTag.slice(5, 7) - 1, +amTag.slice(8, 10));
+      if (amTag === iso(j)) wann = undefined;   // heute: normaler Tagesüberblick
+      else if (ab - new Date(j.getFullYear(), j.getMonth(), j.getDate()) > 14 * 864e5) return "Für den " + tagText(amTag) + " kenne ich nur die nächsten 14 Tage. Bitte im Kalender nachsehen.";
+      else if (amTag < iso(j)) return "Der " + tagText(amTag) + " liegt in der Vergangenheit.";
+    }
     var bisIso = iso(new Date(ab.getFullYear(), ab.getMonth(), ab.getDate() + tage - 1));
-    if (wann === "morgen" || wann === "woche") {
+    if (wann === "morgen" || wann === "woche" || amTag && wann) {
       var liste = [];
       daten.forEach(function (d) { (d && d.eintraege || []).forEach(function (e) { if (fuerMich(e, ich) && e.datum >= iso(ab) && e.datum <= bisIso) liste.push(e); }); });
       liste.sort(function (a, b) { return (a.datum + (a.zeit || "99")).localeCompare(b.datum + (b.zeit || "99")); });
       var WT = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
       var zeitText = function (e) { return e.zeit ? (e.zeit.slice(3) === "00" ? +e.zeit.slice(0, 2) + " Uhr" : +e.zeit.slice(0, 2) + " Uhr " + +e.zeit.slice(3)) + ": " : ""; };
-      if (!liste.length) return (wann === "morgen" ? "Morgen" : "In den nächsten 7 Tagen") + " steht nichts Festes an.";
-      var out = [(wann === "morgen" ? "Morgen, " + WT[ab.getDay()] + ", " : "In den nächsten 7 Tagen ") + (liste.length === 1 ? "steht eine Sache an." : "stehen " + liste.length + " Sachen an.")], tag0 = "";
+      var kopf = amTag ? "Am " + tagText(amTag) : wann === "morgen" ? "Morgen" : "In den nächsten 7 Tagen";
+      if (!liste.length) return kopf + " steht nichts Festes an.";
+      var out = [(amTag ? kopf + " " : wann === "morgen" ? "Morgen, " + WT[ab.getDay()] + ", " : "In den nächsten 7 Tagen ") + (liste.length === 1 ? "steht eine Sache an." : "stehen " + liste.length + " Sachen an.")], tag0 = "";
       liste.forEach(function (e) {
         if (wann === "woche" && e.datum !== tag0) { tag0 = e.datum; var dd = new Date(+e.datum.slice(0, 4), +e.datum.slice(5, 7) - 1, +e.datum.slice(8, 10)); out.push(WT[dd.getDay()] + ":"); }
         out.push(zeitText(e) + e.titel + (e.betragText ? ", " + e.betragText : "") + ".");
@@ -262,7 +319,7 @@
     } catch (e) {}
   }
   function vorlesen(wann) {
-    return token().then(function (tok) {
+    return token().then(ordnerKlar).then(function (tok) {
       return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return cockpitLesen(tok, f); }));
     }).then(function (daten) {
       var text = tagesText(daten, wer(), null, wann);
@@ -278,6 +335,10 @@
     if (b.art === "oeffnen") return auftrag(null, b.ziel);
     if (b.art === "einmalzahlung") return auftrag({ modul: "realcash", art: "einmalzahlung", bezeichnung: b.bezeichnung, betrag: b.betrag, richtung: b.richtung, datum: b.datum }, "realcash/#plan");
     if (b.art === "kontostand") return auftrag({ modul: "realcash", art: "kontostand", konto: b.konto, betrag: b.betrag }, "realcash/#kalender");
+    if (b.art === "verschieben") return auftrag({ modul: "kalender", art: "verschieben", titel: b.titel, datum: b.datum, uhrzeit: b.zeit }, "kalender/#aufgaben");
+    if (b.art === "loeschen") return auftrag({ modul: "kalender", art: "loeschen", titel: b.titel }, "kalender/#aufgaben");
+    if (b.art === "routine") return auftrag({ modul: "familie", art: "routine", text: b.routine, wann: b.wann, tageszeit: b.zeit }, "familie/#routinen");
+    if (b.art === "posterledigt") return auftrag({ modul: "buero", art: "posterledigt", suche: b.suche }, "scan-eingang/#post");
     if (b.art === "unklar") return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
     if (b.art === "frist") { if (!b.datum) return Promise.reject(new Error("Datum nicht erkannt – bitte z. B. „bis 31. Juli“ sagen.")); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "fristen", eintraege: [{ titel: b.titel, datum: b.datum, notiz: "per Sprache", angelegt: new Date().toISOString(), von: wer() }] })); }
     if (b.art === "vertrag") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "vertraege", eintraege: [{ name: b.name, art: "Vertrag", betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall, verlaengerung: "12", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen", angelegt: new Date().toISOString(), von: wer() }] }));
@@ -324,7 +385,7 @@
 
   var feld = function () { return dlg.querySelector("#rb-text"); };
   var LESEN = { vorlesen: 1, frage: 1, hilfe: 1 };
-  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "unklar" ? "Als Aufgabe speichern" : "Speichern"; }
+  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "unklar" ? "Als Aufgabe speichern" : "Speichern"; }
   var befehl = null, erkennung = null;
   function zeigen() {
     befehl = verstehen(feld().value);

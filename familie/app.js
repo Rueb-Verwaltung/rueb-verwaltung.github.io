@@ -460,6 +460,18 @@ function zeigeLogin(text) {
   const t = LS.get("design", "dunkel"), r = document.documentElement;
   if (t === "dunkel") r.setAttribute("data-theme", "dark"); else if (t === "hell") r.setAttribute("data-theme", "light"); else r.removeAttribute("data-theme");
 })();
+// Sprachbefehl (C60): „Neue Routine jeden Montag Altpapier“ → Formular vorausgefüllt, Sichern tippt der Mensch
+function auftragAusfuehren() {
+  let a = null;
+  try { a = JSON.parse(sessionStorage.getItem("rb.auftrag") || "null"); } catch { a = null; }
+  if (!a || a.modul !== "familie" || !S.daten || Date.now() - (a.zeit || 0) > 10 * 60e3) return;
+  sessionStorage.removeItem("rb.auftrag");
+  if (a.art === "routine") {
+    F.routine({ text: a.text || "", wann: WANN.some(([w]) => w === a.wann) ? a.wann : "taeglich", zeit: TAGESZEIT.some(([z]) => z === a.tageszeit) ? a.tageszeit : "morgen", person: wer() });
+    status("Routine vorbereitet – bitte prüfen und sichern");
+  }
+}
+document.addEventListener("rb-auftrag", () => setTimeout(auftragAusfuehren, 50));
 async function start() {
   $("#stand").textContent = "Laden …";
   try {
@@ -469,6 +481,7 @@ async function start() {
     await vorschlaegeLaden();
     render();
     await sofortAnwenden();
+    auftragAusfuehren();
     if (LS.get("cockpitTag") !== heute()) cockpitBald();
   } catch (e) { if (e instanceof NichtAngemeldet) zeigeLogin(); else fehler(e); }
 }
