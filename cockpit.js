@@ -233,6 +233,62 @@ function kiRender() {
     d.querySelector(".md").innerHTML = t ? md(t) : "<p>Konnte nicht geladen werden.</p>";
   }));
 }
+/* ---------- Globale Suche (nur lesen): Kalender, Familie, Ausbauplan, Dateien im OneDrive ---------- */
+const QUELLEN = { kalender: "Kalender App/kalender-daten.json", familie: "Familie App/familie-daten.json" };
+let SUCHDATEN = null, SUCHE_ZEIT = 0;
+async function jsonLaden(pfad) { const t = await textLaden(pfad).catch(() => null); try { return t ? JSON.parse(t) : null; } catch { return null; } }
+async function suchdatenLaden() {
+  if (SUCHDATEN && Date.now() - SUCHE_ZEIT < 120000) return SUCHDATEN;
+  const [k, f] = await Promise.all([jsonLaden(QUELLEN.kalender), jsonLaden(QUELLEN.familie)]);
+  const z = [];
+  const dd = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
+  for (const a of k?.aufgaben || []) if (!a.erledigt) z.push({ g: "Aufgaben", t: a.titel, s: [dd(a.faellig), a.person, a.bereich, a.notiz].filter(Boolean).join(" · "), u: "kalender/#aufgaben" });
+  for (const t of k?.termine || []) z.push({ g: "Termine", t: t.titel, s: [dd(t.datum), t.zeit, t.ort, t.person, t.notiz].filter(Boolean).join(" · "), u: "kalender/#kalender" });
+  for (const l of f?.listen || []) { z.push({ g: "Listen", t: l.name, s: `${l.punkte.filter((p) => !p.erledigt).length} offen`, u: "familie/#listen" }); for (const p of l.punkte) if (!p.erledigt) z.push({ g: "Listen", t: p.text, s: `auf „${l.name}“`, u: "familie/#listen" }); }
+  for (const r of f?.routinen || []) z.push({ g: "Routinen", t: r.text, s: r.person || "", u: "familie/#routinen" });
+  for (const v of f?.vertraege || []) z.push({ g: "Verträge", t: v.name, s: [v.art, v.anbieter, v.vertragsnummer, v.kategorie, v.notiz].filter(Boolean).join(" · "), u: "familie/#geld" });
+  for (const x of f?.darlehen || []) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), x.betrag + " €"].join(" · "), u: "familie/#geld" });
+  for (const x of f?.fristen || []) z.push({ g: "Fristen", t: x.titel, s: [dd(x.datum), x.objekt, x.notiz].filter(Boolean).join(" · "), u: "familie/#haus" });
+  for (const x of f?.zaehler || []) z.push({ g: "Zähler", t: x.name, s: [x.nummer, x.objekt].filter(Boolean).join(" · "), u: "familie/#haus" });
+  for (const x of f?.maengel || []) z.push({ g: "Mängel", t: x.titel, s: [x.status, x.ort, x.gewerk].filter(Boolean).join(" · "), u: "familie/#haus" });
+  for (const x of f?.tagebuch || []) z.push({ g: "Bautagebuch", t: x.text.split("\n")[0], s: dd(x.datum), u: "familie/#haus", voll: x.text });
+  for (const x of f?.gesundheit || []) z.push({ g: "Gesundheit", t: x.titel, s: [x.art, x.person, dd(x.datum), x.notiz].filter(Boolean).join(" · "), u: "familie/#gesundheit" });
+  for (const x of f?.wiki || []) z.push({ g: "Wiki", t: x.titel, s: (x.text || "").replace(/[#*]/g, "").slice(0, 80), u: "familie/#wiki", voll: x.text });
+  for (const p of AUSBAU?.punkte || []) z.push({ g: "Ausbauplan", t: p.titel, s: [p.id, p.status, p.modul].filter(Boolean).join(" · "), u: "#ki" });
+  SUCHDATEN = z; SUCHE_ZEIT = Date.now();
+  return z;
+}
+async function dateiSuche(q) {
+  const j = await graphJson(`${GRAPH}/root/search(q='${encodeURIComponent(q.replace(/'/g, "''"))}')?$select=name,webUrl,lastModifiedDateTime,parentReference,file&$top=15`).catch(() => null);
+  return (j?.value || []).filter((x) => x.file).map((x) => ({ g: "Dateien im OneDrive", t: x.name, s: [(x.parentReference?.path || "").replace(/^\/drive\/root:\/?/, ""), x.lastModifiedDateTime ? new Date(x.lastModifiedDateTime).toLocaleDateString("de-DE") : ""].filter(Boolean).join(" · "), u: x.webUrl, extern: true }));
+}
+const hervor = (text, woerter) => { let h = esc(text); for (const w of woerter) h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"), "<mark>$1</mark>"); return h; };
+let suchLauf = 0;
+async function suchen(q) {
+  const lauf = ++suchLauf, ziel = $("#treffer");
+  q = q.trim();
+  document.body.classList.toggle("sucht", q.length >= 2);
+  ziel.hidden = q.length < 2;
+  if (q.length < 2) { ziel.innerHTML = ""; return; }
+  const woerter = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const passt = (x) => { const h = `${x.t} ${x.s} ${x.voll || ""}`.toLowerCase(); return woerter.every((w) => h.includes(w)); };
+  const zeigen = (liste, laeuft) => {
+    const gruppen = {};
+    for (const x of liste) (gruppen[x.g] = gruppen[x.g] || []).push(x);
+    ziel.innerHTML = Object.entries(gruppen).map(([g, l]) => `<div class="gruppe-t"><h2>${esc(g)} · ${l.length}</h2>${l.slice(0, 12).map((x) => `<a href="${esc(x.u)}"${x.extern ? ' target="_blank" rel="noopener"' : ""}>${hervor(x.t, woerter)}${x.s ? `<span>${hervor(x.s, woerter)}</span>` : ""}</a>`).join("")}</div>`).join("")
+      || `<div class="gruppe-t"><p class="leer-t">${laeuft ? "Suche läuft …" : "Nichts gefunden."}</p></div>`;
+  };
+  try {
+    const lokal = (await suchdatenLaden()).filter(passt);
+    if (lauf !== suchLauf) return;
+    zeigen(lokal, true);
+    const dateien = await dateiSuche(q);
+    if (lauf !== suchLauf) return;
+    zeigen([...lokal, ...dateien], false);
+  } catch (e) { if (lauf === suchLauf) ziel.innerHTML = `<p class="fehler">Suche nicht möglich: ${esc(e.message || e)}</p>`; }
+}
+document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeout(suchen.t); suchen.t = setTimeout(() => suchen(e.target.value), 300); });
+
 /* ---------- Favoriten und Mehr ---------- */
 const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],

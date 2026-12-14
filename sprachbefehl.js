@@ -26,7 +26,7 @@
     }
     // Abhaken: „Steuererklärung erledigt“ · „Hake Müll rausbringen ab“
     m = /^(?:die\s+|der\s+|das\s+)?(.+?)\s+(?:ist\s+|sind\s+)?(?:erledigt|abhaken|abgehakt|fertig|gemacht)$/i.exec(t) || /^hak(?:e)?\s+(.+?)\s+ab$/i.exec(t);
-    if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Kalender/Aufgaben)" };
+    if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Aufgaben, Listen, Routinen)" };
     // sonst: Eintrag im Kalender (Datum, Uhrzeit, Person liest der Kalender wie bei der Schnelleingabe)
     if (!t) return null;
     return { art: "eintrag", sprache: t, text: "Neuer Eintrag: „" + t + "“ (Kalender liest Datum, Uhrzeit, Person)" };
@@ -62,7 +62,7 @@
   function ausfuehren(b) {
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
     if (b.art === "liste") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "punkte", liste: b.liste, eintraege: b.punkte.map(function (p) { return { text: p }; }) }));
-    if (b.art === "abhaken") return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }));
+    if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
     return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
   }
 

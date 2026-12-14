@@ -134,7 +134,7 @@ const OD = {
 };
 
 /* ---------- Daten ---------- */
-const leer = () => ({ version: 1, listen: [], routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [] });
+const leer = () => ({ version: 1, listen: [], routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [] });
 const S = { daten: null, etag: null, geladenUm: 0 };
 
 async function laden() {

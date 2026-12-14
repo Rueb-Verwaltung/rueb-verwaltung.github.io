@@ -105,6 +105,17 @@
     body.ansicht-mehr #tag, body.ansicht-mehr #ki, body.ansicht-mehr .titel-module, body.ansicht-mehr .module, body.ansicht-mehr .favoriten { display: none; }
     body:not(.ansicht-mehr) .einrichtung { display: none; }
     body.ansicht-ki .favoriten { display: none; }
+    .suche-feld { margin: 0 0 12px; }
+    .suche-feld input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linie); background: var(--flaeche); color: var(--text); font: inherit; font-size: 16px; }
+    body.ansicht-ki .suche-feld, body.ansicht-mehr .suche-feld { display: none; }
+    body.sucht #tag, body.sucht .favoriten, body.sucht .titel-module, body.sucht .module, body.sucht .installieren { display: none; }
+    #treffer .gruppe-t { margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 10px 14px; }
+    #treffer h2 { margin: 4px 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    #treffer a { display: block; padding: 10px 0; border-top: 1px solid var(--linie); color: var(--text); text-decoration: none; }
+    #treffer a:first-of-type { border-top: 0; }
+    #treffer a span { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
+    #treffer mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: inherit; border-radius: 3px; }
+    #treffer .leer-t { color: var(--text-2); padding: 8px 0; }
     .favoriten { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
     .favoriten:empty { display: none; }
     .favoriten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
@@ -168,6 +179,8 @@
       <a href="#mehr" data-ansicht="mehr">Mehr</a>
     </nav>
 
+    <div class="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
+    <section id="treffer" aria-label="Suchergebnisse" hidden></section>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
 
     <section id="tag" aria-label="Tagesansicht"></section>
@@ -233,7 +246,7 @@
   </main>
   <script src="cockpit.js?v=12"></script>
   <script src="gemeinsam.js?v=1" defer></script>
-  <script src="sprachbefehl.js?v=1" defer></script>
+  <script src="sprachbefehl.js?v=2" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

@@ -3,12 +3,12 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.2";
+const VERSION = "0.3";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["wiki", "Wiki"]];
+const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"]];
 const aktuellerBereich = () => { const h = location.hash.slice(1); return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 const ICH = ["Peter", "Jana"];
 const wer = () => LS.get("ich", "");
@@ -57,8 +57,8 @@ function vertragFristen(v, h = heute()) {
 const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
 
 /* ---------- Vorschläge von Claude ---------- */
-const SAMMLUNG_BEREICH = { punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
-const SAMMLUNG_TEXT = { punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
+const SAMMLUNG_BEREICH = { abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
+const SAMMLUNG_TEXT = { abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
 async function vorschlaegeLaden() {
   try {
     const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
@@ -93,6 +93,21 @@ async function sofortAnwenden() {
   if (!liste.length) return;
   for (const v of liste) {
     try {
+      if (v.sammlung === "abhaken") {
+        const norm = (s) => String(s || "").toLowerCase().replace(/[^a-zäöüß0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2);
+        const trifft = (a, b) => { const q = norm(a), w = norm(b); return q.length && q.filter((x) => w.some((y) => y.startsWith(x) || x.startsWith(y))).length / q.length >= 0.5; };
+        let n = 0;
+        await speichern((d) => {
+          for (const e of v.eintraege) {
+            for (const l of d.listen) for (const p of l.punkte) if (!p.erledigt && trifft(e.titel, p.text)) { p.erledigt = true; n++; }
+            for (const r of d.routinen) if (routineHeute(r) && r.erledigt !== heute() && trifft(e.titel, r.text)) { r.erledigt = heute(); n++; }
+          }
+        });
+        await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
+        S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
+        if (n) status(`${n} abgehakt`);
+        continue;
+      }
       if (v.sammlung === "punkte") {
         await speichern((d) => {
           const name = String(v.liste || "Einkauf").trim();
@@ -116,7 +131,7 @@ function render() {
   $("#titel").textContent = BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = false;
   const main = $("#inhalt");
-  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, wiki: viewWiki }[b])();
+  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki }[b])();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => routineHeute(r) && r.erledigt !== heute()).length;
   $("#stand").textContent = o ? `${o} Routinen offen` : "";
@@ -161,12 +176,12 @@ function viewGeld() {
     const bald = f.kuendigenBis && f.kuendigenBis <= plusTage(h, 30);
     return `<li><button class="zeile" data-vertrag="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.name)}</span>
       <span class="zeile-sub">${x.betrag ? `<span>${euro(zahl(x.betrag))} / ${esc({ monat: "Monat", quartal: "Quartal", halbjahr: "Halbjahr", jahr: "Jahr" }[x.intervall] || "Monat")}</span>` : ""}
-      ${f.kuendigenBis ? `<span class="${bald ? "neg" : ""}">kündigen bis ${datumDe(f.kuendigenBis)}</span>` : f.monatlich ? "<span>monatlich kündbar</span>" : x.beginn ? "" : "<span>Laufzeit fehlt</span>"}
-      ${x.kategorie ? `<span class="chip">${esc(x.kategorie)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
+      ${f.kuendigenBis ? `<span class="${bald ? "neg" : ""}">kündigen bis ${datumDe(f.kuendigenBis)}</span>` : f.monatlich ? "<span>monatlich kündbar</span>" : x.beginn || /Mitgliedschaft|Abo/.test(x.art || "") ? "" : "<span>Laufzeit fehlt</span>"}
+      ${x.art && x.art !== "Vertrag" ? `<span class="chip">${esc(x.art)}</span>` : ""}${x.kategorie ? `<span class="chip">${esc(x.kategorie)}</span>` : ""}${x.unterlagen ? `<a class="foto-link" href="${esc(x.unterlagen)}" target="_blank" rel="noopener">Unterlagen</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   };
   const d = S.daten.darlehen;
   const saldo = {}; for (const x of d) { const k = `${x.richtung === "verliehen" ? "Verliehen an" : "Geliehen von"} ${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
-  return `<div class="karte"><div class="karte-kopf"><h2>Verträge</h2><span class="neben">${euro(summe)} / Monat</span></div>
+  return `<div class="karte"><div class="karte-kopf"><h2>Verträge & Mitgliedschaften</h2><span class="neben">${euro(summe)} / Monat</span></div>
     ${v.length ? `<ul class="liste">${v.map(vz).join("")}</ul>` : `<p class="leer">Noch keine Verträge. Mit + anlegen: Versicherung, Strom, Handy, Abos. Die App rechnet aus, bis wann gekündigt werden muss.</p>`}</div>
   <div class="karte"><div class="karte-kopf"><h2>Darlehen und Leihgaben</h2><span class="neben">${d.length || ""}</span></div>
     ${Object.keys(saldo).length ? `<div class="feldgruppe" style="margin-bottom:10px">${Object.entries(saldo).map(([k, s]) => `<div class="feld"><span class="lbl">${esc(k)}</span><span class="wert num">${euro(s)}</span></div>`).join("")}</div>` : ""}
@@ -201,6 +216,17 @@ function md(text) {
     else { zu(); html += `<p>${inl(z)}</p>`; }
   }
   zu(); return html;
+}
+const G_ARTEN = [["Vorsorge", "Vorsorge / Check-up"], ["Impfung", "Impfung"], ["Befund", "Befund / Arztbrief"], ["Medikament", "Medikament / Ergänzung"], ["Arzt", "Arzt / Praxis"], ["Allergie", "Allergie / Unverträglichkeit"]];
+function viewGesundheit() {
+  const h = heute(), G = S.daten.gesundheit || [];
+  const zeile = (x) => `<li><button class="zeile" data-gesundheit="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span>
+    <span class="zeile-sub">${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}${x.datum ? `<span>${datumDe(x.datum)}</span>` : ""}${x.naechste ? `<span class="${x.naechste < h ? "neg" : x.naechste <= plusTage(h, 60) ? "bald" : ""}">nächste ${datumDe(x.naechste)}</span>` : ""}${x.dosis ? `<span>${esc(x.dosis)}</span>` : ""}${x.datei ? `<a class="foto-link" href="${esc(x.datei)}" target="_blank" rel="noopener">${ic("foto")}Dokument</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
+  const faellig = G.filter((x) => x.naechste && x.naechste <= plusTage(h, 60)).sort((a, b) => a.naechste.localeCompare(b.naechste));
+  const gruppe = (art, titel) => { const l = G.filter((x) => x.art === art).sort((a, b) => (b.datum || "").localeCompare(a.datum || "")); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${titel}</h2><span class="neben">${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; };
+  return `${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
+    ${G.length ? G_ARTEN.map(([a, t]) => gruppe(a, t)).join("") : leerKarte("Noch nichts erfasst. Mit + anlegen: Vorsorge (mit nächstem Termin), Impfungen (mit Auffrischung), Medikamente, Befunde, Ärzte.")}
+    <p class="fuss">Gesundheitsdaten liegen nur in eurem OneDrive. Fällige Vorsorge und Auffrischungen erscheinen auf „Heute“.</p>`;
 }
 let offeneSeite = null;
 function viewWiki() {
@@ -285,13 +311,16 @@ const F = {
   routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", ...x },
     felder: [["text", "Was?"], ["wann", "Wann", "select", WANN], ["zeit", "Tageszeit", "select", TAGESZEIT], ["person", "Person", "select", PERSONEN]] }),
   vertrag: (x = {}) => formular({ titel: x.id ? "Vertrag" : "Neuer Vertrag", sammlung: "vertraege", pflicht: "name", werte: { intervall: "monat", verlaengerung: "12", ...x },
-    felder: [["name", "Vertrag (z. B. Haftpflicht, Strom)"], ["anbieter", "Anbieter"], ["kategorie", "Kategorie"], ["betrag", "Betrag in €", "number"],
+    felder: [["name", "Name (z. B. Haftpflicht, Sportverein, Netflix)"], ["art", "Art", "select", [["Vertrag", "Vertrag"], ["Versicherung", "Versicherung"], ["Mitgliedschaft", "Mitgliedschaft"], ["Abo", "Abo"]]], ["anbieter", "Anbieter / Verein"], ["kategorie", "Kategorie"], ["betrag", "Betrag in €", "number"],
       ["intervall", "Zahlweise", "select", [["monat", "monatlich"], ["quartal", "vierteljährlich"], ["halbjahr", "halbjährlich"], ["jahr", "jährlich"]]],
       ["beginn", "Vertragsbeginn", "date"], ["laufzeit", "Erstlaufzeit in Monaten", "number"], ["frist", "Kündigungsfrist in Monaten", "number"],
       ["verlaengerung", "Verlängerung danach", "select", [["12", "um 12 Monate"], ["24", "um 24 Monate"], ["1", "um 1 Monat"], ["0", "monatlich kündbar"]]],
-      ["vertragsnummer", "Vertragsnummer"], ["person", "Person", "select", PERSONEN], ["notiz", "Notiz", "textarea", 3]] }),
+      ["vertragsnummer", "Vertrags- / Mitgliedsnummer"], ["person", "Person", "select", PERSONEN], ["unterlagen", "Unterlagen (Link zum OneDrive-Ordner)"], ["notiz", "Notiz", "textarea", 3]] }),
   darlehen: (x = {}) => formular({ titel: x.id ? "Darlehen" : "Neuer Eintrag", sammlung: "darlehen", pflicht: "betrag", werte: { richtung: "geliehen", datum: heute(), ...x },
     felder: [["richtung", "Richtung", "select", [["geliehen", "wir haben geliehen (Schuld)"], ["verliehen", "wir haben verliehen (Forderung)"]]], ["person", "Von / an"], ["datum", "Datum", "date"], ["betrag", "Betrag in € (Tilgung negativ)", "number"], ["bemerkung", "Bemerkung"]] }),
+  gesundheit: (x = {}) => formular({ titel: x.id ? "Gesundheit" : "Neu: Gesundheit", sammlung: "gesundheit", werte: { art: "Vorsorge", person: wer(), datum: heute(), ...x },
+    felder: [["titel", "Was? (z. B. Hautkrebs-Screening, Tetanus, Vitamin D)"], ["art", "Art", "select", G_ARTEN], ["person", "Person", "select", PERSONEN], ["datum", "Datum (zuletzt)", "date"],
+      ["naechste", "Nächster Termin / Auffrischung", "date"], ["dosis", "Dosis / Wert"], ["arzt", "Arzt / Praxis"], ["datei", "Dokument / Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
   frist: (x = {}) => formular({ titel: x.id ? "Frist" : "Neue Frist", sammlung: "fristen", werte: { datum: heute(), ...x }, felder: [["titel", "Was?"], ["datum", "Bis wann", "date"], ["objekt", "Objekt"], ["notiz", "Notiz", "textarea", 3]] }),
   zaehler: (x = {}) => formular({ titel: x.id ? "Zähler" : "Neuer Zähler", sammlung: "zaehler", pflicht: "name", werte: { staende: [], ...x }, felder: [["name", "Zähler (z. B. Strom Wohnung VS)"], ["nummer", "Zählernummer"], ["einheit", "Einheit", "select", [["kWh", "kWh"], ["m³", "m³"], ["l", "Liter"], ["", "–"]]], ["objekt", "Objekt"]] }),
   mangel: (x = {}) => formular({ titel: x.id ? "Mangel" : "Neuer Mangel", sammlung: "maengel", werte: { datum: heute(), status: "offen", ...x },
@@ -319,6 +348,7 @@ function neuWahl() {
   if (b === "listen") return F.liste();
   if (b === "routinen") return F.routine();
   if (b === "wiki") return F.wiki();
+  if (b === "gesundheit") return F.gesundheit();
   const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
@@ -353,6 +383,7 @@ function binde(main) {
     try { await speichern((d) => { d.fristen.find((y) => y.id === b.dataset.fristOk).erledigt = heute(); }); status("Frist erledigt"); render(); } catch (e) { fehler(e); }
   }));
   $$("[data-zaehler]", main).forEach((b) => b.addEventListener("click", () => zaehlerStand(finde("zaehler", b.dataset.zaehler))));
+  $$("[data-gesundheit]", main).forEach((b) => b.addEventListener("click", () => F.gesundheit(finde("gesundheit", b.dataset.gesundheit))));
   $$("[data-mangel]", main).forEach((b) => b.addEventListener("click", () => F.mangel(finde("maengel", b.dataset.mangel))));
   $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
   $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
@@ -366,10 +397,13 @@ $(".plus").addEventListener("click", neuWahl);
 addEventListener("hashchange", () => { offeneSeite = null; if (S.daten) render(); });
 
 /* ---------- Übergabe an die Startseite ---------- */
+// Erinnerung als UTC-Zeitpunkt: Tag um 08:00 Ortszeit
+const erinnerung = (iso) => { if (!iso) return undefined; const d = new Date(`${iso}T08:00:00`); return isNaN(d) ? undefined : d.toISOString().replace(/\.\d{3}Z$/, "Z"); };
 function cockpitDaten() {
   const h = heute(), bis = plusTage(h, 60), e = [];
-  for (const v of S.daten.vertraege) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld" }); }
-  for (const x of S.daten.fristen) if (!x.erledigt && x.datum <= bis) e.push({ id: "f:" + x.id, art: "aufgabe", titel: x.titel, datum: x.datum, bereich: x.objekt || "Frist", link: "https://rueb-verwaltung.github.io/familie/#haus", ueberfaellig: x.datum < h });
+  for (const x of S.daten.gesundheit || []) if (x.naechste && x.naechste <= bis) e.push({ id: "g:" + x.id, art: "hinweis", titel: `${x.art || "Gesundheit"}: ${x.titel}`, datum: x.naechste, person: x.person || "", bereich: "Gesundheit", link: "https://rueb-verwaltung.github.io/familie/#gesundheit", erinnerung: erinnerung(plusTage(x.naechste, -14)) });
+  for (const v of S.daten.vertraege) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld", erinnerung: erinnerung(plusTage(f.kuendigenBis, -14)) }); }
+  for (const x of S.daten.fristen) if (!x.erledigt && x.datum <= bis) e.push({ id: "f:" + x.id, art: "aufgabe", titel: x.titel, datum: x.datum, bereich: x.objekt || "Frist", link: "https://rueb-verwaltung.github.io/familie/#haus", ueberfaellig: x.datum < h, erinnerung: erinnerung(plusTage(x.datum, -7)) });
   return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e };
 }
 function cockpitBald() {

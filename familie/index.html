@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
   <header class="kopf">
@@ -36,11 +36,12 @@
   <div class="unten" id="unten">
     <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
     <button type="button" class="plus" aria-label="Neu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <nav class="nav fuenf" aria-label="Bereiche" hidden>
+    <nav class="nav sechs" aria-label="Bereiche" hidden>
       <a href="#listen" data-b="listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8.5 5M11 7h9M4 12.5l1.5 1.5 3-3M11 13h9M11 19h9M5.5 19h.01"/></svg><span>Listen</span></a>
       <a href="#routinen" data-b="routinen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg><span>Routinen</span></a>
       <a href="#geld" data-b="geld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6M9 12.5h6M9 16h3"/></svg><span>Verträge</span></a>
       <a href="#haus" data-b="haus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4zM10 20v-5h4v5"/></svg><span>Haus</span></a>
+      <a href="#gesundheit" data-b="gesundheit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10zM9 11.5h2v-2h2v2h2v2h-2v2h-2v-2H9z"/></svg><span>Gesundheit</span></a>
       <a href="#wiki" data-b="wiki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5zM8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span>Wiki</span></a>
     </nav>
   </div>
@@ -48,10 +49,10 @@
   <dialog id="dlg" class="blatt" aria-labelledby="dlg-titel"></dialog>
   <dialog id="dlg2" class="blatt klein"></dialog>
 
-  <script src="config.js?v=2"></script>
-  <script src="speicher.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="config.js?v=3"></script>
+  <script src="speicher.js?v=3"></script>
+  <script src="app.js?v=3"></script>
   <script src="/gemeinsam.js?v=1" defer></script>
-  <script src="/sprachbefehl.js?v=1" defer></script>
+  <script src="/sprachbefehl.js?v=2" defer></script>
 </body>
 </html>
