@@ -35,8 +35,8 @@
   /* ---------- Anmeldung: vorhandene Anmeldung eines Moduls mit Schreibrecht nutzen ---------- */
   var PRAEFIXE = ["fa.", "ka.", "se."];
   function lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-  function token() {
-    var gueltig = PRAEFIXE.map(function (p) { return [p, lies(p + "token")]; }).filter(function (x) { return x[1]; });
+  function token(nur) {
+    var gueltig = (nur || PRAEFIXE).map(function (p) { return [p, lies(p + "token")]; }).filter(function (x) { return x[1]; });
     var frisch = gueltig.filter(function (x) { return x[1].access && Date.now() < x[1].ablauf; })[0];
     if (frisch) return Promise.resolve(frisch[1].access);
     var mitRefresh = gueltig.filter(function (x) { return x[1].refresh; })[0];
@@ -135,5 +135,8 @@
     document.body.appendChild(m); setTimeout(function () { m.remove(); }, 3500);
   }
   if (location.hash === "#befehl") { history.replaceState(history.state, "", location.pathname); setTimeout(function () { knopf.click(); }, 300); }
-  window.RB_SPRACHE = { verstehen: verstehen };
+  function abhaken(id, titel) {
+    return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
+  }
+  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken };
 })();

@@ -116,6 +116,16 @@
     #treffer a span { display: block; color: var(--text-2); font-size: 13px; margin-top: 2px; }
     #treffer mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: inherit; border-radius: 3px; }
     #treffer .leer-t { color: var(--text-2); padding: 8px 0; }
+    .e-mit-haken { display: flex; align-items: stretch; gap: 8px; transition: opacity .5s; }
+    .e-mit-haken > a { flex: 1; min-width: 0; }
+    .e-mit-haken.weg { opacity: 0; }
+    .e-haken { flex: none; width: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+    .e-haken::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-2); }
+    .e-haken.an::before { background: var(--akzent); border-color: var(--akzent); }
+    .post-info { margin: 0 0 12px; }
+    .post-info:empty { display: none; }
+    .post-info a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--akzent); color: var(--text); text-decoration: none; font-weight: 600; }
+    body.ansicht-ki .post-info, body.ansicht-mehr .post-info, body.sucht .post-info { display: none; }
     .favoriten { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
     .favoriten:empty { display: none; }
     .favoriten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
@@ -182,6 +192,7 @@
     <div class="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <section id="treffer" aria-label="Suchergebnisse" hidden></section>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
+    <p class="post-info" id="post-info"></p>
 
     <section id="tag" aria-label="Tagesansicht"></section>
     <section id="ki" aria-label="KI: Sprechen, Ausbauplan, Gedächtnis"></section>
@@ -244,9 +255,9 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=12"></script>
+  <script src="cockpit.js?v=13"></script>
   <script src="gemeinsam.js?v=1" defer></script>
-  <script src="sprachbefehl.js?v=2" defer></script>
+  <script src="sprachbefehl.js?v=3" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

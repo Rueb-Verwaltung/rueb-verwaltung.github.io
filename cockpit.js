@@ -132,6 +132,12 @@ function gruppen(module) {
   return g;
 }
 function zeile(e) {
+  const a = zeileLink(e);
+  if (e.modul.modul !== "kalender" || e.art !== "aufgabe" || String(e.id).startsWith("wv:") || ERLEDIGT_HIER.has(e.id)) return a;
+  return `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(e.id)}" data-titel="${esc(e.titel)}" aria-label="„${esc(e.titel)}“ erledigt"></button>${a}</div>`;
+}
+const ERLEDIGT_HIER = new Set(LS.get("erledigtHier", []));
+function zeileLink(e) {
   const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText].filter(Boolean).map(esc).join(" · ");
   const href = e.link || e.modul.link || "#";
   const geb = /geburtstag/i.test(e.titel || "");
@@ -347,6 +353,9 @@ function render(module) {
   }
   const ausbau = module.find((m) => m.format === "rueb-ausbau");
   module = module.filter(istModul);
+  const kal = module.find((m) => m.modul === "kalender");
+  if (kal && ERLEDIGT_HIER.size) { const stand = new Date(kal.stand).getTime(); if (stand > (LS.get("erledigtHierZeit", 0) || 0)) { ERLEDIGT_HIER.clear(); LS.del("erledigtHier"); } }
+  if (kal && ERLEDIGT_HIER.size) kal.eintraege = kal.eintraege.filter((e) => !ERLEDIGT_HIER.has(e.id));
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen", woche: "Nächste 7 Tage", spaeter: "Bis 14 Tage" };
   let html = ausbauHtml(ausbau).split("<details")[0];
@@ -366,6 +375,28 @@ function render(module) {
   ziel.innerHTML = html;
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
+  ziel.querySelectorAll("[data-ab]").forEach((b) => b.addEventListener("click", async () => {
+    if (!window.RB_SPRACHE) return;
+    b.classList.add("an"); b.disabled = true;
+    try {
+      await RB_SPRACHE.abhaken(b.dataset.ab, b.dataset.titel);
+      ERLEDIGT_HIER.add(b.dataset.ab); LS.set("erledigtHier", [...ERLEDIGT_HIER].slice(-200)); LS.set("erledigtHierZeit", Date.now());
+      const z = b.closest(".e-mit-haken"); z.classList.add("weg"); setTimeout(() => render(module), 700);
+    } catch (err) { b.classList.remove("an"); b.disabled = false; alert(err.message || err); }
+  }));
+  postZaehlen();
+}
+// Ungelesene Mails (Posteingang) – nutzt die Anmeldung des Scan-Eingangs, falls vorhanden
+async function postZaehlen() {
+  const ziel = $("#post-info");
+  if (!ziel || !window.RB_SPRACHE) return;
+  try {
+    const tok = await RB_SPRACHE.token(["se."]);
+    const r = await fetch("https://graph.microsoft.com/v1.0/me/mailFolders/inbox?$select=unreadItemCount", { headers: { Authorization: "Bearer " + tok } });
+    if (!r.ok) return;
+    const n = (await r.json()).unreadItemCount || 0;
+    ziel.innerHTML = n ? `<a href="scan-eingang/#post">Post: ${n} ungelesen</a>` : "";
+  } catch { ziel.innerHTML = ""; }
 }
 
 // Zahl am App-Symbol und im Fenstertitel: Überfälliges und Heute (aus allen Modulen)
