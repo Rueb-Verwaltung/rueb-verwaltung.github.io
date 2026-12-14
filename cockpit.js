@@ -233,10 +233,50 @@ function kiRender() {
     d.querySelector(".md").innerHTML = t ? md(t) : "<p>Konnte nicht geladen werden.</p>";
   }));
 }
+/* ---------- Favoriten und Mehr ---------- */
+const ZIELE = [
+  ["sprechen", "Sprechen", "kalender/#sprechen"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
+  ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
+  ["haus", "Haus", "familie/#haus"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"], ["scans", "Scans", "scan-eingang/#eingang"],
+  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["ki", "KI", "#ki"],
+];
+const favoriten = () => LS.get("favoriten", ["sprechen", "aufgaben", "listen", "post"]);
+function favoritenRender() {
+  const f = favoriten();
+  $("#favoriten").innerHTML = ZIELE.filter(([k]) => f.includes(k)).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
+}
+// Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
+const PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
+function ueberallAbmelden() {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (PRAEFIXE.some((p) => k.startsWith(p)) && /\.(token|konto|pkce)$/.test(k)) localStorage.removeItem(k);
+  }
+  location.replace(location.pathname + "#heute"); location.reload();
+}
+function mehrRender() {
+  const konto = LS.get("konto", null), an = !!LS.get("token", null), f = favoriten();
+  $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
+      <div class="fav-wahl">${ZIELE.map(([k, t]) => `<label><input type="checkbox" value="${k}" ${f.includes(k) ? "checked" : ""}>${esc(t)}</label>`).join("")}</div></div>
+    <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
+      <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
+    <div class="mehr-karte"><h2>App</h2><p>Updates kommen automatisch. Bei einer neuen Version erscheint oben „Aktualisieren“.</p>
+      <div class="mehr-knoepfe"><button type="button" id="m-update">Jetzt neu laden</button></div></div>`;
+  $("#mehr").querySelectorAll(".fav-wahl input").forEach((x) => x.addEventListener("change", () => {
+    LS.set("favoriten", [...$("#mehr").querySelectorAll(".fav-wahl input:checked")].map((y) => y.value)); favoritenRender();
+  }));
+  $("#m-ab")?.addEventListener("click", () => { if (confirm("In allen Modulen auf diesem Gerät abmelden?")) ueberallAbmelden(); });
+  $("#m-an").addEventListener("click", () => AUTH.anmelden());
+  $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
+}
 function ansicht() {
-  const ki = location.hash === "#ki";
+  const ki = location.hash === "#ki", mehr = location.hash === "#mehr";
   document.body.classList.toggle("ansicht-ki", ki);
-  document.querySelectorAll(".reiter a").forEach((a) => a.setAttribute("aria-current", (a.dataset.ansicht === "ki") === ki ? "page" : "false"));
+  document.body.classList.toggle("ansicht-mehr", mehr);
+  const akt = ki ? "ki" : mehr ? "mehr" : "heute";
+  document.querySelectorAll(".reiter a").forEach((a) => a.setAttribute("aria-current", a.dataset.ansicht === akt ? "page" : "false"));
+  favoritenRender();
+  if (mehr) mehrRender();
   if (ki) { kiRender(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
 }
 addEventListener("hashchange", ansicht);

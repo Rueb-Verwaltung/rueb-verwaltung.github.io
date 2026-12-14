@@ -100,6 +100,23 @@
     .inst-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
     .inst-text span { color: var(--text-2); font-size: 13px; }
     .knopf-inst { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; font: inherit; font-weight: 600; background: var(--text); color: var(--grund); cursor: pointer; }
+    #mehr { display: none; }
+    body.ansicht-mehr #mehr { display: block; }
+    body.ansicht-mehr #tag, body.ansicht-mehr #ki, body.ansicht-mehr .titel-module, body.ansicht-mehr .module, body.ansicht-mehr .favoriten { display: none; }
+    body:not(.ansicht-mehr) .einrichtung { display: none; }
+    body.ansicht-ki .favoriten { display: none; }
+    .favoriten { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+    .favoriten:empty { display: none; }
+    .favoriten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
+    .favoriten a:active { background: var(--flaeche-2); }
+    .mehr-karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; }
+    .mehr-karte h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    .mehr-karte p { margin: 4px 0 10px; color: var(--text-2); font-size: 14px; }
+    .fav-wahl label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--linie); font-size: 15px; }
+    .fav-wahl label:first-child { border-top: 0; }
+    .fav-wahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
+    .mehr-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mehr-knoepfe button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
     body.ansicht-ki .installieren,
     body.ansicht-ki #tag, body.ansicht-ki .titel-module, body.ansicht-ki .module, body.ansicht-ki .einrichtung { display: none; }
     body:not(.ansicht-ki) #ki { display: none; }
@@ -148,10 +165,14 @@
     <nav class="reiter" aria-label="Ansicht">
       <a href="#heute" data-ansicht="heute">Heute</a>
       <a href="#ki" data-ansicht="ki">KI</a>
+      <a href="#mehr" data-ansicht="mehr">Mehr</a>
     </nav>
+
+    <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
 
     <section id="tag" aria-label="Tagesansicht"></section>
     <section id="ki" aria-label="KI: Sprechen, Ausbauplan, Gedächtnis"></section>
+    <section id="mehr" aria-label="Mehr: Favoriten, Anmeldung, Einrichtung"></section>
 
     <div class="installieren" id="installieren" hidden>
       <div class="inst-text"><b>Als App installieren</b><span id="inst-hinweis">Eigenes Symbol auf dem Startbildschirm, Teilen-Menü für Scans.</span></div>
@@ -210,7 +231,8 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
-  <script src="cockpit.js?v=10"></script>
+  <script src="cockpit.js?v=11"></script>
+  <script src="gemeinsam.js?v=1" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {
