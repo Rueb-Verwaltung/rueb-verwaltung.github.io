@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.7";
+const VERSION = "0.8";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -269,7 +269,8 @@ function viewHaus() {
   <div class="karte"><div class="karte-kopf"><h2>Mängel</h2><span class="neben">${ma.filter((x) => x.status !== "erledigt").length} offen</span></div>
     ${ma.length ? `<ul class="liste">${ma.map((x) => `<li><button class="zeile" data-mangel="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.status === "erledigt" ? " erledigt" : ""}">${esc(x.titel)}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span>${x.gewerk ? `<span class="chip">${esc(x.gewerk)}</span>` : ""}${x.ort ? `<span>${esc(x.ort)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine Mängel erfasst.</p>`}</div>
   <div class="karte"><div class="karte-kopf"><h2>Bautagebuch</h2><span class="neben">${D.tagebuch.length || ""}</span></div>
-    ${D.tagebuch.length ? `<ul class="liste">${[...D.tagebuch].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 30).map((x) => `<li><button class="zeile" data-tagebuch="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.text.split("\n")[0].slice(0, 80))}</span><span class="zeile-sub"><span>${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Einträge. Täglich kurz: wer war da, was ist passiert, Foto.</p>`}</div>`;
+    ${D.tagebuch.length ? `<ul class="liste">${[...D.tagebuch].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 30).map((x) => `<li><button class="zeile" data-tagebuch="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.text.split("\n")[0].slice(0, 80))}</span><span class="zeile-sub"><span>${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Einträge. Täglich kurz: wer war da, was ist passiert, Foto.</p>`}</div>
+  ${vorlagenKarte()}`;
 }
 
 function md(text) {
@@ -462,6 +463,7 @@ function binde(main) {
   $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
   $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
+  $$("[data-vorlage]", main).forEach((b) => b.addEventListener("click", () => vorlageOeffnen(b.dataset.vorlage)));
   $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
   $("#w-zurueck", main)?.addEventListener("click", () => { offeneSeite = null; render(); });
   $$("#m-ich button", main).forEach((b) => b.addEventListener("click", () => { LS.set("ich", b.dataset.w); render(); }));

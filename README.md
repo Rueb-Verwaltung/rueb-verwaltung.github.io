@@ -99,3 +99,7 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 | „Hilfe“ | zeigt alle Befehle |
 
 Was nicht sicher erkannt wird und keinen Zeitbezug hat, wird nicht mehr still zum Kalendereintrag: Das Fenster sagt „Nicht sicher verstanden“, der Knopf „Als Aufgabe speichern“ bleibt als bewusste Wahl.
+
+## Familie: Briefe an Mieter (C27)
+
+Haus → „Briefe an Mieter“: Mieterhöhung, Anschreiben zur Nebenkostenabrechnung, Ablesetermin. Die App prüft Fristen und Grenzen (§§ 558, 558a, 558b, 556 Abs. 3, 560 Abs. 4 BGB) und warnt, blockiert aber nicht. Der Brief lässt sich kopieren oder drucken (als PDF sichern). „Merken“ legt die Angaben in der Familien-Datei im OneDrive ab (`vorlagenWerte`). Im Code stehen keine Mieterdaten. Keine Rechtsberatung.

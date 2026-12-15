@@ -597,3 +597,9 @@ dialog.karte-vollbild:not([open]) { display: none; }
 .kv-leiste .knopf { flex: 1; min-height: 52px; }
 dialog.karte-vollbild .knopf { background: #f1f1f1; color: #111; border-color: #ddd; }
 dialog.karte-vollbild .knopf.primaer { background: #111; color: #fff; border-color: #111; }
+
+/* Briefvorlagen (C27) */
+.vl-pruef p { margin: 10px 4px 0; font-size: 14px; color: var(--text-2); }
+.vl-pruef p.neg { color: var(--neg, #c0392b); font-weight: 500; }
+.vl-text { white-space: pre-wrap; font: 14px/1.5 inherit; font-family: inherit; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); padding: 14px; margin: 0; user-select: text; }
+.typ-wahl .knopf[data-vorlage] { height: auto; min-height: 56px; }
