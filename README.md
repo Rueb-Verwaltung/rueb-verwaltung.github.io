@@ -50,6 +50,12 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 
 Listen, Routinen je Person (täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Verträge mit errechnetem Kündigungstermin, Darlehen, Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
 
+### Kundenkarten (ab Familie 0.7)
+- `familie/#karten` zeigt alle Kundenkarten an einem Ort. Ein Tipp zeigt den Code groß auf weißem Grund, und der Bildschirm bleibt an.
+- Code-Arten: Code 128, EAN-13 (mit Prüfziffer) und QR. Die Strichcodes erzeugt `familie/karten.js` selbst, QR-Codes kommen aus `familie/lib/qrcode.js` (qrcode-generator 2.0.4, MIT).
+- Die Kartennummern stehen in der Familien-Datei im OneDrive (Sammlung `karten`). Auf dem Gerät liegt eine Kopie, damit die Karten an der Kasse auch ohne Empfang starten. Im Repo stehen keine Nummern.
+- Coupons, die man aktivieren muss, bleiben in den Händler-Apps.
+
 ## Teilen-Menü
 
 Die installierte App erscheint im Teilen-Menü (Android/Chrome). Geteilte Dateien gehen an `scan-eingang/teilen`; der Service Worker (`sw.js` bzw. `scan-eingang/sw.js`, Logik in `scan-eingang/teilen-sw.js`) legt sie kurz im Browser-Cache ab, der Scan-Eingang lädt sie nach der Anmeldung nach `Scans` hoch. iPhone: Safari bietet Teilen-Ziele für Web-Apps nicht an.

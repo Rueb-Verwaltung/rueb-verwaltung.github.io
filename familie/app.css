@@ -569,3 +569,31 @@ a.zeile { color: inherit; text-decoration: none; }
 .statistik-zeile .zeile-haupt { flex: 1; min-width: 0; }
 .quote-balken { width: 72px; height: 6px; border-radius: 3px; background: var(--linie); overflow: hidden; flex: none; }
 .quote-balken i { display: block; height: 100%; background: var(--text); border-radius: 3px; }
+
+/* ---------- Kundenkarten (C73) ---------- */
+.karten-link { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; margin: 0 0 12px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; }
+.karten-link .neben { margin-left: auto; }
+.karten-link .pfeil { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .5; }
+.karten-raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 4px; }
+.kunden-karte { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 4px; aspect-ratio: 1.586; padding: 14px; border: 0; border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--kf) 82%, #fff) 0%, var(--kf) 55%, color-mix(in srgb, var(--kf) 70%, #000) 100%); color: #fff; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 6px 18px rgba(0,0,0,.22); }
+.kunden-karte:active { transform: scale(.98); }
+.kk-name { font-size: 19px; font-weight: 600; line-height: 1.15; text-shadow: 0 1px 2px rgba(0,0,0,.25); overflow-wrap: anywhere; }
+.kk-sub { font-size: 13px; opacity: .88; font-variant-numeric: tabular-nums; }
+.hinweis-klein { color: var(--text-2); font-size: 14px; margin: 14px 4px 0; }
+dialog.karte-vollbild { inset: 0; width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border: 0; border-radius: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: #fff; color: #111; display: flex; flex-direction: column; }
+dialog.karte-vollbild:not([open]) { display: none; }
+.kv-kopf { display: flex; align-items: baseline; gap: 10px; padding: 18px 20px 14px; border-bottom: 6px solid var(--kf); }
+.kv-kopf b { font-size: 24px; } .kv-kopf span { color: #555; font-size: 15px; }
+.kv-code { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.kv-code .code-svg.strich { width: 100%; height: min(34vh, 220px); }
+.kv-code .code-svg.qr { width: min(80vw, 46vh); height: auto; }
+.kv-nummer { text-align: center; font-size: 24px; letter-spacing: .06em; font-weight: 600; padding: 0 16px 8px; color: #111; }
+.kv-notiz { text-align: center; color: #555; font-size: 15px; margin: 0 20px 8px; }
+.kv-fehler { color: #b00020; text-align: center; padding: 0 20px; }
+.kv-leiste { display: flex; gap: 10px; padding: 12px 16px 16px; }
+.kv-leiste .knopf { flex: 1; min-height: 52px; }
+dialog.karte-vollbild .knopf { background: #f1f1f1; color: #111; border-color: #ddd; }
+dialog.karte-vollbild .knopf.primaer { background: #111; color: #fff; border-color: #111; }

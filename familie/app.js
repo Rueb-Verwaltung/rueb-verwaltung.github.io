@@ -3,12 +3,12 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.6";
+const VERSION = "0.7";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"]];
+const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
 const aktuellerBereich = () => { const h = location.hash.slice(1); return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 const ICH = ["Peter", "Jana"];
 // Person dieses Geräts: in Familie gewählt, sonst die auf der Startseite gewählte (gleiche Adresse)
@@ -163,7 +163,8 @@ function render() {
   $("#titel").textContent = BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = false;
   const main = $("#inhalt");
-  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki }[b])();
+  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki, karten: viewKarten }[b])();
+  kartenMerken();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
   $("#stand").textContent = o ? `${o} Routinen offen` : "";
@@ -171,10 +172,11 @@ function render() {
 }
 const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
 
+const KARTEN_LINK = () => `<a class="karten-link" href="#karten"><span>Kundenkarten</span><span class="neben">${(S.daten.karten || []).length || "anlegen"}</span>${ic("pfeil", "pfeil")}</a>`;
 function viewListen() {
   const l = S.daten.listen;
-  if (!l.length) return leerKarte("Noch keine Liste. Mit + anlegen, zum Beispiel „Einkauf“ oder „Packliste Urlaub“.");
-  return l.map((liste) => {
+  if (!l.length) return KARTEN_LINK() + leerKarte("Noch keine Liste. Mit + anlegen, zum Beispiel „Einkauf“ oder „Packliste Urlaub“.");
+  return KARTEN_LINK() + l.map((liste) => {
     const offen = liste.punkte.filter((p) => !p.erledigt), fertig = liste.punkte.filter((p) => p.erledigt);
     const zeile = (p) => `<li class="a-zeile"><button type="button" class="haken${p.erledigt ? " an" : ""}" data-punkt="${esc(liste.id)}|${esc(p.id)}" aria-label="„${esc(p.text)}“ ${p.erledigt ? "wieder öffnen" : "abhaken"}"></button>
       <span class="zeile"><span class="zeile-haupt"><span class="zeile-titel${p.erledigt ? " erledigt" : ""}">${esc(p.text)}</span>${p.von ? `<span class="zeile-sub"><span>${esc(p.von)}</span></span>` : ""}</span></span></li>`;
@@ -393,6 +395,9 @@ const F = {
     felder: [["titel", "Was ist kaputt / fehlt?"], ["ort", "Wo (Raum)"], ["gewerk", "Gewerk / Firma"], ["datum", "Festgestellt am", "date"], ["status", "Status", "select", [["offen", "offen"], ["gemeldet", "gemeldet"], ["erledigt", "erledigt"]]], ["foto", "Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
   tagebuch: (x = {}) => formular({ titel: x.id ? "Bautagebuch" : "Neuer Eintrag", sammlung: "tagebuch", pflicht: "text", werte: { datum: heute(), ...x },
     felder: [["datum", "Datum", "date"], ["objekt", "Objekt"], ["text", "Was ist passiert? Wer war da?", "textarea", 5], ["foto", "Foto", "foto"]] }),
+  karte: (x = {}) => formular({ titel: x.id ? "Kundenkarte" : "Neue Kundenkarte", sammlung: "karten", pflicht: "name", werte: { format: "code128", farbe: KARTEN_FARBEN[0][0], person: x.id ? "" : "Familie", ...x },
+    felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
+    nachSpeichern: (id) => setTimeout(() => karteZeigen(id), 80) }),
   wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; } }),
 };
 function zaehlerStand(z) {
@@ -415,6 +420,7 @@ function neuWahl() {
   if (b === "routinen") return F.routine();
   if (b === "wiki") return F.wiki();
   if (b === "gesundheit") return F.gesundheit();
+  if (b === "karten") return F.karte();
   const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
@@ -455,6 +461,7 @@ function binde(main) {
   $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
   $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
+  $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
   $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
   $("#w-zurueck", main)?.addEventListener("click", () => { offeneSeite = null; render(); });
   $$("#m-ich button", main).forEach((b) => b.addEventListener("click", () => { LS.set("ich", b.dataset.w); render(); }));
@@ -516,12 +523,18 @@ function auftragAusfuehren() {
   }
 }
 document.addEventListener("rb-auftrag", () => setTimeout(auftragAusfuehren, 50));
+function kartenOhneNetz() {
+  $("#titel").textContent = "Kundenkarten"; $(".nav").hidden = false;
+  const main = $("#inhalt"); main.innerHTML = viewKarten(); binde(main);
+}
 async function start() {
   $("#stand").textContent = "Laden …";
   try {
     await AUTH.rueckkehr();
-    if (!LS.get("token", null)) { zeigeLogin(); return; }
-    await laden();
+    if (aktuellerBereich() === "karten" && kartenCache().length) kartenOhneNetz();
+    if (!LS.get("token", null)) { if (!(aktuellerBereich() === "karten" && kartenCache().length)) zeigeLogin(); return; }
+    try { await laden(); }
+    catch (e) { if (aktuellerBereich() === "karten" && kartenCache().length && !(e instanceof NichtAngemeldet)) { kartenOhneNetz(); $("#stand").textContent = "Offline"; return; } throw e; }
     await vorschlaegeLaden();
     render();
     await sofortAnwenden();
