@@ -414,7 +414,8 @@
     var b = befehl, ok = dlg.querySelector("#rb-ok");
     ok.disabled = true; ok.textContent = LESEN[b.art] ? "Lädt …" : "Speichert …";
     ausfuehren(b).then(function (erg) {
-      if (erg && erg.weiter) { dlg.close(); return; }
+      // Seitenwechsel läuft: das Blatt ohne „Zurück“ schließen, sonst bricht history.back() den Wechsel ab (gemeinsam.js)
+      if (erg && erg.weiter) { dlg.rbPerZurueck = true; dlg.close(); return; }
       if (erg && erg.gelesen != null) { dlg.querySelector("#rb-vers").textContent = erg.gelesen; return; }
       dlg.close(); melden("Gespeichert: " + b.text + (b.art === "liste" ? "" : ""));
       document.dispatchEvent(new CustomEvent("rb-sprachbefehl", { detail: b }));

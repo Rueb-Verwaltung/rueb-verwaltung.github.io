@@ -241,7 +241,7 @@ function kiRender() {
     d.querySelector(".md").innerHTML = t ? md(t) : "<p>Konnte nicht geladen werden.</p>";
   }));
 }
-/* ---------- Globale Suche (nur lesen): Kalender, Familie, Ausbauplan, Dateien im OneDrive ---------- */
+/* ---------- Globale Suche (nur lesen): Kalender, Familie, Real Cash, Ausbauplan, Mails, Dateien im OneDrive ---------- */
 const QUELLEN = { kalender: "Kalender App/kalender-daten.json", familie: "Familie App/familie-daten.json" };
 let SUCHDATEN = null, SUCHE_ZEIT = 0;
 async function jsonLaden(pfad) { const t = await textLaden(pfad).catch(() => null); try { return t ? JSON.parse(t) : null; } catch { return null; } }
@@ -262,15 +262,56 @@ async function suchdatenLaden() {
   for (const x of f?.tagebuch || []) z.push({ g: "Bautagebuch", t: x.text.split("\n")[0], s: dd(x.datum), u: "familie/#haus", voll: x.text });
   for (const x of f?.gesundheit || []) z.push({ g: "Gesundheit", t: x.titel, s: [x.art, x.person, dd(x.datum), x.notiz].filter(Boolean).join(" · "), u: "familie/#gesundheit" });
   for (const x of f?.wiki || []) z.push({ g: "Wiki", t: x.titel, s: (x.text || "").replace(/[#*]/g, "").slice(0, 80), u: "familie/#wiki", voll: x.text });
+  for (const x of f?.karten || []) z.push({ g: "Kundenkarten", t: x.name, s: x.person || "", u: "familie/#karten" });
+  // Real Cash: Pfad und Daten wie im Modul (gemeinsamer Gerätespeicher), nichts davon steht im Code
+  const rc = await realcashLaden();
+  const eu = (n) => Number(n || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  for (const x of rc?.posten || []) z.push({ g: "Real Cash", t: x.bezeichnung || "Zahlung", s: [`${x.richtung === "Zugang" ? "+" : "−"}${eu(x.betrag)}`, x.rhythmus, x.konto, x.verursacher, x.notiz].filter(Boolean).join(" · "), u: "realcash/#plan" });
+  for (const x of rc?.vermoegen || []) z.push({ g: "Real Cash", t: x.name || "Vermögen", s: [{ kredit: "Kredit", bauspar: "Bausparvertrag", immobilie: "Immobilie", depot: "Depot" }[x.typ] || x.typ, x.notiz].filter(Boolean).join(" · "), u: "realcash/#vermoegen" });
   for (const p of AUSBAU?.punkte || []) z.push({ g: "Ausbauplan", t: p.titel, s: [p.id, p.status, p.modul].filter(Boolean).join(" · "), u: "#ki" });
   SUCHDATEN = z; SUCHE_ZEIT = Date.now();
   return z;
+}
+async function realcashLaden() {
+  let pfad = null, cache = null;
+  try { pfad = JSON.parse(localStorage.getItem("rc.dateipfad") || "null"); } catch {}
+  try { cache = JSON.parse(localStorage.getItem("rc.cache") || "null"); } catch {}
+  if (pfad) { const d = await jsonLaden(pfad); if (d) return d; }
+  return cache?.daten || null;   // offline oder ohne Pfad: letzter Stand, den Real Cash auf diesem Gerät hatte
+}
+// Mails: eigenes Zugriffstoken nur im Arbeitsspeicher, mit der Berechtigung, die das Büro schon hat; gelesen wird nur
+let MAIL_TOKEN = null;
+async function mailToken() {
+  if (MAIL_TOKEN && Date.now() < MAIL_TOKEN.ablauf) return MAIL_TOKEN.access;
+  const t = LS.get("token", null);
+  if (!t?.refresh) return null;
+  const res = await fetch(`${AUTH.basis()}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: CFG.clientId, scope: "openid profile offline_access Mail.ReadWrite", grant_type: "refresh_token", refresh_token: t.refresh }) });
+  if (!res.ok) return null;
+  const j = await res.json();
+  MAIL_TOKEN = { access: j.access_token, ablauf: Date.now() + (j.expires_in - 60) * 1000 };
+  return MAIL_TOKEN.access;
+}
+async function mailSuche(q) {
+  const tok = await mailToken().catch(() => null);
+  if (!tok) return [];
+  const such = '"' + q.replace(/["\\]/g, " ").trim() + '"';
+  const res = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${encodeURIComponent(such)}&$top=15&$select=subject,from,receivedDateTime,webLink,bodyPreview`, { headers: { Authorization: "Bearer " + tok } }).catch(() => null);
+  if (!res?.ok) return [];
+  const j = await res.json();
+  return (j.value || []).map((m) => ({ g: "Mails", t: m.subject || "(ohne Betreff)", s: [m.from?.emailAddress?.name || m.from?.emailAddress?.address, m.receivedDateTime ? new Date(m.receivedDateTime).toLocaleDateString("de-DE") : "", (m.bodyPreview || "").slice(0, 70)].filter(Boolean).join(" · "), u: m.webLink || "scan-eingang/#post", extern: !!m.webLink, server: true }));
 }
 async function dateiSuche(q) {
   const j = await graphJson(`${GRAPH}/root/search(q='${encodeURIComponent(q.replace(/'/g, "''"))}')?$select=name,webUrl,lastModifiedDateTime,parentReference,file&$top=15`).catch(() => null);
   return (j?.value || []).filter((x) => x.file).map((x) => ({ g: "Dateien im OneDrive", t: x.name, s: [(x.parentReference?.path || "").replace(/^\/drive\/root:\/?/, ""), x.lastModifiedDateTime ? new Date(x.lastModifiedDateTime).toLocaleDateString("de-DE") : ""].filter(Boolean).join(" · "), u: x.webUrl, extern: true }));
 }
-const hervor = (text, woerter) => { let h = esc(text); for (const w of woerter) h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"), "<mark>$1</mark>"); return h; };
+// Treffer markieren: ein Durchgang über den Rohtext (sonst träfe ein kurzes Wort wie „a“ die eingefügten <mark>-Tags)
+const hervor = (text, woerter) => {
+  const w = woerter.filter((x) => x.length >= 2).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!w.length) return esc(text);
+  const re = new RegExp(`(${w.join("|")})`, "ig");
+  return String(text).split(re).map((teil, i) => (i % 2 ? `<mark>${esc(teil)}</mark>` : esc(teil))).join("");
+};
 let suchLauf = 0;
 async function suchen(q) {
   const lauf = ++suchLauf, ziel = $("#treffer");
@@ -280,19 +321,22 @@ async function suchen(q) {
   if (q.length < 2) { ziel.innerHTML = ""; return; }
   const woerter = q.toLowerCase().split(/\s+/).filter(Boolean);
   const passt = (x) => { const h = `${x.t} ${x.s} ${x.voll || ""}`.toLowerCase(); return woerter.every((w) => h.includes(w)); };
+  const ORDNUNG = ["Aufgaben", "Termine", "Mails", "Real Cash", "Listen", "Kundenkarten", "Verträge", "Fristen"];
+  const rang = (g) => { const i = ORDNUNG.indexOf(g); return i < 0 ? 99 : i; };
   const zeigen = (liste, laeuft) => {
     const gruppen = {};
     for (const x of liste) (gruppen[x.g] = gruppen[x.g] || []).push(x);
-    ziel.innerHTML = Object.entries(gruppen).map(([g, l]) => `<div class="gruppe-t"><h2>${esc(g)} · ${l.length}</h2>${l.slice(0, 12).map((x) => `<a href="${esc(x.u)}"${x.extern ? ' target="_blank" rel="noopener"' : ""}>${hervor(x.t, woerter)}${x.s ? `<span>${hervor(x.s, woerter)}</span>` : ""}</a>`).join("")}</div>`).join("")
+    ziel.innerHTML = Object.entries(gruppen).sort((a, b) => rang(a[0]) - rang(b[0])).map(([g, l]) => `<div class="gruppe-t"><h2>${esc(g)} · ${l.length}</h2>${l.slice(0, 12).map((x) => `<a href="${esc(x.u)}"${x.extern ? ' target="_blank" rel="noopener"' : ""}>${hervor(x.t, woerter)}${x.s ? `<span>${hervor(x.s, woerter)}</span>` : ""}</a>`).join("")}</div>`).join("")
       || `<div class="gruppe-t"><p class="leer-t">${laeuft ? "Suche läuft …" : "Nichts gefunden."}</p></div>`;
   };
   try {
     const lokal = (await suchdatenLaden()).filter(passt);
     if (lauf !== suchLauf) return;
     zeigen(lokal, true);
-    const dateien = await dateiSuche(q);
+    // Mails sucht der Server selbst (Betreff, Absender, Text); die Treffer stehen nicht noch einmal im Text-Filter
+    const [mails, dateien] = await Promise.all([mailSuche(q), dateiSuche(q)]);
     if (lauf !== suchLauf) return;
-    zeigen([...lokal, ...dateien], false);
+    zeigen([...lokal, ...mails, ...dateien], false);
   } catch (e) { if (lauf === suchLauf) ziel.innerHTML = `<p class="fehler">Suche nicht möglich: ${esc(e.message || e)}</p>`; }
 }
 document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeout(suchen.t); suchen.t = setTimeout(() => suchen(e.target.value), 300); });
