@@ -86,6 +86,7 @@ function angebotForm(x = {}) {
 
 function angebotsKarte() {
   const g = angGewerke();
+  if (!g.length) return ""; // nur zeigen, wenn es Angebote gibt (Bau Stockach abgeschlossen); anlegen über + → Angebot
   return `<div class="karte"><div class="karte-kopf"><h2>Angebote</h2><span class="neben">${(S.daten.angebote || []).length || ""}</span></div>
     ${g.length ? `<ul class="liste">${g.map(([gewerk, l]) => { const v = angVergleich(l), b = l.find((a) => a.status === "beauftragt"), rot = v.r.some((x) => x.rot.length);
       return `<li><button class="zeile" data-ang-gewerk="${esc(gewerk)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(gewerk)}</span><span class="zeile-sub"><span>${l.length} Angebot${l.length === 1 ? "" : "e"}</span>${v.r.length ? `<span class="num">ab ${angEuro(v.r[0].wertung)}</span>` : ""}${b ? `<span class="chip">beauftragt: ${esc(b.firma)}</span>` : rot ? `<span class="neg">klären</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`; }).join("")}</ul>`
