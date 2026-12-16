@@ -1,6 +1,7 @@
 /* Rüb-Verbund: gemeinsames Verhalten für Startseite und alle Module.
    1. Update-Hinweis: Neue Version erkannt → Leiste „Aktualisieren“. Nie neu installieren nötig.
    2. Zurück-Geste (Android): Ebene höher statt letzte Maske – offenes Blatt schließen, im Modul zur Startseite.
+   3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
 (function () {
   "use strict";
@@ -89,6 +90,66 @@
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
   });
+
+  /* ---------- 3. Diktieren (C16) ---------- */
+  // In jedem Blatt bekommen Textfelder (Notiz, Kommentar, To-do, Antwort …) ein Mikrofon. Der gesprochene Text wird angehängt.
+  // Nur wenn der Browser Spracherkennung kann. Ausnahmen: Zahlen-, Datums- und Suchfelder, data-kein-diktat, eigene Mikrofone.
+  var SPRACHE = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var MIKRO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5M9 20.5h6"/></svg>';
+  var laufend = null;
+  function geeignet(el) {
+    if (el.dataset.rbDiktat || el.hasAttribute("data-kein-diktat") || el.readOnly || el.disabled || el.hidden) return false;
+    if (el.tagName === "INPUT") {
+      var t = (el.getAttribute("type") || "text").toLowerCase();
+      if (t !== "text") return false;
+      if (/numeric|decimal|tel|email|url/.test(el.getAttribute("inputmode") || "")) return false;
+    }
+    var n = el.nextElementSibling;
+    if (n && /mikro/.test(n.className)) return false;           // Modul hat schon ein Mikrofon (z. B. Schnelleingabe Kalender)
+    if (el.closest(".schnell")) return false;
+    return true;
+  }
+  function diktieren(el, knopf) {
+    if (laufend) { var war = laufend.el; laufend.r.stop(); if (war === el) return; }
+    var r = new SPRACHE(), basis = el.value.replace(/\s+$/, "");
+    r.lang = "de-DE"; r.interimResults = true; r.continuous = false;
+    r.onresult = function (e) {
+      var text = Array.prototype.map.call(e.results, function (x) { return x[0].transcript; }).join(" ").trim();
+      el.value = basis + (basis && text ? " " : "") + text;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    r.onerror = function (e) { if (e.error === "not-allowed") alert("Mikrofon nicht erlaubt. Bitte in den Browser-Einstellungen für diese Seite freigeben."); };
+    r.onend = function () { knopf.classList.remove("an"); knopf.setAttribute("aria-pressed", "false"); laufend = null; el.dispatchEvent(new Event("change", { bubbles: true })); };
+    try { r.start(); laufend = { r: r, el: el }; knopf.classList.add("an"); knopf.setAttribute("aria-pressed", "true"); el.focus(); } catch (x) { laufend = null; }
+  }
+  function ausstatten(wurzel) {
+    if (!SPRACHE) return;
+    var felder = wurzel.querySelectorAll("textarea, input");
+    for (var i = 0; i < felder.length; i++) {
+      var el = felder[i];
+      if (!geeignet(el)) continue;
+      el.dataset.rbDiktat = "1";
+      var k = document.createElement("button");
+      k.type = "button"; k.className = "rb-diktat"; k.innerHTML = MIKRO + "<span>Diktieren</span>";
+      k.setAttribute("aria-label", "Diktieren" + (el.labels && el.labels[0] ? ": " + el.labels[0].textContent.trim() : ""));
+      k.setAttribute("aria-pressed", "false");
+      (function (el, k) { k.addEventListener("click", function (e) { e.preventDefault(); diktieren(el, k); }); })(el, k);
+      el.insertAdjacentElement("afterend", k);
+    }
+  }
+  if (SPRACHE) {
+    var css = document.createElement("style");
+    css.textContent = ".rb-diktat{display:flex;align-items:center;gap:6px;margin:6px 0 0 auto;min-height:36px;padding:0 12px;border:1px solid currentColor;border-radius:18px;background:transparent;color:inherit;opacity:.75;font:500 14px system-ui,sans-serif;cursor:pointer;width:max-content}"
+      + ".rb-diktat.an{opacity:1;background:#c0392b;border-color:#c0392b;color:#fff;animation:rb-puls 1.2s infinite}"
+      + "@keyframes rb-puls{50%{box-shadow:0 0 0 6px rgba(192,57,43,.25)}}@media (prefers-reduced-motion:reduce){.rb-diktat.an{animation:none}}";
+    document.head.appendChild(css);
+    var geplant = false;
+    new MutationObserver(function () {
+      if (geplant) return; geplant = true;
+      requestAnimationFrame(function () { geplant = false; var d = document.querySelectorAll("dialog[open]"); for (var i = 0; i < d.length; i++) ausstatten(d[i]); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
+  }
+  window.RB_DIKTAT = { ausstatten: ausstatten };
 
   // Im Modul: Zurück auf oberster Ebene führt zur Startseite (auch wenn das Modul direkt geöffnet wurde)
   if (!istHub && !(history.state && history.state.rbEbene)) {
