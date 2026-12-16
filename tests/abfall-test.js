@@ -1,3 +1,4 @@
+// C11 Abfallkalender (automatisch aus dem Ordner): siehe abfall-auto-test.js
 // C11 Abfallkalender: .ics importieren, Vorabend 19 Uhr, Erinnerung zur Uhrzeit, Abhaken mit Namen
 const { chromium, devices } = require('playwright');
 const tag = new Date().toLocaleDateString('sv');
