@@ -17,7 +17,7 @@ const fs = require('fs'), path = require('path');
   await ctx.addInitScript(() => { localStorage.setItem('fa.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.person', '"Peter"'); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/familie/#haus'); await p.waitForTimeout(2500);
-  pr('Haus: Karte „Briefe an Mieter“ mit drei Vorlagen', (await p.$$('[data-vorlage]')).length === 3, await p.innerText('main'));
+  pr('Haus: Karte „Briefe an Mieter“ mit drei Vorlagen', (await p.$$('[data-vorlage]')).length === 4, await p.innerText('main'));
 
   // Rechenregeln direkt
   const r = await p.evaluate(() => ({
@@ -35,6 +35,10 @@ const fs = require('fs'), path = require('path');
   pr('Nebenkosten: verspätete Abrechnung gewarnt', r.n2.fehler.some((t) => /Frist abgelaufen/.test(t)), r.n2);
   pr('Zahlen mit Tausenderpunkt und Komma', r.z === 1234.56, r.z);
 
+  // Staffelmiete
+  const st = await p.evaluate(() => ({ e: erhoehungRechnen({ vertragsart: 'staffel', mieteAlt: '600', mieteNeu: '620', begruendungText: 'x' }), t: briefText('staffel', { staffelAb: '2028-01-01', mieteAlt: '630', mieteNeu: '650', vorauszahlung: '220', vertragsstelle: '§ 3a', jobcenter: 'ja', datum: '2027-11-15' }) }));
+  pr('Staffelmiete sperrt Mieterhöhung (§ 557a Abs. 2)', st.e.fehler.some((t) => /557a/.test(t)), st.e.fehler);
+  pr('Staffel-Brief: neue/alte Miete, Gesamtmiete, Dauerauftrag, Jobcenter', /650,00 € \(bisher 630,00 €\)/.test(st.t) && /Gesamtmiete: 870,00 €/.test(st.t) && /01\.01\.2028/.test(st.t) && /Dauerauftrag/.test(st.t) && /Jobcenter/.test(st.t) && /§ 3a/.test(st.t), st.t);
   // Mieterhöhung im Formular
   await p.click('[data-vorlage="erhoehung"]'); await p.waitForTimeout(400);
   await p.fill('#f-objekt', 'Wohnung Test'); await p.fill('#f-mieteAlt', '700'); await p.fill('#f-mieteNeu', '770'); await p.fill('#f-flaeche', '70');

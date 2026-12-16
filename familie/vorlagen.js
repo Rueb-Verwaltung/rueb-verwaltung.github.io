@@ -4,7 +4,7 @@
    Rechtsgrundlagen stehen im Hinweis unter dem Brief. Das ist keine Rechtsberatung; bei Streit Haus & Grund oder Anwalt. */
 "use strict";
 
-const VL_ARTEN = { erhoehung: "Mieterhöhung", nebenkosten: "Nebenkostenabrechnung", ablesung: "Ablesetermin" };
+const VL_ARTEN = { staffel: "Neue Staffel", erhoehung: "Mieterhöhung", nebenkosten: "Nebenkostenabrechnung", ablesung: "Ablesetermin" };
 const vlZahl = (v) => { const n = Number(String(v ?? "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const vlEuro = (n) => n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const vlDatum = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "…");
@@ -15,6 +15,9 @@ const vlPlusMonate = (iso, n) => { const d = zuDatum(iso); return vlIso(d.getUTC
 function erhoehungRechnen(w) {
   const alt = vlZahl(w.mieteAlt), neu = vlZahl(w.mieteNeu), qm = vlZahl(w.flaeche), vor3 = vlZahl(w.miete3J) ?? alt, kap = vlZahl(w.kappung) ?? 20;
   const r = { alt, neu, qm, hinweise: [], fehler: [] };
+  // Staffel- oder Indexmiete schließt die Erhöhung auf die Vergleichsmiete aus (§ 557a Abs. 2 S. 2, § 557b Abs. 2 S. 2 BGB)
+  if (w.vertragsart === "staffel") r.fehler.push("Staffelmiete vereinbart: Eine Erhöhung nach § 558 BGB ist ausgeschlossen (§ 557a Abs. 2 S. 2 BGB). Die Miete steigt nur über die Staffeln – Vorlage „Neue Staffel“.");
+  if (w.vertragsart === "index") r.fehler.push("Indexmiete vereinbart: Eine Erhöhung nach § 558 BGB ist ausgeschlossen (§ 557b Abs. 2 S. 2 BGB). Anpassung nur nach dem Verbraucherpreisindex.");
   if (alt == null || neu == null) { r.fehler.push("Bisherige und neue Nettokaltmiete angeben."); return r; }
   r.plus = neu - alt; r.prozent = alt ? (r.plus / alt) * 100 : 0;
   if (qm) { r.qmAlt = alt / qm; r.qmNeu = neu / qm; }
@@ -35,6 +38,17 @@ function erhoehungRechnen(w) {
   return r;
 }
 const BEGRUENDUNG = { mietspiegel: "den Mietspiegel", vergleich: "die folgenden drei vergleichbaren Wohnungen", gutachten: "das beigefügte Gutachten eines öffentlich bestellten und vereidigten Sachverständigen" };
+
+/* ---------- Neue Staffel (§ 557a BGB): tritt von selbst in Kraft, das Schreiben ist eine Erinnerung ---------- */
+function staffelRechnen(w) {
+  const neu = vlZahl(w.mieteNeu), vz = vlZahl(w.vorauszahlung), alt = vlZahl(w.mieteAlt), r = { neu, vz, alt, hinweise: [], fehler: [] };
+  if (neu == null) r.fehler.push("Neue Nettokaltmiete laut Staffel angeben.");
+  if (!w.staffelAb) r.fehler.push("Datum der Staffel angeben.");
+  r.gesamt = neu != null ? neu + (vz || 0) : null;
+  if (w.staffelAb && (w.datum || heute()) > plusTage(w.staffelAb, -14)) r.hinweise.push("Weniger als zwei Wochen bis zur Staffel – der Dauerauftrag lässt sich dann oft nicht mehr rechtzeitig ändern.");
+  r.hinweise.push("Vor jeder Staffel prüfen: Liegt die neue Miete mehr als 20 % über der ortsüblichen Miete? (§ 5 WiStG)");
+  return r;
+}
 
 /* ---------- Nebenkosten (§§ 556, 560 BGB) ---------- */
 function nebenkostenRechnen(w) {
@@ -71,6 +85,17 @@ function briefText(art, w) {
       `Bitte stimmen Sie bis zum ${vlDatum(r.fristEnde)} in Textform zu, zum Beispiel per E-Mail oder mit Ihrer Unterschrift auf der beigefügten Kopie.`,
       `Bei Fragen melden Sie sich gern.`, GRUSS(w)].join("\n");
   }
+  if (art === "staffel") {
+    const r = staffelRechnen(w), ab = vlDatum(w.staffelAb);
+    return briefKopf(w) + [`Neue Miete ab ${ab} laut Staffelmiete – Wohnung ${w.objekt || "[Wohnung]"}`, "", anrede, "",
+      `wie im Mietvertrag${w.vertragsstelle ? ` (${w.vertragsstelle})` : ""} vereinbart, ändert sich Ihre Miete zum ${ab}:`, "",
+      `1. Nettokaltmiete: ${r.neu != null ? vlEuro(r.neu) : "…"}${r.alt != null ? ` (bisher ${vlEuro(r.alt)})` : ""}`,
+      `2. Betriebskostenvorauszahlung: ${r.vz != null ? vlEuro(r.vz) : "…"} (unverändert)`,
+      `3. Gesamtmiete: ${r.gesamt != null ? vlEuro(r.gesamt) : "…"} monatlich`, "",
+      `Bitte passen Sie Ihren Dauerauftrag zum ${ab} an.`,
+      ...(w.jobcenter === "ja" ? ["Bitte legen Sie dieses Schreiben dem Jobcenter vor, damit die Zahlung rechtzeitig angepasst wird."] : []),
+      "", "Bei Fragen melden Sie sich gern.", GRUSS(w)].join("\n");
+  }
   if (art === "nebenkosten") {
     const r = nebenkostenRechnen(w), erg = r.erg ?? 0;
     const zeile = erg > 0.005 ? `Es ergibt sich eine Nachzahlung von ${vlEuro(erg)}. Bitte überweisen Sie den Betrag bis zum ${vlDatum(r.ziel)} auf das bekannte Konto.`
@@ -89,12 +114,15 @@ function briefText(art, w) {
     "Vielen Dank.", GRUSS(w)].join("\n");
 }
 const RECHT = {
+  staffel: "§ 557a BGB: Die Staffel gilt von selbst, ohne Zustimmung und ohne Erhöhungsschreiben – dieser Brief ist nur eine Erinnerung. Während der Staffelmiete keine Erhöhung nach § 558 BGB (§ 557a Abs. 2 S. 2). Grenze: § 5 WiStG (mehr als 20 % über ortsüblich).",
   erhoehung: "§ 558 BGB (Vergleichsmiete, 15 Monate / 1 Jahr Sperrfrist, Kappungsgrenze), § 558a BGB (Textform, Begründung), § 558b BGB (Zustimmungsfrist bis Ende 2. Monat, neue Miete ab 3. Monat nach Zugang). Alle Vermieter müssen das Schreiben abgeben, an alle Mieter richten.",
   nebenkosten: "§ 556 Abs. 3 BGB (Abrechnung jährlich, Zugang spätestens 12 Monate nach Ende des Zeitraums, Einwendungen des Mieters 12 Monate nach Zugang), § 560 Abs. 4 BGB (Anpassung der Vorauszahlung nach Abrechnung), Betriebskostenverordnung (umlagefähige Kosten).",
   ablesung: "Pflicht zur Duldung aus dem Mietvertrag (Rücksichtnahme, § 241 Abs. 2 BGB). Üblich und angemessen: Ankündigung mit 1–2 Wochen Vorlauf, Termin zu üblichen Zeiten.",
 };
 const VL_FELDER = {
-  erhoehung: [["objekt", "Wohnung (Bezeichnung)"], ["mieteAlt", "Bisherige Nettokaltmiete €", "number"], ["mieteNeu", "Neue Nettokaltmiete €", "number"], ["flaeche", "Wohnfläche m²", "number"],
+  staffel: [["objekt", "Wohnung (Bezeichnung)"], ["staffelAb", "Neue Staffel ab", "date"], ["mieteAlt", "Bisherige Nettokaltmiete €", "number"], ["mieteNeu", "Neue Nettokaltmiete € laut Staffel", "number"],
+    ["vorauszahlung", "Betriebskostenvorauszahlung €", "number"], ["vertragsstelle", "Stelle im Mietvertrag (z. B. § 3a)"], ["jobcenter", "Zahlt das Jobcenter?", "select", [["nein", "nein"], ["ja", "ja – Hinweis aufnehmen"]]]],
+  erhoehung: [["objekt", "Wohnung (Bezeichnung)"], ["vertragsart", "Mietvertrag", "select", [["normal", "feste Miete"], ["staffel", "Staffelmiete"], ["index", "Indexmiete"]]], ["mieteAlt", "Bisherige Nettokaltmiete €", "number"], ["mieteNeu", "Neue Nettokaltmiete €", "number"], ["flaeche", "Wohnfläche m²", "number"],
     ["letzteErhoehung", "Letzte Mieterhöhung wirksam seit", "date"], ["miete3J", "Nettokaltmiete vor 3 Jahren €", "number"], ["kappung", "Kappungsgrenze", "select", [["20", "20 %"], ["15", "15 % (Verordnung)"]]],
     ["begruendung", "Begründung über", "select", [["mietspiegel", "Mietspiegel"], ["vergleich", "3 Vergleichswohnungen"], ["gutachten", "Gutachten"]]], ["begruendungText", "Begründung im Einzelnen", "textarea", 3], ["zugang", "Zugang beim Mieter (voraussichtlich)", "date"]],
   nebenkosten: [["objekt", "Wohnung (Bezeichnung)"], ["zeitraumVon", "Zeitraum von", "date"], ["zeitraumBis", "Zeitraum bis", "date"], ["ergebnis", "Ergebnis € (Nachzahlung +, Guthaben −)", "number"],
@@ -106,7 +134,7 @@ const VL_GEMEINSAM = [["mieter", "Mieter (Name, alle Mieter)"], ["mieterAdresse"
 function vorlageOeffnen(art) {
   const gemerkt = ((S.daten && S.daten.vorlagenWerte) || {})[art] || {};
   const allg = ((S.daten && S.daten.vorlagenWerte) || {}).allgemein || {};
-  const w = { absender: "Peter Rüb", kappung: "20", begruendung: "mietspiegel", zahlungsziel: "30", zeitVon: "08:00", zeitBis: "12:00", ...allg, ...gemerkt, datum: heute() };
+  const w = { absender: "Peter Rüb", kappung: "20", begruendung: "mietspiegel", zahlungsziel: "30", jobcenter: "nein", vertragsart: "normal", zeitVon: "08:00", zeitBis: "12:00", ...allg, ...gemerkt, datum: heute() };
   const felder = [...VL_FELDER[art], ...VL_GEMEINSAM];
   const dlg = blattOeffnen(blattHtml(VL_ARTEN[art], `<div class="feldgruppe">${felder.map((f) => feldHtml(f, w)).join("")}</div>
       <div id="vl-pruef" class="vl-pruef"></div>
@@ -115,7 +143,7 @@ function vorlageOeffnen(art) {
     `<button type="button" class="knopf" id="vl-merken">Merken</button><button type="button" class="knopf" id="vl-druck">Drucken</button><button type="button" class="knopf primaer" id="vl-kopie">Kopieren</button>`, "vlform"));
   const lesen = () => { const x = {}; for (const [k] of felder) x[k] = ($(`#f-${k}`, dlg)?.value || "").trim(); return x; };
   const zeigen = () => {
-    const x = lesen(), r = art === "erhoehung" ? erhoehungRechnen(x) : art === "nebenkosten" ? nebenkostenRechnen(x) : { fehler: [], hinweise: [] };
+    const x = lesen(), r = art === "erhoehung" ? erhoehungRechnen(x) : art === "staffel" ? staffelRechnen(x) : art === "nebenkosten" ? nebenkostenRechnen(x) : { fehler: [], hinweise: [] };
     $("#vl-text", dlg).textContent = briefText(art, x);
     $("#vl-pruef", dlg).innerHTML = [...r.fehler.map((t) => `<p class="neg">${esc(t)}</p>`), ...r.hinweise.map((t) => `<p>${esc(t)}</p>`),
       art === "erhoehung" && r.plus != null ? `<p>+${vlEuro(r.plus)} monatlich (${r.prozent.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %)${r.qmNeu ? ` · ${vlEuro(r.qmAlt)} → ${vlEuro(r.qmNeu)} je m²` : ""} · Zustimmung bis ${vlDatum(r.fristEnde)} · neue Miete ab ${vlDatum(r.wirksam)}</p>` : ""].join("");
