@@ -155,7 +155,7 @@ const OD = {
 const DATENFORMAT = 1;
 const NEUERE_DATEN = "Deine Daten wurden mit einer neueren App-Version gespeichert. Bitte die App neu laden (Seite aktualisieren), dann klappt das Speichern wieder.";
 const zuNeu = (d) => Number(d?.version || 1) > DATENFORMAT;
-const leer = () => ({ version: 1, listen: [], routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [], karten: [] });
+const leer = () => ({ version: 1, listen: [], routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [], karten: [], angebote: [] });
 const S = { daten: null, etag: null, geladenUm: 0 };
 
 async function laden() {

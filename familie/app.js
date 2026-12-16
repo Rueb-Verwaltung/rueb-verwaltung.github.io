@@ -3,7 +3,7 @@
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
 
-const VERSION = "0.8";
+const VERSION = "0.9";
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
@@ -270,6 +270,7 @@ function viewHaus() {
     ${ma.length ? `<ul class="liste">${ma.map((x) => `<li><button class="zeile" data-mangel="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.status === "erledigt" ? " erledigt" : ""}">${esc(x.titel)}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span>${x.gewerk ? `<span class="chip">${esc(x.gewerk)}</span>` : ""}${x.ort ? `<span>${esc(x.ort)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine Mängel erfasst.</p>`}</div>
   <div class="karte"><div class="karte-kopf"><h2>Bautagebuch</h2><span class="neben">${D.tagebuch.length || ""}</span></div>
     ${D.tagebuch.length ? `<ul class="liste">${[...D.tagebuch].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 30).map((x) => `<li><button class="zeile" data-tagebuch="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.text.split("\n")[0].slice(0, 80))}</span><span class="zeile-sub"><span>${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Einträge. Täglich kurz: wer war da, was ist passiert, Foto.</p>`}</div>
+  ${angebotsKarte()}
   ${vorlagenKarte()}`;
 }
 
@@ -376,6 +377,7 @@ function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nach
 }
 const PERSONEN = [["", "–"], ["Peter", "Peter"], ["Jana", "Jana"], ["Peter & Jana", "Peter & Jana"], ["Kinder", "Kinder"], ["Familie", "Familie"]];
 const F = {
+  angebot: (x = {}) => angebotForm(x),
   liste: (x = {}) => formular({ titel: x.id ? "Liste" : "Neue Liste", sammlung: "listen", pflicht: "name", werte: { punkte: [], ...x }, felder: [["name", "Name der Liste"]] }),
   routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", person: x.id ? "" : wer(), ...x },
     felder: [["text", "Was?"], ["wann", "Wann", "select", WANN], ["zeit", "Tageszeit", "select", TAGESZEIT], ["person", "Person", "select", PERSONEN]] }),
@@ -422,7 +424,7 @@ function neuWahl() {
   if (b === "wiki") return F.wiki();
   if (b === "gesundheit") return F.gesundheit();
   if (b === "karten") return F.karte();
-  const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"]];
+  const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"], ["angebot", "Angebot"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
 }
@@ -463,6 +465,7 @@ function binde(main) {
   $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
   $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
+  $$("[data-ang-gewerk]", main).forEach((b) => b.addEventListener("click", () => angebotVergleichZeigen(b.dataset.angGewerk)));
   $$("[data-vorlage]", main).forEach((b) => b.addEventListener("click", () => vorlageOeffnen(b.dataset.vorlage)));
   $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
   $("#w-zurueck", main)?.addEventListener("click", () => { offeneSeite = null; render(); });
@@ -480,6 +483,7 @@ function cockpitDaten() {
   for (const x of S.daten.gesundheit || []) if (x.naechste && x.naechste <= bis) e.push({ id: "g:" + x.id, art: "hinweis", titel: `${x.art || "Gesundheit"}: ${x.titel}`, datum: x.naechste, person: x.person || "", bereich: "Gesundheit", link: "https://rueb-verwaltung.github.io/familie/#gesundheit", erinnerung: erinnerung(plusTage(x.naechste, -14)) });
   for (const v of S.daten.vertraege) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld", erinnerung: erinnerung(plusTage(f.kuendigenBis, -14)) }); }
   for (const x of S.daten.fristen) if (!x.erledigt && x.datum <= bis) e.push({ id: "f:" + x.id, art: "aufgabe", titel: x.titel, datum: x.datum, bereich: x.objekt || "Frist", link: "https://rueb-verwaltung.github.io/familie/#haus", ueberfaellig: x.datum < h, erinnerung: erinnerung(plusTage(x.datum, -7)) });
+  for (const a of S.daten.angebote || []) if (a.gueltigBis && (a.status === "offen" || a.status === "nachfragen") && a.gueltigBis >= h && a.gueltigBis <= bis) e.push({ id: "a:" + a.id, art: "hinweis", titel: `Angebot ${a.gewerk ? a.gewerk + " " : ""}${a.firma}: Bindefrist endet`, datum: a.gueltigBis, bereich: a.objekt || "Angebote", link: "https://rueb-verwaltung.github.io/familie/#haus", erinnerung: erinnerung(plusTage(a.gueltigBis, -5)) });
   // C26: Darlehens-Saldo je Richtung und Person – Real Cash liest ihn nur (keine eigene Anlage dort)
   const saldo = {};
   for (const x of S.daten.darlehen || []) { const k = `${x.richtung === "verliehen" ? "verliehen" : "geliehen"}|${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }

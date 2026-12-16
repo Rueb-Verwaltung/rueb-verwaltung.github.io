@@ -103,3 +103,7 @@ Was nicht sicher erkannt wird und keinen Zeitbezug hat, wird nicht mehr still zu
 ## Familie: Briefe an Mieter (C27)
 
 Haus → „Briefe an Mieter“: Neue Staffel (Erinnerung bei Staffelmiete, § 557a BGB), Mieterhöhung (gesperrt bei Staffel- oder Indexmiete), Anschreiben zur Nebenkostenabrechnung, Ablesetermin. Die App prüft Fristen und Grenzen (§§ 558, 558a, 558b, 556 Abs. 3, 560 Abs. 4 BGB) und warnt, blockiert aber nicht. Der Brief lässt sich kopieren oder drucken (als PDF sichern). „Merken“ legt die Angaben in der Familien-Datei im OneDrive ab (`vorlagenWerte`). Im Code stehen keine Mieterdaten. Keine Rechtsberatung.
+
+## Familie: Angebotsvergleich Handwerker (C28)
+
+Haus → „Angebote“: Angebote je Gewerk erfassen (+ → Angebot). Die App rechnet einen Wertungspreis (brutto nach Nachlass und Skonto plus Eventual- und Stundenlohnposten), rechnet die Positionen nach, zeigt Lücken quer über alle Angebote und markiert Risiken: Gewährleistung unter 5 Jahren (§ 634a BGB, VOB/B 4 Jahre), Vorauszahlung, abgelaufene Bindefrist, weniger als drei Angebote. Die Empfehlung nimmt das günstigste Angebot ohne rote Punkte. Bindefristen offener Angebote erscheinen auf der Startseite. Daten liegen in der Familien-Datei im OneDrive (`angebote`).
