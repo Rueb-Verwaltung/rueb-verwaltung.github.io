@@ -33,6 +33,7 @@ function erhoehungRechnen(w) {
     if (z < vlPlusMonate(w.letzteErhoehung, 12)) r.fehler.push(`Zu früh: Das Verlangen darf frühestens am ${vlDatum(vlPlusMonate(w.letzteErhoehung, 12))} zugehen (ein Jahr nach der letzten Erhöhung, § 558 Abs. 1 S. 2 BGB).`);
     if (r.wirksam < vlPlusMonate(w.letzteErhoehung, 15)) r.fehler.push(`Die neue Miete gilt frühestens ab ${vlDatum(vlPlusMonate(w.letzteErhoehung, 15))} (15 Monate unverändert, § 558 Abs. 1 S. 1 BGB).`);
   } else r.hinweise.push("Datum der letzten Mieterhöhung fehlt – Sperrfristen nicht geprüft.");
+  if (w.absender != null && !/\bund\b|&|,/.test(w.absender)) r.hinweise.push("Nur ein Absender: Das Erhöhungsverlangen muss von allen Vermietern kommen, wie sie im Mietvertrag stehen.");
   if (kap === 20) r.hinweise.push("Kappungsgrenze 20 % angenommen. Steht die Gemeinde in der Kappungsgrenzen-Verordnung Baden-Württemberg, gelten 15 %.");
   if (!String(w.begruendungText || "").trim()) r.fehler.push("Begründung fehlt (Mietspiegel-Feld, drei Vergleichswohnungen oder Gutachten, § 558a BGB).");
   return r;
@@ -67,9 +68,9 @@ function nebenkostenRechnen(w) {
 
 /* ---------- Brieftexte ---------- */
 function briefKopf(w) {
-  return [w.absender || "Peter Rüb", w.absenderAdresse || "", "", w.mieter || "[Mieter]", w.mieterAdresse || "[Anschrift]", "", `${w.ort ? w.ort + ", " : ""}${vlDatum(w.datum || heute())}`, ""].join("\n");
+  return [w.absender || "Jana und Peter Rüb", w.absenderAdresse || "", "", w.mieter || "[Mieter]", w.mieterAdresse || "[Anschrift]", "", `${w.ort ? w.ort + ", " : ""}${vlDatum(w.datum || heute())}`, ""].join("\n");
 }
-const GRUSS = (w) => `\nGruß\n${w.absender || "Peter Rüb"}`;
+const GRUSS = (w) => `\nGruß\n${w.absender || "Jana und Peter Rüb"}`;
 function briefText(art, w) {
   const anrede = w.anrede || "Sehr geehrte Damen und Herren,";
   if (art === "erhoehung") {
@@ -134,7 +135,7 @@ const VL_GEMEINSAM = [["mieter", "Mieter (Name, alle Mieter)"], ["mieterAdresse"
 function vorlageOeffnen(art) {
   const gemerkt = ((S.daten && S.daten.vorlagenWerte) || {})[art] || {};
   const allg = ((S.daten && S.daten.vorlagenWerte) || {}).allgemein || {};
-  const w = { absender: "Peter Rüb", kappung: "20", begruendung: "mietspiegel", zahlungsziel: "30", jobcenter: "nein", vertragsart: "normal", zeitVon: "08:00", zeitBis: "12:00", ...allg, ...gemerkt, datum: heute() };
+  const w = { absender: "Jana und Peter Rüb", kappung: "20", begruendung: "mietspiegel", zahlungsziel: "30", jobcenter: "nein", vertragsart: "normal", zeitVon: "08:00", zeitBis: "12:00", ...allg, ...gemerkt, datum: heute() };
   const felder = [...VL_FELDER[art], ...VL_GEMEINSAM];
   const dlg = blattOeffnen(blattHtml(VL_ARTEN[art], `<div class="feldgruppe">${felder.map((f) => feldHtml(f, w)).join("")}</div>
       <div id="vl-pruef" class="vl-pruef"></div>

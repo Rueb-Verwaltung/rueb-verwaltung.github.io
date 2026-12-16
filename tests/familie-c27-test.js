@@ -45,7 +45,7 @@ const fs = require('fs'), path = require('path');
   await p.fill('#f-letzteErhoehung', '2024-01-01'); await p.fill('#f-miete3J', '700'); await p.fill('#f-begruendungText', 'Mietspiegel, Feld B3'); await p.fill('#f-zugang', '2027-02-10');
   await p.fill('#f-mieter', 'Max Muster'); await p.fill('#f-anrede', 'Sehr geehrter Herr Muster,');
   let txt = await p.textContent('#vl-text'), pruef = await p.textContent('#vl-pruef');
-  pr('Brief: alte/neue Miete, €/m², Wirksamkeit, Zustimmungsfrist, Gruß', /700,00 €/.test(txt) && /770,00 €/.test(txt) && /11,00 € je m²/.test(txt) && /ab 01\.05\.2027/.test(txt) && /bis zum 30\.04\.2027/.test(txt) && /Gruß\nPeter Rüb/.test(txt) && /§ 558 BGB/.test(txt), txt);
+  pr('Brief: alte/neue Miete, €/m², Wirksamkeit, Zustimmungsfrist, Gruß', /700,00 €/.test(txt) && /770,00 €/.test(txt) && /11,00 € je m²/.test(txt) && /ab 01\.05\.2027/.test(txt) && /bis zum 30\.04\.2027/.test(txt) && /Gruß\nJana und Peter Rüb/.test(txt) && /§ 558 BGB/.test(txt), txt);
   pr('Prüfzeile: +70 € (10 %), keine Fehler', /\+70,00 € monatlich \(10 %\)/.test(pruef) && !/class="neg"/.test(await p.innerHTML('#vl-pruef')), pruef);
   pr('Rechtsgrundlage genannt', /§ 558a BGB/.test(await p.textContent('#dlg')));
   await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/c27-erhoehung.png', fullPage: false });
