@@ -52,7 +52,18 @@ const ICS = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `DTSTART;VALUE=DA
   const cock = await p.evaluate(() => cockpitDaten().eintraege.filter((e) => e.bereich === 'Schulferien').map((e) => [e.datum, e.titel, e.bis]));
   const imFenster = '2026-12-23' <= new Date(Date.now() + 14 * 864e5).toLocaleDateString('sv') && '2026-12-23' >= tag;
   pruef('Startseite: Ferienbeginn als Hinweis (wenn in den nächsten 14 Tagen)', !imFenster || cock.some((x) => x[0] === '2026-12-23' && /Weihnachtsferien beginnen/.test(x[1]) && x[2] === '2027-01-09'), cock);
-  pruef('Zweiter Start im selben Monat: kein neuer Abruf', await (async () => { await p.reload(); await p.waitForTimeout(2500); return ferienAbrufe === 1; })());
+  // Jahresdaten (C78)
+  const jd = await p.evaluate(() => ({ jetzt: jahresdaten(), spaeter: jahresdaten(S.daten, '2028-06-01'), cock: cockpitDaten().eintraege.filter((e) => e.bereich === 'Jahresdaten').map((e) => e.titel) }));
+  pruef('Jahresdaten: Abfall ohne Import fällig, Ferien aktuell', jd.jetzt[0].faellig && !jd.jetzt[1].faellig, jd.jetzt);
+  pruef('Jahresdaten: Ferien werden 2028 fällig', jd.spaeter[1].faellig, jd.spaeter[1]);
+  pruef('Startseite: Hinweis „Jahresdaten erneuern: Abfallkalender“', jd.cock.some((t) => /Jahresdaten erneuern: Abfallkalender/.test(t)) && !jd.cock.some((t) => /Schulferien/.test(t)), jd.cock);
+  await p.goto('http://localhost:8780/kalender/#mehr'); await p.waitForTimeout(2000);
+  const mt = await p.textContent('main');
+  pruef('Mehr: Gruppe Jahresdaten mit Stand und Knöpfen', /Jahresdaten/.test(mt) && /noch nicht eingespielt/.test(mt) && /bekannt bis .*05\.01\.2029/.test(mt) && await p.isVisible('#jd-ferien-laden') && await p.isVisible('#jd-abfall-import'), mt.slice(0, 900));
+  const vor = ferienAbrufe; await p.click('#jd-ferien-laden'); await p.waitForTimeout(1200);
+  pruef('„Jetzt neu laden“ holt die Ferien erneut', ferienAbrufe === vor + 1);
+  await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/c78-mehr.png', fullPage: true });
+  pruef('Zweiter Start im selben Monat: kein neuer Abruf', await (async () => { await p.reload(); await p.waitForTimeout(2500); return ferienAbrufe === 2; })());
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nC11 Ferien: BESTANDEN' : '\nC11 Ferien: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();
