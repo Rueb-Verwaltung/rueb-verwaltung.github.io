@@ -385,6 +385,7 @@ function mehrRender() {
   $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Dieses Gerät</h2><p>Wer nutzt dieses Handy? Steuert Begrüßung und Ansicht.</p>
       <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
+    <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
@@ -398,6 +399,40 @@ function mehrRender() {
   $("#mehr").querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
   $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
   $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
+  pushKarte();
+}
+/* ---------- Push pro Person (C79) ---------- */
+const PUSH_TEXT = {
+  "nicht-eingerichtet": "Gezielte Nachrichten nur an Peter oder nur an Jana kommen, sobald der Push-Dienst eingerichtet ist. Bis dahin schickt Power Automate an beide Handys.",
+  "nicht-unterstuetzt": "Dieser Browser kann keine Push-Nachrichten empfangen. Auf Android Chrome verwenden.",
+  "ios-home": "Auf dem iPhone kommen Push-Nachrichten nur, wenn die App vom Home-Bildschirm geöffnet wird: In Safari Teilen → „Zum Home-Bildschirm“, dann von dort öffnen.",
+  "gesperrt": "Mitteilungen sind für diese App gesperrt. In den Einstellungen des Handys für die Rüb-App wieder erlauben.",
+};
+function hinweisZeigen(t) {
+  const b = $("#m-push"); if (!b) return;
+  const z = b.querySelector(".push-info") || b.appendChild(Object.assign(document.createElement("p"), { className: "push-info" }));
+  z.setAttribute("role", "status"); z.textContent = t;
+}
+async function pushKarte() {
+  const box = $("#m-push");
+  if (!box || !window.RB_PUSH) { box?.remove(); return; }
+  const st = await RB_PUSH.status(), wer = person();
+  const kopf = "<h2>Push auf diesem Gerät</h2>";
+  if (PUSH_TEXT[st]) { box.innerHTML = `${kopf}<p>${PUSH_TEXT[st]}</p>`; return; }
+  if (st === "an") {
+    box.innerHTML = `${kopf}<p>An: Nachrichten für <b>${esc(RB_PUSH.person())}</b> kommen auf dieses Gerät.</p><div class="mehr-knoepfe"><button type="button" id="m-push-test">Testnachricht</button><button type="button" id="m-push-aus">Ausschalten</button></div>`;
+    $("#m-push-test").addEventListener("click", async () => { try { const r = await RB_PUSH.test(await AUTH.token()); hinweisZeigen(r && r.ok ? "Testnachricht gesendet." : "Kein Gerät erreicht."); } catch (e) { hinweisZeigen(e.message); } });
+    $("#m-push-aus").addEventListener("click", async () => { await RB_PUSH.abbestellen(await AUTH.token()).catch(() => {}); pushKarte(); });
+    return;
+  }
+  box.innerHTML = `${kopf}<p>${wer ? `Nachrichten für ${esc(wer)} (Aufgaben, Kommentare, Erinnerungen) auf dieses Gerät schicken.` : "Erst oben wählen, wer dieses Handy nutzt."}</p>${wer ? `<div class="mehr-knoepfe"><button type="button" id="m-push-an">Einschalten</button></div>` : ""}`;
+  $("#m-push-an")?.addEventListener("click", async (ev) => {
+    ev.target.disabled = true;
+    let t = "Push ist an.";
+    try { const tok = await AUTH.token(); if (!tok) throw new Error("Bitte zuerst anmelden."); await RB_PUSH.abonnieren(wer, tok); }
+    catch (e) { t = e.message; }
+    await pushKarte(); hinweisZeigen(t);
+  });
 }
 function ansicht() {
   const ki = location.hash === "#ki", mehr = location.hash === "#mehr";

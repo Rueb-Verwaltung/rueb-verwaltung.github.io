@@ -1,0 +1,16 @@
+# Rüb Push – Cloudflare Worker (C79). Einrichtung siehe README.md in diesem Ordner.
+name = "rueb-push"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Nach „wrangler kv namespace create PUSH“ die ausgegebene id hier eintragen
+[[kv_namespaces]]
+binding = "PUSH"
+id = "HIER_KV_ID_EINTRAGEN"
+
+[vars]
+# öffentlicher Schlüssel aus „node schluessel.mjs“ (darf öffentlich sein)
+VAPID_PUBLIC = ""
