@@ -1,0 +1,30 @@
+{
+  "id": "/s/einkauf",
+  "name": "Rüb Einkauf",
+  "short_name": "Einkauf",
+  "description": "Einkaufsliste",
+  "start_url": "/familie/?app=einkauf#listen/Einkauf",
+  "scope": "/familie/",
+  "display": "standalone",
+  "background_color": "#2e9e6a",
+  "theme_color": "#0b0b0b",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/s/einkauf-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/einkauf-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/einkauf-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

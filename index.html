@@ -11,8 +11,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rüb-Verwaltung">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="manifest" href="manifest.webmanifest?v=6">
+  <link rel="manifest" href="manifest.webmanifest?v=7">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <script src="/schnell.js?v=2"></script>
   <link rel="icon" href="icons/icon-192.png">
   <style>
     /* Startseite der Rüb-Apps: Tagesansicht (liest nur „Rüb Cockpit/*.json“) und Links zu den Modulen.
@@ -192,6 +193,12 @@
     .ausbau-faellig { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); padding: 12px 14px 4px 34px; }
     .ab-titel { display: block; }
     .ab-naechste { margin: 12px 0 0; }
+    .schnell-liste { list-style: none; margin: 10px 0 0; padding: 0; }
+    .schnell-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linie); }
+    .schnell-liste img { border-radius: 9px; flex: none; }
+    .schnell-liste span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .schnell-liste small { color: var(--text-2); font-size: 13px; }
+    .knopf-mini { min-height: 40px; padding: 0 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); display: inline-flex; align-items: center; font-family: inherit; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer; }
     .einrichtung { margin: 26px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .einrichtung summary { cursor: pointer; font-weight: 600; }
     .einrichtung p { color: var(--text-2); font-size: 14px; }
@@ -285,9 +292,9 @@
   <script src="anmeldung-teilen.js?v=1"></script>
   <script src="ordner.js?v=2"></script>
   <script src="push.js?v=1"></script>
-  <script src="cockpit.js?v=21"></script>
+  <script src="cockpit.js?v=22"></script>
   <script src="gemeinsam.js?v=2" defer></script>
-  <script src="sprachbefehl.js?v=10" defer></script>
+  <script src="sprachbefehl.js?v=11" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

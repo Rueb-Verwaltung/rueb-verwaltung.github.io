@@ -9,7 +9,9 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
-const aktuellerBereich = () => { const h = location.hash.slice(1); return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+const aktuellerBereich = () => { const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+// C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
+const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
 const ICH = ["Peter", "Jana"];
 // Person dieses Geräts: in Familie gewählt, sonst die auf der Startseite gewählte (gleiche Adresse)
 const geraetePerson = () => { try { const n = JSON.parse(localStorage.getItem("rb.person") || '""'); return ICH.includes(n) ? n : ""; } catch { return ""; } };
@@ -174,9 +176,16 @@ const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
 
 const KARTEN_LINK = () => `<a class="karten-link" href="#karten"><span>Kundenkarten</span><span class="neben">${(S.daten.karten || []).length || "anlegen"}</span>${ic("pfeil", "pfeil")}</a>`;
 function viewListen() {
-  const l = S.daten.listen;
+  let l = S.daten.listen, kopf = KARTEN_LINK();
+  const nur = aktuellerBereich() === "listen" ? nurListe() : "";
+  if (nur) {
+    const t = l.filter((x) => x.name.trim().toLowerCase() === nur.trim().toLowerCase());
+    kopf = `<a class="karten-link" href="#listen"><span>Alle Listen</span><span class="neben">${l.length}</span>${ic("pfeil", "pfeil")}</a>`;
+    if (!t.length) return kopf + leerKarte(`Die Liste „${esc(nur)}“ gibt es noch nicht. Mit + anlegen.`);
+    l = t;
+  }
   if (!l.length) return KARTEN_LINK() + leerKarte("Noch keine Liste. Mit + anlegen, zum Beispiel „Einkauf“ oder „Packliste Urlaub“.");
-  return KARTEN_LINK() + l.map((liste) => {
+  return kopf + l.map((liste) => {
     const offen = liste.punkte.filter((p) => !p.erledigt), fertig = liste.punkte.filter((p) => p.erledigt);
     const zeile = (p) => `<li class="a-zeile"><button type="button" class="haken${p.erledigt ? " an" : ""}" data-punkt="${esc(liste.id)}|${esc(p.id)}" aria-label="„${esc(p.text)}“ ${p.erledigt ? "wieder öffnen" : "abhaken"}"></button>
       <span class="zeile"><span class="zeile-haupt"><span class="zeile-titel${p.erledigt ? " erledigt" : ""}">${esc(p.text)}</span>${p.von ? `<span class="zeile-sub"><span>${esc(p.von)}</span></span>` : ""}</span></span></li>`;

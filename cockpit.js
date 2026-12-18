@@ -386,6 +386,7 @@ function mehrRender() {
       <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
+    ${window.RB_SCHNELL ? schnellKarte() : ""}
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
@@ -400,6 +401,23 @@ function mehrRender() {
   $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
   $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
   pushKarte();
+  $("#mehr").querySelectorAll("[data-schnell-kopie]").forEach((b) => b.addEventListener("click", async () => {
+    const url = location.origin + b.dataset.schnellKopie;
+    try { await navigator.clipboard.writeText(url); b.textContent = "Kopiert"; } catch { prompt("Link kopieren:", url); }
+  }));
+}
+/* ---------- Schnellzugriff als eigene Symbole (C80) ---------- */
+function schnellAnleitung() {
+  if (istIos()) return istInstalliert()
+    ? "„Link kopieren“, Safari öffnen, Link einfügen, dann Teilen → „Zum Home-Bildschirm“. Im neuen Symbol einmal anmelden."
+    : "„Öffnen“, dann unten Teilen → „Zum Home-Bildschirm“. Im neuen Symbol einmal anmelden.";
+  if (/android/i.test(navigator.userAgent)) return "Am schnellsten: Rüb-Symbol auf dem Startbildschirm lange drücken und den Eintrag auf den Startbildschirm ziehen. Oder „Link kopieren“, in Chrome öffnen, Menü → „Zum Startbildschirm hinzufügen“.";
+  return "„Öffnen“, dann in der Adressleiste auf „Installieren“ klicken. Das Symbol erscheint im Startmenü und auf Wunsch auf dem Desktop.";
+}
+function schnellKarte() {
+  return `<div class="mehr-karte" id="m-schnell"><h2>Schnellzugriff als eigenes Symbol</h2><p>${schnellAnleitung()}</p>
+    <ul class="schnell-liste">${RB_SCHNELL.map((x) => `<li><img src="${x.symbol}" alt="" width="36" height="36"><span><b>${esc(x.name)}</b><small>${esc(x.zweck)}</small></span>
+      <a class="knopf-mini" href="${x.url}" target="_blank" rel="noopener">Öffnen</a><button type="button" class="knopf-mini" data-schnell-kopie="${x.url}">Link kopieren</button></li>`).join("")}</ul></div>`;
 }
 /* ---------- Push pro Person (C79) ---------- */
 const PUSH_TEXT = {
@@ -555,7 +573,7 @@ async function postZaehlen() {
 function abzeichen(module) {
   const g = module ? gruppen(module) : null;
   const n = g ? g.ueber.length + g.heute.length : 0;
-  document.title = (n ? `(${n}) ` : "") + "Rüb-Verwaltung";
+  document.title = (n ? `(${n}) ` : "") + (window.RB_SCHNELL_TITEL || "Rüb-Verwaltung");
   try {
     if (n && navigator.setAppBadge) navigator.setAppBadge(n);
     else if (navigator.clearAppBadge) navigator.clearAppBadge();

@@ -428,7 +428,8 @@
     m.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h,0px) + 84px);z-index:9998;padding:12px 16px;border-radius:12px;background:#f2f2ef;color:#111;font:500 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
     document.body.appendChild(m); setTimeout(function () { m.remove(); }, 3500);
   }
-  if (location.hash === "#befehl") { history.replaceState(history.state, "", location.pathname); setTimeout(function () { knopf.click(); }, 300); }
+  // #befehl (Kurzbefehl) oder Schnellzugriff „Sprechen“ (?app=sprechen, C80): Mikrofon gleich starten; ?app bleibt für „Zum Home-Bildschirm“
+  if (location.hash === "#befehl" || /[?&]app=sprechen/.test(location.search)) { history.replaceState(history.state, "", location.pathname + location.search); setTimeout(function () { knopf.click(); }, 300); }
   function abhaken(id, titel) {
     return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
   }

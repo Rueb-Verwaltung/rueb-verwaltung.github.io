@@ -1,0 +1,30 @@
+{
+  "id": "/s/realcash",
+  "name": "Rüb Real Cash",
+  "short_name": "Real Cash",
+  "description": "Geld heute",
+  "start_url": "/realcash/?app=realcash#heute",
+  "scope": "/realcash/",
+  "display": "standalone",
+  "background_color": "#1f7a8c",
+  "theme_color": "#0b0b0b",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/s/realcash-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/realcash-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/realcash-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

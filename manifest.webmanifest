@@ -29,24 +29,24 @@
   "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Büro, Real Cash",
   "shortcuts": [
     {
-      "name": "Sprachbefehl (Liste, Termin, Abhaken)",
-      "short_name": "Sprechen",
-      "url": "./#befehl",
+      "name": "Einkaufsliste",
+      "short_name": "Einkauf",
+      "url": "familie/#listen/Einkauf",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "s/einkauf-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
       ]
     },
     {
-      "name": "KI und Ausbauplan",
-      "short_name": "KI",
-      "url": "./#ki",
+      "name": "Aufgaben",
+      "short_name": "Aufgaben",
+      "url": "kalender/#aufgaben",
       "icons": [
         {
-          "src": "icons/icon-192.png",
+          "src": "s/aufgaben-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -56,6 +56,54 @@
       "name": "Kalender",
       "short_name": "Kalender",
       "url": "kalender/#kalender",
+      "icons": [
+        {
+          "src": "s/kalender-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Sprachbefehl (Liste, Termin, Abhaken)",
+      "short_name": "Sprechen",
+      "url": "./#befehl",
+      "icons": [
+        {
+          "src": "s/sprechen-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Post",
+      "short_name": "Post",
+      "url": "scan-eingang/#post",
+      "icons": [
+        {
+          "src": "s/post-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Real Cash",
+      "short_name": "Real Cash",
+      "url": "realcash/#heute",
+      "icons": [
+        {
+          "src": "s/realcash-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "KI und Ausbauplan",
+      "short_name": "KI",
+      "url": "./#ki",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -77,45 +125,9 @@
       ]
     },
     {
-      "name": "Aufgaben",
-      "short_name": "Aufgaben",
-      "url": "kalender/#aufgaben",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Post",
-      "short_name": "Post",
-      "url": "scan-eingang/#post",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "Büro (Post und Scans)",
       "short_name": "Scans",
       "url": "scan-eingang/#eingang",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Real Cash",
-      "short_name": "Real Cash",
-      "url": "realcash/",
       "icons": [
         {
           "src": "icons/icon-192.png",

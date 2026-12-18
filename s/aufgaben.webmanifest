@@ -1,0 +1,30 @@
+{
+  "id": "/s/aufgaben",
+  "name": "Rüb Aufgaben",
+  "short_name": "Aufgaben",
+  "description": "Aufgaben im Kalender",
+  "start_url": "/kalender/?app=aufgaben#aufgaben",
+  "scope": "/kalender/",
+  "display": "standalone",
+  "background_color": "#3d7be0",
+  "theme_color": "#0b0b0b",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "/s/aufgaben-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/aufgaben-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/s/aufgaben-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
