@@ -387,6 +387,7 @@ function mehrRender() {
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     ${window.RB_SCHNELL ? schnellKarte() : ""}
+    ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
@@ -407,6 +408,7 @@ function mehrRender() {
   $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
   $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
   pushKarte();
+  if ($("#m-excel")) RB_XLS.karte($("#m-excel"));
   $("#mehr").querySelectorAll("[data-schnell-kopie]").forEach((b) => b.addEventListener("click", async () => {
     const url = location.origin + b.dataset.schnellKopie;
     try { await navigator.clipboard.writeText(url); b.textContent = "Kopiert"; } catch { prompt("Link kopieren:", url); }
