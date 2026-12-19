@@ -2,7 +2,8 @@
    Läuft synchron VOR den Modul-Skripten. Hat das Modul auf diesem Gerät noch keine Anmeldung,
    übernimmt es die jüngste eines anderen Moduls (gleiche App-Registrierung, gleiches Konto).
    Kopiert wird nur das Refresh-Token; das Modul holt sich damit sofort ein eigenes Zugriffstoken
-   mit seinen Berechtigungen (ablauf 0). Abmelden bleibt über „Überall abmelden“ auf der Startseite. */
+   mit seinen Berechtigungen (ablauf 0). Abmelden bleibt über „Überall abmelden“ auf der Startseite.
+   Hat sich ein Modul selbst abgemeldet (Merker „<präfix>abgemeldet“), wird nichts übernommen. */
 (function () {
   "use strict";
   var PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
@@ -14,6 +15,8 @@
     if (/[?&](code|error)=/.test(location.search)) return;
     var t = lesen(eigen + "token");
     if (t && t.refresh) return;
+    // Bewusst abgemeldet: nicht still wieder anmelden (gilt bis zur nächsten echten Anmeldung)
+    if (lesen(eigen + "abgemeldet")) return;
     var beste = null;
     PRAEFIXE.forEach(function (p) {
       if (p === eigen) return;
