@@ -94,7 +94,14 @@ async function vorschlagErledigen(datei, uebernehmen) {
   const v = S.vorschlaege.find((x) => x.datei === datei);
   if (!v) return;
   try {
-    if (uebernehmen) await speichern((d) => { d[v.sammlung] = d[v.sammlung] || []; d[v.sammlung].push(...v.eintraege.map((e) => ({ ...(v.sammlung === "routinen" && !e.person && wer() ? { person: wer() } : {}), ...e, id: uid() }))); });
+    // art „aendern“: vorhandene Einträge ergänzen (z. B. Logo einer Kundenkarte) – Ziel per id, sonst per Name
+    if (uebernehmen && v.art === "aendern") await speichern((d) => {
+      for (const e of v.eintraege) {
+        const x = (d[v.sammlung] || []).find((y) => (e.id && y.id === e.id) || (!e.id && e.name && y.name === e.name));
+        if (x && e.felder) { const { id, ...felder } = e.felder; Object.assign(x, felder); }
+      }
+    });
+    else if (uebernehmen) await speichern((d) => { d[v.sammlung] = d[v.sammlung] || []; d[v.sammlung].push(...v.eintraege.map((e) => ({ ...(v.sammlung === "routinen" && !e.person && wer() ? { person: wer() } : {}), ...e, id: uid() }))); });
     await OD.loeschen(`${CFG.eingang}/${datei}`).catch(() => {});
     S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
     status(uebernehmen ? `${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]} übernommen` : "Vorschlag verworfen");
