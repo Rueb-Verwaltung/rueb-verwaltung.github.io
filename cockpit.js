@@ -636,3 +636,7 @@ async function start() {
 ansicht();
 starthilfeRender();
 start();
+
+// C116: Zahl „Post: X ungelesen“ bleibt mit Outlook gleich – beim Zurückkehren und jede Minute, solange sichtbar
+document.addEventListener("visibilitychange", () => { if (!document.hidden) postZaehlen(); });
+setInterval(() => { if (!document.hidden && navigator.onLine !== false) postZaehlen(); }, 60 * 1000);
