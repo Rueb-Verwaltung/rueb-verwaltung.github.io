@@ -392,9 +392,15 @@ function mehrRender() {
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
+    <div class="mehr-karte"><h2>Darstellung</h2><p>Gilt für die Startseite und alle Module auf diesem Gerät.</p>
+      <div class="segment" id="m-thema" role="group" aria-label="Darstellung">${[["hell", "Hell"], ["dunkel", "Dunkel"], ["automatisch", "Wie System"]].map(([w, t]) => `<button type="button" data-thema="${w}" aria-pressed="${(window.RB_THEMA ? RB_THEMA.wert() : "automatisch") === w}">${t}</button>`).join("")}</div></div>
     <div class="mehr-karte"><h2>App</h2><p>Updates kommen automatisch. Bei einer neuen Version erscheint oben „Aktualisieren“.</p>
       <div class="mehr-knoepfe"><button type="button" id="m-update">Jetzt neu laden</button></div></div>`;
   favWahlRender();
+  $("#mehr").querySelectorAll("[data-thema]").forEach((b) => b.addEventListener("click", () => {
+    window.RB_THEMA?.setzen(b.dataset.thema);
+    $("#mehr").querySelectorAll("[data-thema]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  }));
   $("#m-ab")?.addEventListener("click", () => { if (confirm("In allen Modulen auf diesem Gerät abmelden?")) ueberallAbmelden(); });
   $("#m-an").addEventListener("click", () => AUTH.anmelden());
   $("#mehr").querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));

@@ -544,7 +544,7 @@ function zeigeLogin(text) {
 }
 (function design() {
   const t = LS.get("design", "dunkel"), r = document.documentElement;
-  if (t === "dunkel") r.setAttribute("data-theme", "dark"); else if (t === "hell") r.setAttribute("data-theme", "light"); else r.removeAttribute("data-theme");
+  if (t === "dunkel") r.setAttribute("data-theme", "dark"); else if (t === "hell") r.setAttribute("data-theme", "light"); else if (window.RB_THEMA) RB_THEMA.anwenden(); else r.removeAttribute("data-theme");
 })();
 // Sprachbefehl (C60): „Neue Routine jeden Montag Altpapier“ → Formular vorausgefüllt, Sichern tippt der Mensch
 function auftragAusfuehren() {
