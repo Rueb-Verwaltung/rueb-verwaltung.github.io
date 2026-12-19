@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info).slice(0, 600)); } };
-  let kal = { version: 1, termine: [], verlauf: [], export: null, aufgaben: [] };
+  let kal = { version: 1, termine: [], verlauf: [], export: null, aufgaben: [], bereiche: [{ name: 'Steuer', farbe: '#a78bfa' }, { name: 'Haus Muster', farbe: '#4cc38a' }] };
   const eingang = { 'v1.json': JSON.stringify({ format: 'rueb-vorschlag', version: 1, sammlung: 'eintraege', von: 'Büro', titel: 'Bescheid prüfen', sofort: true,
     eintraege: [{ mitHaken: true, titel: 'Bescheid prüfen', datum: '2027-01-05', bereich: 'Steuer', bezug: { art: 'datei', id: 'D1', name: '2026-12-01 Steuerbescheid.pdf', ordner: 'Steuer/2025' } },
       { mitHaken: true, titel: 'Antwort an Hausverwaltung', datum: '', bezug: { art: 'mail', id: 'M1', url: 'https://outlook.test/mail/M1', titel: 'Nebenkosten' } }] }) };
@@ -46,6 +46,17 @@ const { chromium, devices } = require('playwright');
   await p.fill('#e-titel', 'Bescheid prüfen und Einspruch erwägen'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(1500);
   const a2 = kal.aufgaben.find((x) => x.id === a.id);
   pruef('Nach Bearbeiten bleibt der Bezug', a2 && a2.titel.startsWith('Bescheid prüfen und') && a2.bezug?.id === 'D1', a2);
+  // C121: Bereiche mit Farbe
+  await p.goto('http://localhost:8780/kalender/#aufgaben'); await p.waitForTimeout(2500);
+  const farbe = await p.evaluate(() => { const c = [...document.querySelectorAll('.chip-bereich')].find((x) => x.textContent === 'Steuer'); return c ? getComputedStyle(c).getPropertyValue('--bf').trim() : null; });
+  pruef('Bereich-Chip in der festen Farbe', farbe === '#a78bfa', farbe);
+  pruef('Filter listet feste Bereiche zuerst', (await p.$$eval('#f-bereich option', (o) => o.map((x) => x.textContent))).slice(1, 3).join('|') === 'Steuer|Haus Muster');
+  await p.goto('http://localhost:8780/kalender/#mehr'); await p.waitForTimeout(2000);
+  await p.click('#m-bereiche'); await p.waitForTimeout(500);
+  pruef('Editor zeigt 2 Bereiche', (await p.locator('[data-bn]').count()) === 2);
+  await p.click('#b-neu'); await p.fill('[data-bn="2"]', 'Eltern'); await p.click('[data-bf="2"][data-f="#e5b84b"]');
+  await p.click('#bform [type=submit]'); await p.waitForTimeout(1500);
+  pruef('Neuer Bereich mit Farbe gesichert', JSON.stringify(kal.bereiche) === JSON.stringify([{ name: 'Steuer', farbe: '#a78bfa' }, { name: 'Haus Muster', farbe: '#4cc38a' }, { name: 'Eltern', farbe: '#e5b84b' }]), kal.bereiche);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nKALENDER-BEZUG: BESTANDEN' : '\nKALENDER-BEZUG: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();

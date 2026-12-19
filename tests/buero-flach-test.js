@@ -39,6 +39,7 @@ function pdf(text) {
     if (u.includes('status.json?')) return json({ eTag: 's1', '@microsoft.graph.downloadUrl': 'https://dl.test/status' });
     if (u.includes('status.json:/content') && m === 'PUT') { status = JSON.parse(r.request().postData()); return json({ eTag: 's2' }); }
     if (u.includes('vorschlaege.json?')) return json({ eTag: 'v1', '@microsoft.graph.downloadUrl': 'https://dl.test/vorschlaege' });
+    if (u.includes('kalender-daten.json?')) return json({ eTag: 'k1', '@microsoft.graph.downloadUrl': 'https://dl.test/kal' });
     const it = /\/items\/([A-Z]\d)\?select/.exec(u);
     if (it) return json({ id: it[1], '@microsoft.graph.downloadUrl': 'https://dl.test/datei/' + it[1] });
     if (/root:\/Scans:\/children/.test(u)) return json({ value: eingang });
@@ -51,6 +52,7 @@ function pdf(text) {
   await ctx.route('https://dl.test/**', (r) => {
     const u = r.request().url();
     if (u.endsWith('/status')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(status) });
+    if (u.endsWith('/kal')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 1, aufgaben: [], termine: [], bereiche: [{ name: 'Privat', farbe: '#5b9cf5' }, { name: 'Steuer', farbe: '#a78bfa' }] }) });
     if (u.endsWith('/vorschlaege')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(vorschlaege) });
     const id = u.split('/').pop();
     return r.fulfill({ contentType: id === 'E1' ? 'message/rfc822' : 'application/pdf', body: inhalte[id] || '' });
