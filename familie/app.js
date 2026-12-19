@@ -472,7 +472,8 @@ function binde(main) {
     try { await speichern((d) => { const x = d.listen.find((y) => y.id === l).punkte.find((y) => y.id === p); x.erledigt = !x.erledigt; }); render(); } catch (e) { fehler(e); }
   }));
   $$("[data-aufraeumen]", main).forEach((b) => b.addEventListener("click", async () => {
-    try { await speichern((d) => { const x = d.listen.find((y) => y.id === b.dataset.aufraeumen); x.punkte = x.punkte.filter((p) => !p.erledigt); }); render(); } catch (e) { fehler(e); }
+    // bewusst gewählte Sammellöschung: Datenwächter freigeben
+    try { await DATENWAECHTER.erlauben(() => speichern((d) => { const x = d.listen.find((y) => y.id === b.dataset.aufraeumen); x.punkte = x.punkte.filter((p) => !p.erledigt); })); render(); } catch (e) { fehler(e); }
   }));
   $$("[data-routine]", main).forEach((b) => b.addEventListener("click", async () => {
     try { await speichern((d) => { const x = d.routinen.find((y) => y.id === b.dataset.routine); const an = x.erledigt !== heute(); x.erledigt = an ? heute() : null; verlaufSetzen(x, heute(), an); }); render(); } catch (e) { fehler(e); }
