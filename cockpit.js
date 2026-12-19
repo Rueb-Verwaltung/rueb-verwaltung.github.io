@@ -489,7 +489,7 @@ function starthilfeRender() {
   box.hidden = false;
   box.innerHTML = `<h2>Willkommen${wer ? ", " + esc(wer) : ""}</h2><p>${mitPush ? "Vier" : "Drei"} Schritte, dann ist alles eingerichtet.</p>${fremdBrowser ? `<p class="sh-warn"><b>Bitte in Safari öffnen.</b> Nur Safari kann die App auf den Home-Bildschirm legen: Adresse kopieren und in Safari einfügen.</p>` : ""}<ol class="sh-schritte">
     ${schritt(inst, "Auf den Startbildschirm legen", istIos()
-      ? `<p>In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.</p>`
+      ? `<p>In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“. Neues Safari (iOS 26): links in der Adresszeile auf ≡ oder rechts auf ⋯ tippen → „Teilen“ → nach unten wischen → „Zum Home-Bildschirm“ → „Als Web-App öffnen“ an → „Hinzufügen“.</p>`
       : `<p>Im Browser-Menü „App installieren“ wählen${window.__rbInstall ? ` oder hier tippen:</p><button type="button" class="knopf" id="sh-inst">Installieren</button>` : ".</p>"}`)}
     ${schritt(an, "Einmal anmelden", istIos() && !inst
       ? `<p>Erst nach Schritt 1: die App über das neue Symbol auf dem Home-Bildschirm öffnen und dort anmelden (Safari und App merken sich die Anmeldung getrennt).</p>`
