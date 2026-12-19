@@ -1,5 +1,5 @@
 /* Rüb-Verbund: gemeinsames Verhalten für Startseite und alle Module.
-   1. Update-Hinweis: Neue Version erkannt → Leiste „Aktualisieren“. Nie neu installieren nötig.
+   1. Update: Neue Version erkannt → lädt von selbst neu (sofort oder nach dem Speichern). Nie neu installieren nötig.
    2. Zurück-Geste (Android): Ebene höher statt letzte Maske – offenes Blatt schließen, im Modul zur Startseite.
    3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
@@ -8,19 +8,35 @@
   var HUB = new URL("/", location.href).href;
   var istHub = location.pathname === "/" || location.pathname === "/index.html";
 
-  /* ---------- 1. Update ---------- */
+  /* ---------- 1. Update: neue Version lädt von selbst ----------
+     Vergleich: Versionen der Skripte/Stile dieser laufenden Seite (?v=) mit der Seite auf dem Server.
+     Weicht etwas ab, lädt die App neu – sofort, wenn gerade nichts offen ist; sonst sobald das Blatt
+     geschlossen bzw. das Feld verlassen ist. Gemerkte Offline-Eingaben bleiben dabei erhalten (Gerätespeicher). */
   var seite = location.pathname.replace(/[^/]*$/, "");   // Ordner der App
-  var stand = null;
-  function fingerabdruck() {
+  function versionen(doc) {
+    var k = {};
+    Array.prototype.forEach.call(doc.querySelectorAll("script[src], link[rel=stylesheet][href]"), function (e) {
+      var u = e.getAttribute("src") || e.getAttribute("href") || "", m = u.match(/[?&]v=(\d+)/);
+      if (m) k[u.split("?")[0]] = m[1];
+    });
+    return k;
+  }
+  var eigene = versionen(document);
+  function veraltet(fern) {
+    var n = 0;
+    for (var pfad in fern) { if (eigene[pfad] !== fern[pfad]) return true; n++; }
+    return false;
+  }
+  function serverVersionen() {
     return fetch(seite + "?pruefen=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; })
-      .then(function (t) { return t ? (t.match(/\?v=\d+/g) || []).join("") + "|" + t.length : null; }).catch(function () { return null; });
+      .then(function (t) { return t ? versionen(new DOMParser().parseFromString(t, "text/html")) : null; }).catch(function () { return null; });
   }
   function leiste() {
     if (document.getElementById("rb-update")) return;
     var d = document.createElement("div");
     d.id = "rb-update";
     d.setAttribute("role", "status");
-    d.innerHTML = '<span>Neue Version verfügbar</span><button type="button">Aktualisieren</button>';
+    d.innerHTML = '<span>Neue Version – wird nach dem Speichern geladen</span><button type="button">Jetzt</button>';
     d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
     var b = d.querySelector("button");
     b.style.cssText = "margin-left:auto;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#111;color:#fff;font:600 15px system-ui,sans-serif";
@@ -36,16 +52,28 @@
       .then(function (k) { return Promise.all(k.filter(function (x) { return x !== "scan-geteilt"; }).map(function (x) { return caches.delete(x); })); })
       .then(weiter, weiter);
   }
+  // „Ruhig“: kein Blatt offen, kein Eingabefeld aktiv – dann stört ein Neuladen nichts
+  function ruhig() {
+    var a = document.activeElement;
+    return !document.querySelector("dialog[open]") && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest(".nav"));
+  }
+  var wartet = false;
+  function neuLadenWennRuhig() {
+    // Schutz gegen Endlosschleife: höchstens einmal je Minute automatisch neu laden
+    var zuletzt = +(sessionStorage.getItem("rb-auto-neu") || 0);
+    if (Date.now() - zuletzt < 60000) { leiste(); return; }
+    if (ruhig()) { sessionStorage.setItem("rb-auto-neu", String(Date.now())); aktualisieren(); return; }
+    leiste();
+    if (wartet) return;
+    wartet = true;
+    var t = setInterval(function () { if (ruhig()) { clearInterval(t); sessionStorage.setItem("rb-auto-neu", String(Date.now())); aktualisieren(); } }, 1500);
+  }
   function pruefen() {
-    fingerabdruck().then(function (f) {
-      if (!f) return;
-      if (stand === null) { stand = f; return; }
-      if (f !== stand) leiste();
-    });
+    serverVersionen().then(function (fern) { if (fern && veraltet(fern)) neuLadenWennRuhig(); });
   }
   pruefen();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) pruefen(); });
-  setInterval(function () { if (!document.hidden) pruefen(); }, 30 * 60 * 1000);
+  setInterval(function () { if (!document.hidden) pruefen(); }, 10 * 60 * 1000);
   window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren };
 
   /* ---------- 2. Zurück = Ebene höher ---------- */
