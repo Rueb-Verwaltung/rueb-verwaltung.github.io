@@ -73,6 +73,7 @@ const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, j
 /* ---------- Vorschläge von Claude ---------- */
 const SAMMLUNG_BEREICH = { staende: "haus", abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki" };
 const SAMMLUNG_TEXT = { staende: "Zählerstände", abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten" };
+const offlineText = () => { const n = OFFLINE.anzahl(); return n ? `Offline · ${n} Eingabe${n === 1 ? "" : "n"} warte${n === 1 ? "t" : "n"}` : S.offline ? "Offline · letzter Stand" : ""; };
 async function vorschlaegeLaden() {
   try {
     const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
@@ -169,7 +170,7 @@ function render() {
   kartenMerken();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
-  $("#stand").textContent = o ? `${o} Routinen offen` : "";
+  $("#stand").textContent = [offlineText(), o ? `${o} Routinen offen` : ""].filter(Boolean).join(" · ");
   document.documentElement.style.setProperty("--nav-h", $(".nav").offsetHeight + "px");
 }
 const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
@@ -548,6 +549,7 @@ async function start() {
     await AUTH.rueckkehr();
     if (aktuellerBereich() === "karten" && kartenCache().length) kartenOhneNetz();
     if (!LS.get("token", null)) { if (!(aktuellerBereich() === "karten" && kartenCache().length)) zeigeLogin(); return; }
+    OFFLINE.beobachten();
     try { await laden(); }
     catch (e) { if (aktuellerBereich() === "karten" && kartenCache().length && !(e instanceof NichtAngemeldet)) { kartenOhneNetz(); $("#stand").textContent = "Offline"; return; } throw e; }
     await vorschlaegeLaden();

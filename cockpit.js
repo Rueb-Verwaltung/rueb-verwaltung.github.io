@@ -71,7 +71,7 @@ const AUTH = {
     if (t.access && Date.now() < t.ablauf) return t.access;
     if (!t.refresh) return null;
     try { return (await this.tokenAnfragen({ grant_type: "refresh_token", refresh_token: t.refresh })).access; }
-    catch { LS.del("token"); return null; }
+    catch (e) { if (e instanceof TypeError || navigator.onLine === false) throw e; LS.del("token"); return null; }  // ohne Netz angemeldet bleiben
   },
 };
 
@@ -592,7 +592,7 @@ async function start() {
   try {
     await AUTH.rueckkehr();
     const vorher = LS.get("cache", null);
-    if (vorher && (await AUTH.token())) { render(vorher); abzeichen(vorher); }
+    if (vorher && (await AUTH.token().catch(() => "ohne-netz"))) { render(vorher); abzeichen(vorher); }
     else ziel.innerHTML = `<p class="leise">Lade …</p>`;
     const module = await cockpitLaden();
     if (module) LS.set("cache", module);
@@ -600,6 +600,13 @@ async function start() {
     render(module);
     abzeichen(module);
   } catch (e) {
+    const vorher = LS.get("cache", null);
+    if (vorher && (e instanceof TypeError || navigator.onLine === false)) {   // ohne Netz: letzter Stand, keine Anmeldung
+      render(vorher); abzeichen(vorher);
+      ziel.insertAdjacentHTML("afterbegin", `<p class="leise">Offline · letzter Stand. Eingaben in Kalender, Familie und Real Cash werden später nachgetragen.</p>`);
+      addEventListener("online", () => start(), { once: true });
+      return;
+    }
     ziel.innerHTML = `<p class="fehler">Tagesansicht nicht verfügbar: ${esc(e.message || e)}</p><button class="knopf" id="anmelden">Erneut anmelden</button>`;
     $("#anmelden").onclick = () => AUTH.anmelden();
   }

@@ -69,7 +69,7 @@ for (const pfad of ['@zxing/library', process.env.ZXING_PFAD || '/tmp/claude-0/s
   await p.goto('http://localhost:8780/familie/#karten'); await p.reload(); await p.waitForTimeout(2500);
   pr('Ohne Netz: drei Karten aus dem Gerätespeicher', (await p.$$('.kunden-karte')).length === 3, await p.innerText('main'));
   await p.click('.kunden-karte >> nth=0'); await p.waitForTimeout(500);
-  pr('Ohne Netz: Code groß, kein Bearbeiten', await p.isVisible('dialog.karte-vollbild[open] .code-svg') && !(await p.isVisible('#kv-bearb')), [await p.isVisible('dialog.karte-vollbild[open] .code-svg'), await p.isVisible('#kv-bearb'), await p.innerText('#stand'), await p.evaluate(() => !!S.daten)]);
+  pr('Ohne Netz: Code groß, Bearbeiten möglich (wird nachgetragen)', await p.isVisible('dialog.karte-vollbild[open] .code-svg') && (await p.isVisible('#kv-bearb')), [await p.isVisible('dialog.karte-vollbild[open] .code-svg'), await p.isVisible('#kv-bearb'), await p.innerText('#stand'), await p.evaluate(() => !!S.daten)]);
   await p.click('dialog.karte-vollbild [data-zu]'); await p.waitForTimeout(300);
   pr('Zuletzt genutzte Karte steht vorn', (await p.innerText('.kunden-karte >> nth=0')).includes((await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('fa.kartenGenutzt')); const id = Object.entries(g).sort((a, b) => b[1].localeCompare(a[1]))[0][0]; return JSON.parse(localStorage.getItem('fa.karten')).find((k) => k.id === id).name; }))));
   netz = true;
