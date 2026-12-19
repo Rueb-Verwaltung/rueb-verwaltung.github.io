@@ -89,7 +89,19 @@
     var offen = document.querySelectorAll("dialog[open]");
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
+    // Startseite ist die oberste Ebene: Zurück bleibt hier, statt in alten Seiten (z. B. Microsoft-Anmeldung) zu landen
+    if (istHub && e.state && e.state.rbEbene === "wurzel") { history.pushState({ rbEbene: "start" }, ""); obenHinweis(); }
   });
+  function obenHinweis() {
+    var h = document.getElementById("rb-oben");
+    if (!h) {
+      h = document.createElement("div"); h.id = "rb-oben"; h.setAttribute("role", "status");
+      h.textContent = "Startseite – weiter zurück geht es nicht. Zum Schließen die App wechseln.";
+      h.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:9999;padding:12px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center";
+      document.body.appendChild(h);
+    }
+    h.hidden = false; clearTimeout(obenHinweis.t); obenHinweis.t = setTimeout(function () { h.hidden = true; }, 2500);
+  }
 
   /* ---------- 3. Diktieren (C16) ---------- */
   // In jedem Blatt bekommen Textfelder (Notiz, Kommentar, To-do, Antwort …) ein Mikrofon. Der gesprochene Text wird angehängt.
@@ -155,5 +167,10 @@
   if (!istHub && !(history.state && history.state.rbEbene)) {
     history.replaceState({ rbEbene: "hub" }, "");
     history.pushState({ rbEbene: "modul" }, "");
+  }
+  // Auf der Startseite: Sperre gegen „Zurück“ in frühere Seiten (Microsoft-Anmeldung, zuletzt geschlossenes Modul)
+  if (istHub && !(history.state && history.state.rbEbene)) {
+    history.replaceState({ rbEbene: "wurzel" }, "");
+    history.pushState({ rbEbene: "start" }, "");
   }
 })();
