@@ -482,14 +482,23 @@ function starthilfeRender() {
   document.body.classList.toggle("starthilfe-an", !aus);
   if (aus) { box.hidden = true; return; }
   const an = !!LS.get("token", null), inst = istInstalliert(), wer = person();
+  const mitPush = !!(window.RB_PUSH && RB_PUSH.konfiguriert()), pushAn = !!(window.RB_PUSH && RB_PUSH.person());
+  // iPhone: Home-Bildschirm geht nur aus Safari (QR-Code aus der Kamera öffnet Safari, Chrome/Firefox nicht)
+  const fremdBrowser = istIos() && !inst && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
   const schritt = (fertig, titel, inhalt) => `<li class="${fertig ? "fertig" : ""}"><span class="sh-haken" aria-hidden="true">${fertig ? "✓" : ""}</span><div><b>${titel}</b>${fertig ? "" : inhalt}</div></li>`;
   box.hidden = false;
-  box.innerHTML = `<h2>Willkommen${wer ? ", " + esc(wer) : ""}</h2><p>Drei Schritte, dann ist alles eingerichtet.</p><ol class="sh-schritte">
+  box.innerHTML = `<h2>Willkommen${wer ? ", " + esc(wer) : ""}</h2><p>${mitPush ? "Vier" : "Drei"} Schritte, dann ist alles eingerichtet.</p>${fremdBrowser ? `<p class="sh-warn"><b>Bitte in Safari öffnen.</b> Nur Safari kann die App auf den Home-Bildschirm legen: Adresse kopieren und in Safari einfügen.</p>` : ""}<ol class="sh-schritte">
     ${schritt(inst, "Auf den Startbildschirm legen", istIos()
       ? `<p>In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.</p>`
       : `<p>Im Browser-Menü „App installieren“ wählen${window.__rbInstall ? ` oder hier tippen:</p><button type="button" class="knopf" id="sh-inst">Installieren</button>` : ".</p>"}`)}
-    ${schritt(an, "Einmal anmelden", `<p>Mit dem gemeinsamen Familienkonto. Danach sind alle Module angemeldet.</p><button type="button" class="knopf" id="sh-an">Mit Microsoft anmelden</button>`)}
+    ${schritt(an, "Einmal anmelden", istIos() && !inst
+      ? `<p>Erst nach Schritt 1: die App über das neue Symbol auf dem Home-Bildschirm öffnen und dort anmelden (Safari und App merken sich die Anmeldung getrennt).</p>`
+      : `<p>Mit dem gemeinsamen Familienkonto. Danach sind alle Module angemeldet.</p><button type="button" class="knopf" id="sh-an">Mit Microsoft anmelden</button>`)}
     ${schritt(!!wer, "Wer nutzt dieses Handy?", `<div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}">${n}</button>`).join("")}</div>`)}
+    ${mitPush ? schritt(pushAn, "Mitteilungen erlauben", !inst && istIos()
+      ? `<p>Geht auf dem iPhone erst in der App vom Home-Bildschirm (Schritt 1).</p>`
+      : !an || !wer ? `<p>Nach Anmeldung und Auswahl oben.</p>`
+      : `<p>Damit Erinnerungen und Zurufe für ${esc(wer)} auf dieses Handy kommen. Danach „Erlauben“ tippen.</p><button type="button" class="knopf" id="sh-push">Mitteilungen einschalten</button><p class="sh-push-info" role="status"></p>`) : ""}
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
@@ -499,9 +508,14 @@ function starthilfeRender() {
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
     <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>
-  <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer ? "Fertig" : "Später"} – ausblenden</button>`;
+  <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer && (pushAn || !mitPush) ? "Fertig" : "Später"} – ausblenden</button>`;
   $("#sh-an", box)?.addEventListener("click", () => AUTH.anmelden());
   $("#sh-inst", box)?.addEventListener("click", () => $("#inst-knopf")?.click());
+  $("#sh-push", box)?.addEventListener("click", async (ev) => {
+    ev.target.disabled = true;
+    try { const tok = await AUTH.token(); if (!tok) throw new Error("Bitte zuerst anmelden."); await RB_PUSH.abonnieren(wer, tok); starthilfeRender(); pushKarte(); }
+    catch (e) { ev.target.disabled = false; const i = $(".sh-push-info", box); if (i) i.textContent = e.message; }
+  });
   box.querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
   $("#sh-fertig", box).addEventListener("click", () => { LS.set("starthilfeFertig", true); starthilfeRender(); });
 }
