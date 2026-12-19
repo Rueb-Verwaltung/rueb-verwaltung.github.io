@@ -88,7 +88,7 @@ function viewKarten() {
   const k = [...kartenListe()].sort((a, b) => (g[b.id] || "").localeCompare(g[a.id] || "") || String(a.name).localeCompare(String(b.name), "de"));
   if (!k.length) return leerKarte("Noch keine Kundenkarte. Mit + anlegen: Name (z. B. Rewe, Payback, dm) und die Nummer von der Plastikkarte oder aus der App unter „Meine Karte“. An der Kasse dann nur noch antippen.");
   return `<div class="karten-raster">${k.map((x) => `<button type="button" class="kunden-karte" data-karte="${esc(x.id)}" style="--kf:${esc(x.farbe || "#333333")}">
-      <span class="kk-name">${esc(x.name)}</span><span class="kk-sub">${esc(x.person || "")}${x.person ? " · " : ""}…${esc(String(x.nummer).replace(/\s/g, "").slice(-4))}</span></button>`).join("")}</div>
+      ${logoOk(x.logo) ? `<img class="kk-logo" src="${esc(x.logo)}" alt="">` : ""}<span class="kk-name">${esc(x.name)}</span><span class="kk-sub">${esc(x.person || "")}${x.person ? " · " : ""}…${esc(String(x.nummer).replace(/\s/g, "").slice(-4))}</span></button>`).join("")}</div>
     <p class="hinweis-klein">Tippen zeigt den Code groß. Coupons zum Aktivieren bleiben in der jeweiligen App.${S.daten ? "" : " Ohne Verbindung: letzter Stand dieses Geräts."}</p>`;
 }
 async function karteZeigen(id) {
@@ -97,7 +97,7 @@ async function karteZeigen(id) {
   try { code = codeSvg(x.format || "code128", x.nummer, x.muster); } catch (e) { code = `<p class="kv-fehler">${esc(e.message)}</p>`; }
   const dlg = $("#dlg");
   dlg.className = "blatt karte-vollbild";
-  dlg.innerHTML = `<div class="kv-kopf" style="--kf:${esc(x.farbe || "#333333")}"><b>${esc(x.name)}</b>${x.person ? `<span>${esc(x.person)}</span>` : ""}</div>
+  dlg.innerHTML = `<div class="kv-kopf" style="--kf:${esc(x.farbe || "#333333")}">${logoOk(x.logo) ? `<img class="kv-logo" src="${esc(x.logo)}" alt="">` : ""}<b>${esc(x.name)}</b>${x.person ? `<span>${esc(x.person)}</span>` : ""}</div>
     <div class="kv-code ${x.format === "qr" || x.format === "aztec" ? "ist-qr" : ""}">${code}</div>
     ${x.format === "aztec" ? "" : `<div class="kv-nummer num">${esc(nummerLesbar(x.nummer))}</div>`}
     ${x.notiz ? `<p class="kv-notiz">${esc(x.notiz)}</p>` : ""}

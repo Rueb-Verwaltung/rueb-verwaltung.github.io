@@ -345,8 +345,18 @@ function feldHtml([k, label, typ = "text", opt], w) {
   const v = w[k] ?? "";
   if (typ === "textarea") return `<div class="feld block"><label for="f-${k}">${label}</label><textarea id="f-${k}" rows="${opt || 4}">${esc(v)}</textarea></div>`;
   if (typ === "select") return `<div class="feld"><label for="f-${k}">${label}</label><select id="f-${k}">${opt.map(([o, t]) => `<option value="${esc(o)}" ${String(v) === String(o) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+  if (typ === "logo") return `<div class="feld block"><label for="f-${k}">${label}</label>${logoOk(v) ? `<div class="logo-vorschau"><img src="${esc(v)}" alt=""><label class="logo-weg"><input type="checkbox" id="f-${k}-weg"> entfernen</label></div>` : ""}<input type="file" id="f-${k}" accept="image/*"></div>`;
   if (typ === "foto") return `<div class="feld"><label for="f-${k}">${label}${v ? ` · <a href="${esc(v)}" target="_blank" rel="noopener">ansehen</a>` : ""}</label><input type="file" id="f-${k}" accept="image/*" capture="environment"></div>`;
   return `<div class="feld${typ === "text" ? " block" : ""}"><label for="f-${k}">${label}</label><input id="f-${k}" type="${typ === "number" ? "text" : typ}" ${typ === "number" ? 'inputmode="decimal"' : ""} value="${esc(v)}" autocomplete="off"></div>`;
+}
+// Logo: klein (max. 240 px) als Bild direkt in der Karte gespeichert – damit es auch ohne Netz da ist
+const logoOk = (v) => typeof v === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(v);
+async function logoVerkleinern(datei) {
+  const bild = await createImageBitmap(datei);
+  const f = Math.min(1, 240 / Math.max(bild.width, bild.height));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bild.width * f)); c.height = Math.max(1, Math.round(bild.height * f));
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  return c.toDataURL("image/png");
 }
 async function fotoHochladen(datei) {
   // verkleinern auf max. 1600 px, JPEG – passt in einen Schritt (< 4 MB)
@@ -371,6 +381,7 @@ function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nach
     e.preventDefault();
     const w = {};
     for (const [k, , typ] of felder) {
+      if (typ === "logo") { const f = $(`#f-${k}`, dlg).files[0]; w[k] = f ? await logoVerkleinern(f).catch((err) => { fehler(err); return werte[k] || ""; }) : $(`#f-${k}-weg`, dlg)?.checked ? "" : (werte[k] || ""); continue; }
       if (typ === "foto") { const f = $(`#f-${k}`, dlg).files[0]; if (f) { status("Foto wird hochgeladen …"); w[k] = await fotoHochladen(f).catch((err) => { fehler(err); return werte[k] || ""; }); } else w[k] = werte[k] || ""; }
       else w[k] = $(`#f-${k}`, dlg).value.trim();
     }
@@ -409,7 +420,7 @@ const F = {
   tagebuch: (x = {}) => formular({ titel: x.id ? "Bautagebuch" : "Neuer Eintrag", sammlung: "tagebuch", pflicht: "text", werte: { datum: heute(), ...x },
     felder: [["datum", "Datum", "date"], ["objekt", "Objekt"], ["text", "Was ist passiert? Wer war da?", "textarea", 5], ["foto", "Foto", "foto"]] }),
   karte: (x = {}) => formular({ titel: x.id ? "Kundenkarte" : "Neue Kundenkarte", sammlung: "karten", pflicht: "name", werte: { format: "code128", farbe: KARTEN_FARBEN[0][0], person: x.id ? "" : "Familie", ...x },
-    felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
+    felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["logo", "Logo (optional, Bild vom Handy – z. B. Ausschnitt vom App-Symbol)", "logo"], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
     nachSpeichern: (id) => setTimeout(() => karteZeigen(id), 80) }),
   wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; } }),
 };
