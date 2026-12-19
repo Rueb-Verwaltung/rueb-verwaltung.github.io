@@ -92,9 +92,53 @@
     [/^(?:die\s+)?steuer(?:n|erklärung)?$/, "scan-eingang/#steuer", "Steuer"],
   ];
   // Deutliche Hinweise auf einen Kalendereintrag; ohne sie wird nicht still ein Termin angelegt
-  var RE_ZEITWORT = /\b(?:heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|wochenende|uhr|termin|aufgabe|erinner\w*|nächste\w*\s+woche|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\b|\d{1,2}\.\d{1,2}\.?/i;
+  var RE_ZEITWORT = /\b\d{1,2}:\d{2}\b|(?:^|[^a-zäöüß0-9])(?:heute|morgen|übermorgen|heute\s+abend|morgens|vormittags|mittags|nachmittags|abends|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|wochenende|uhr|termin|aufgabe|erinner\w*|nächste\w*\s+woche|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)(?=$|[^a-zäöüß0-9])|\d{1,2}\.\d{1,2}\.?/i;
+  /* ---------- C95: gesprochene Sprache glätten ----------
+     Höflichkeit und Füllwörter weg, Zahlwörter und „halb/viertel“ in Uhrzeiten, damit Kalender & Co. es sicher lesen. */
+  var ZAHL = { null: 0, eins: 1, ein: 1, eine: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12,
+    dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20, einundzwanzig: 21, zweiundzwanzig: 22, dreiundzwanzig: 23 };
+  var ZAHL_RE = "(\\d{1,2}|" + Object.keys(ZAHL).sort(function (a, b) { return b.length - a.length; }).join("|") + ")";
+  function zahlVon(w) { return /^\d+$/.test(w) ? +w : ZAHL[String(w).toLowerCase()]; }
+  function glaetten(text) {
+    var t = " " + String(text || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "") + " ", vorher;
+    do {
+      vorher = t;
+      t = t.replace(/^\s(?:bitte|hey|hallo|hi|ok(?:ay)?|also|äh+m?|ähm|so|claude|rüb)[,]?\s/i, " ")
+        .replace(/^\s(?:kannst du|könntest du|würdest du|kannst|bitte)\s+(?:mir\s+|uns\s+)?(?:bitte\s+)?/i, " ")
+        .replace(/^\s(?:ich\s+(?:möchte|will|würde gern(?:e)?|hätte gern(?:e)?)|wir\s+(?:möchten|wollen))\s+/i, " ");
+    } while (t !== vorher);
+    t = t.replace(/\s(?:bitte|danke(?:\s+schön)?)\s*$/i, " ");
+    // „Trag mir (bitte) einen Termin ein: …“ → „Termin …“ · „… eintragen/notieren/in den Kalender“ weg
+    t = t.replace(/^\s(?:trag(?:e)?|schreib(?:e)?|setz(?:e)?|leg(?:e)?|mach(?:e)?|plan(?:e)?)\s+(?:mir\s+|uns\s+)?(?:bitte\s+)?(?:einen?\s+|eine\s+)?(?:neuen?\s+)?(termin|aufgabe|eintrag|erinnerung|to-?do)?\s*(?:ein|an|auf)?\s*[:,]?\s/i, function (m, w) { return w && !/eintrag/i.test(w) ? " " + w + " " : " "; })
+      .replace(/\s(?:bitte\s+)?(?:eintragen|einplanen|notieren|vormerken|aufschreiben|(?:in\s+den|im|zum)\s+kalender(?:\s+(?:eintragen|setzen|aufnehmen))?)\s*$/i, " ");
+    // „viertel nach fünf“ → 5:15 · „viertel vor fünf“/„dreiviertel fünf“ → 4:45 · „halb fünf“ bleibt für den Kalender
+    t = t.replace(new RegExp("\\sviertel\\s+nach\\s+" + ZAHL_RE + "(?:\\s+uhr)?\\s", "i"), function (m, z) { return " " + zahlVon(z) + ":15 "; })
+      .replace(new RegExp("\\s(?:viertel\\s+vor|dreiviertel)\\s+" + ZAHL_RE + "(?:\\s+uhr)?\\s", "i"), function (m, z) { var n = (zahlVon(z) + 23) % 24; return " " + n + ":45 "; })
+      .replace(new RegExp("\\s" + ZAHL_RE + "\\s+uhr(?:\\s+" + ZAHL_RE + ")?\\s", "gi"), function (m, a, b) { var h = zahlVon(a), mi = b != null ? zahlVon(b) : 0; return h == null || h > 23 ? m : " " + h + (mi ? ":" + ("0" + mi).slice(-2) : "") + " uhr "; })
+      .replace(/\s(\d{1,2})\s+uhr\s+(\d{2})\s/i, " $1:$2 uhr ");
+    // „3 Uhr“ / „viertel nach drei“ meint im Alltag nachmittags (1–5 Uhr → 13–17 Uhr), außer „morgens/früh/nachts“
+    if (!/\s(?:morgens|früh|frühmorgens|nachts|in\s+der\s+nacht)\s/i.test(t)) t = t.replace(/\s([1-5])(:\d{2})?(\s+uhr)?(?=\s)/gi, function (m, h, mi, u) { return (mi || u) ? " " + (+h + 12) + (mi || "") + (u || "") : m; });
+    return t.replace(/\s+/g, " ").trim();
+  }
+  // Wortkatalog: woran erkannt wird, wohin ein Satz gehört
+  var W_TERMIN = /(?:^|[^a-zäöüß0-9])(?:termin\w*|arzt|ärztin|zahnarzt|hausarzt|kinderarzt|frauenarzt|augenarzt|physio\w*|praxis|friseur\w*|frisör\w*|haare\s+schneiden|besprechung|meeting|telefonat|videocall|call|treffen|verabredung|date|essen\s+gehen|abendessen|mittagessen|frühstück\s+mit|geburtstag\w*|feier|party|fest|grillen|elternabend|elterngespräch|elternsprechtag|schulfest|kita|training|turnier|spiel|probe|kino|theater|konzert|ausflug|urlaub|reise|flug|zug|abfahrt|werkstatt|tüv|inspektion|reifenwechsel|hochzeit|taufe|kommunion|konfirmation|beerdigung|notar|behörde|amt|rathaus|bank|steuerberater|handwerker|besichtigung|übergabe|abnahme|bauamt|sprechstunde|impfung|vorsorge|massage)(?=$|[^a-zäöüß0-9])/i;
+  var W_AUFGABE = /(?:^|[^a-zäöüß0-9])(?:aufgabe|to-?do|erledig\w*|erinner\w*|nicht\s+vergessen|denk\w*\s+an|anrufen|zurückrufen|telefonieren|bezahlen|überweisen|kündigen|beantragen|abholen|wegbringen|zurückbringen|reparieren|putzen|aufräumen|ausmisten|mähen|gießen|schreiben|schicken|senden|bestellen|buchen|reservieren|prüfen|klären|unterschreiben|ausfüllen|einreichen|abgeben|vereinbaren|ausmachen|waschen|tanken|backen|kochen|vorbereiten|packen|wechseln|erneuern|verlängern)(?=$|[^a-zäöüß0-9])/i;
+  var W_KAUF = /^(?:(?:wir|ich)\s+(?:brauche[n]?|benötige[n]?)(?:\s+noch)?|(?:wir\s+haben|ich\s+habe|es\s+gibt)\s+(?:kein(?:e|en)?|keine\s+mehr|nichts\s+mehr)|(?:noch\s+)?kauf(?:e|en)?|besorg(?:e|en)?|einkaufen:?|mitbringen:?)\s+(.+?)(?:\s+mehr)?$/i;
+  var W_KAUF_HINTEN = /^(.+?)\s+(?:kaufen|besorgen|einkaufen|mitbringen|holen)(?:\s+gehen)?$/i;
+  function typVon(t) {
+    if (/^\s*(?:neuer\s+)?termin\b/i.test(t)) return "termin";
+    if (/^\s*(?:neue\s+)?(?:aufgabe|to-?do|erinner)/i.test(t)) return "aufgabe";
+    if (W_AUFGABE.test(t)) return "aufgabe";
+    if (W_TERMIN.test(t) || /\b\d{1,2}(?::\d{2})?\s*uhr\b|\b\d{1,2}:\d{2}\b/i.test(t)) return "termin";
+    return "aufgabe";
+  }
+  function eintragVorschau(t, typ) {
+    var z = zeitpunktAus((/(?:^|\s)(heute|übermorgen|morgen|(?:nächsten\s+|am\s+)?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|\d{1,2}\.\s*\d{1,2}\.?(?:\s*\d{2,4})?|\d{1,2}\.?\s+(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember))(?=$|[\s,.])/i.exec(t) || ["", ""])[1].replace(/^(?:nächsten|am)\s+/i, "") + " " + ((/\b\d{1,2}(?::\d{2})?\s*uhr\b|\b\d{1,2}:\d{2}\b/i.exec(t) || [""])[0]));
+    var wann = [z.datum ? tagText(z.datum) : "", z.zeit ? z.zeit + " Uhr" : ""].filter(Boolean).join(", ");
+    return (typ === "termin" ? "Termin" : "Aufgabe") + ": „" + gross(t.replace(/^(?:neuer\s+|neue\s+)?(?:termin|aufgabe|to-?do)\s*[:,]?\s*/i, "")) + "“" + (wann ? " · " + wann : "") + " – Kalender öffnet den Eintrag zum Bestätigen";
+  }
   function verstehen(text) {
-    var t = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(bitte|hey|ok)\s+/i, "");
+    var t = glaetten(text);
     var m;
     // Hilfe
     if (/^(?:hilfe|was kannst du|welche befehle(?: gibt es)?|befehle)$/i.test(t)) return { art: "hilfe", text: "Ich zeige, was ich kann" };
@@ -187,10 +231,17 @@
     // Abhaken: „Steuererklärung erledigt“ · „Hake Müll rausbringen ab“
     m = /^(?:die\s+|der\s+|das\s+)?(.+?)\s+(?:ist\s+|sind\s+)?(?:erledigt|abhaken|abgehakt|fertig|gemacht)$/i.exec(t) || /^hak(?:e)?\s+(.+?)\s+ab$/i.exec(t);
     if (m) return { art: "abhaken", titel: m[1], text: "„" + m[1] + "“ abhaken (Aufgaben, Listen, Routinen)" };
+    // C95 Einkauf: „Wir brauchen Milch und Eier“ · „Kauf Brot“ · „Milch kaufen“ (ohne Datum → Einkaufsliste; mit Datum → Aufgabe im Kalender)
+    m = W_KAUF.exec(t) || W_KAUF_HINTEN.exec(t);
+    if (m && !RE_ZEITWORT.test(t)) {
+      var ware = m[1].replace(/^(?:noch\s+|bitte\s+|mal\s+)/i, "").replace(/\s+(?:ein|im\s+laden|beim\s+einkaufen)$/i, "");
+      var stuecke = ware.split(/\s*,\s*|\s+und\s+|\s+sowie\s+/i).map(gross).filter(Boolean);
+      if (stuecke.length) return { art: "liste", liste: "Einkauf", punkte: stuecke, text: stuecke.join(", ") + " → Liste „Einkauf“ (Familie öffnet zum Bestätigen)" };
+    }
     // sonst: Eintrag im Kalender (Datum, Uhrzeit, Person liest der Kalender wie bei der Schnelleingabe)
     if (!t) return null;
-    if (RE_ZEITWORT.test(t)) return { art: "eintrag", sprache: t, text: "Neuer Eintrag: „" + t + "“ (Kalender liest Datum, Uhrzeit, Person)" };
-    return { art: "unklar", sprache: t, text: "Nicht sicher verstanden: „" + t + "“. Sagen Sie z. B. „Öffne Real Cash“, „Was steht heute an?“ oder „Hilfe“. Mit dem Knopf wird es eine Aufgabe ohne Datum." };
+    if (RE_ZEITWORT.test(t) || W_TERMIN.test(t) || W_AUFGABE.test(t)) { var typ = typVon(t); return { art: "eintrag", typ: typ, sprache: t, text: eintragVorschau(t, typ) }; }
+    return { art: "unklar", sprache: t, text: "Nicht sicher verstanden: „" + t + "“. Mit dem Knopf öffnet der Kalender einen neuen Eintrag damit – oder „Nochmal“. Beispiele: „Termin übermorgen Friseur 17 Uhr“, „Milch auf die Einkaufsliste“, „Hilfe“." };
   }
 
   /* ---------- Anmeldung: vorhandene Anmeldung eines Moduls mit Schreibrecht nutzen ---------- */
@@ -229,7 +280,7 @@
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
-  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen („Morgen 10 Uhr Zahnarzt“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
+  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
   // Auftrag an ein anderes Modul: über sessionStorage (gleicher Tab), das Modul führt ihn beim Laden aus
   function auftrag(daten, ziel) {
     if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
@@ -339,11 +390,12 @@
     if (b.art === "loeschen") return auftrag({ modul: "kalender", art: "loeschen", titel: b.titel }, "kalender/#aufgaben");
     if (b.art === "routine") return auftrag({ modul: "familie", art: "routine", text: b.routine, wann: b.wann, tageszeit: b.zeit }, "familie/#routinen");
     if (b.art === "posterledigt") return auftrag({ modul: "buero", art: "posterledigt", suche: b.suche }, "scan-eingang/#post");
-    if (b.art === "unklar") return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
-    if (b.art === "frist") { if (!b.datum) return Promise.reject(new Error("Datum nicht erkannt – bitte z. B. „bis 31. Juli“ sagen.")); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "fristen", eintraege: [{ titel: b.titel, datum: b.datum, notiz: "per Sprache", angelegt: new Date().toISOString(), von: wer() }] })); }
-    if (b.art === "vertrag") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "vertraege", eintraege: [{ name: b.name, art: "Vertrag", betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall, verlaengerung: "12", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen", angelegt: new Date().toISOString(), von: wer() }] }));
+    // C95: Einträge öffnen das passende Formular vorausgefüllt – gespeichert wird erst mit „Sichern“
+    if (b.art === "unklar" || b.art === "eintrag") return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
+    if (b.art === "frist") return auftrag({ modul: "familie", art: "frist", titel: b.titel, datum: b.datum || "" }, "familie/#haus");
+    if (b.art === "vertrag") return auftrag({ modul: "familie", art: "vertrag", name: b.name, betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall }, "familie/#geld");
     if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
-    if (b.art === "liste") return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "punkte", liste: b.liste, eintraege: b.punkte.map(function (p) { return { text: p }; }) }));
+    if (b.art === "liste") return auftrag({ modul: "familie", art: "liste", liste: b.liste, punkte: b.punkte }, "familie/#listen");
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
     if (b.art === "zuruf") {
       // Mitteilung sofort (nicht erst, wenn der Kalender geöffnet wird); der Kalender meldet dann nicht noch einmal
@@ -351,7 +403,7 @@
       var meldung = selbst ? Promise.resolve() : ablegen(MELDUNGEN, { format: "rueb-meldung", version: 1, an: b.an, von: von || "?", text: "Zuruf von " + (von || "?") + ": " + b.sprache, link: HUB + "kalender/#aufgaben", zeit: new Date().toISOString() }).catch(function () { selbst = true; });
       return meldung.then(function () { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })); });
     }
-    return ablegen(EINGANG.kalender, Object.assign(basis, { sammlung: "eintraege", eintraege: [{ sprache: b.sprache }] }));
+    return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
   }
 
   /* ---------- Oberfläche ---------- */
@@ -359,14 +411,14 @@
   css.textContent = [
     "#rb-mikro{position:fixed;left:16px;bottom:calc(var(--nav-h,0px) + env(safe-area-inset-bottom,0px) + 16px);z-index:50;width:56px;height:56px;border-radius:50%;border:1px solid var(--linie,#444);background:var(--flaeche-2,#2a2a2a);color:var(--text,#f2f2ef);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer}",
     "#rb-mikro svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}",
-    "#rb-sprache{border:0;border-radius:18px;padding:0;width:min(520px,calc(100vw - 24px));background:#1c1c1c;color:#f2f2ef;font:16px/1.4 system-ui,sans-serif}",
+    "#rb-sprache{border:0;border-radius:18px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--flaeche,#1c1c1c);color:var(--text,#f2f2ef);font:16px/1.4 system-ui,sans-serif}",
     "#rb-sprache::backdrop{background:rgba(0,0,0,.55)}",
     "#rb-sprache form{padding:18px}#rb-sprache h2{margin:0 0 10px;font-size:18px}",
-    "#rb-sprache textarea{width:100%;min-height:70px;box-sizing:border-box;border-radius:12px;border:1px solid #444;background:#111;color:inherit;font:inherit;padding:10px}",
-    "#rb-sprache .rb-vers{margin:12px 0;padding:12px;border-radius:12px;background:#262626;min-height:22px}",
-    "#rb-sprache .rb-hinweis{color:#aaa;font-size:13px;margin:6px 0 0}",
-    "#rb-sprache .rb-leiste{display:flex;gap:8px;margin-top:12px}#rb-sprache .rb-leiste button{flex:1 1 0;min-height:48px;border-radius:12px;border:1px solid #444;background:#262626;color:inherit;font:600 16px system-ui,sans-serif}",
-    "#rb-sprache .rb-leiste .rb-ok{background:#f2f2ef;color:#111;border:0}#rb-sprache .rb-an{outline:2px solid #e5484d}",
+    "#rb-sprache textarea{width:100%;min-height:70px;box-sizing:border-box;border-radius:12px;border:1px solid var(--linie,#444);background:var(--grund,#111);color:inherit;font:inherit;padding:10px}",
+    "#rb-sprache .rb-vers{margin:12px 0;padding:12px;border-radius:12px;background:var(--flaeche-2,#262626);min-height:22px}",
+    "#rb-sprache .rb-hinweis{color:var(--text-2,#aaa);font-size:13px;margin:6px 0 0}",
+    "#rb-sprache .rb-leiste{display:flex;gap:8px;margin-top:12px}#rb-sprache .rb-leiste button{flex:1 1 0;min-height:48px;border-radius:12px;border:1px solid var(--linie,#444);background:var(--flaeche-2,#262626);color:inherit;font:600 16px system-ui,sans-serif}",
+    "#rb-sprache .rb-leiste .rb-ok{background:var(--text,#f2f2ef);color:var(--grund,#111);border:0}#rb-sprache .rb-an{outline:2px solid #e5484d}",
   ].join("");
   document.head.appendChild(css);
 
@@ -378,15 +430,25 @@
   dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
-    '<p class="rb-hinweis">Beispiele: „Was steht heute an?“ · „Öffne Real Cash“ · „Milch auf die Einkaufsliste“ · „Einmalzahlung Einbehalt Küche 500 Euro“ · „Hilfe“ zeigt alle Befehle</p>' +
+    '<p class="rb-hinweis">Beispiele: „Termin übermorgen Friseur 17 Uhr“ · „Wir brauchen Milch und Eier“ · „Morgen Steuerberater anrufen“ · „Was steht heute an?“ · „Öffne Real Cash“ · „Hilfe“ zeigt alle Befehle</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
   function einbauen() { document.body.appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);
 
   var feld = function () { return dlg.querySelector("#rb-text"); };
   var LESEN = { vorlesen: 1, frage: 1, hilfe: 1 };
-  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "unklar" ? "Als Aufgabe speichern" : "Speichern"; }
+  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" || b.art === "liste" || b.art === "frist" || b.art === "vertrag" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "eintrag" || b.art === "unklar" ? "Weiter zum Kalender" : "Speichern"; }
   var befehl = null, erkennung = null;
+  var AUTO_WEITER = { eintrag: 1, liste: 1, frist: 1, vertrag: 1, routine: 1, verschieben: 1, oeffnen: 1, einmalzahlung: 1, kontostand: 1 };
+  var RANG = { unklar: 0, abhaken: 1, eintrag: 2 };
+  function bestesHoeren(r) {
+    var best = r[0].transcript, wert = -1;
+    for (var j = 0; j < r.length; j++) {
+      var b = verstehen(r[j].transcript), w = !b ? -1 : b.art in RANG ? RANG[b.art] : 3;
+      if (w > wert) { wert = w; best = r[j].transcript; }
+    }
+    return best;
+  }
   function zeigen() {
     befehl = verstehen(feld().value);
     dlg.querySelector("#rb-vers").textContent = befehl ? "Verstanden: " + befehl.text : "…";
@@ -397,11 +459,25 @@
     if (!SR) { dlg.querySelector("#rb-vers").textContent = "Spracheingabe gibt es in diesem Browser nicht – bitte tippen."; return; }
     try { if (erkennung) erkennung.abort(); } catch (e) {}
     erkennung = new SR();
-    erkennung.lang = "de-DE"; erkennung.interimResults = true; erkennung.maxAlternatives = 1;
+    erkennung.lang = "de-DE"; erkennung.interimResults = true; erkennung.maxAlternatives = 5; erkennung.continuous = false;
     knopf.classList.add("rb-an"); dlg.querySelector("#rb-vers").textContent = "Ich höre zu …";
-    erkennung.onresult = function (e) { var t = ""; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; feld().value = t; zeigen(); };
+    var fertig = false;
+    erkennung.onresult = function (e) {
+      // C95: von mehreren Hörvarianten die nehmen, die am klarsten verstanden wird
+      var t = "";
+      for (var i = 0; i < e.results.length; i++) t += bestesHoeren(e.results[i]);
+      feld().value = t.trim(); zeigen();
+      fertig = e.results.length && e.results[e.results.length - 1].isFinal;
+    };
     erkennung.onerror = function (e) { dlg.querySelector("#rb-vers").textContent = e.error === "not-allowed" ? "Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben oder tippen." : "Nicht verstanden – bitte nochmal oder tippen."; };
-    erkennung.onend = function () { knopf.classList.remove("rb-an"); };
+    erkennung.onend = function () {
+      knopf.classList.remove("rb-an");
+      // Öffnet nur ein Formular (nichts wird gespeichert): nach kurzer Anzeige von selbst weiter
+      if (fertig && befehl && AUTO_WEITER[befehl.art] && dlg.open) {
+        var b = befehl; dlg.querySelector("#rb-vers").textContent = "Verstanden: " + b.text + " · öffnet gleich …";
+        setTimeout(function () { if (dlg.open && befehl === b) dlg.querySelector("#rb-ok").click(); }, 1400);
+      }
+    };
     try { erkennung.start(); } catch (e) {}
   }
   knopf.addEventListener("click", function () { feld().value = ""; zeigen(); dlg.showModal(); hoeren(); });

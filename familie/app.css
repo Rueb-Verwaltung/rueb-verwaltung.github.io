@@ -627,3 +627,8 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-deco
 .logo-vorschau { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
 .logo-vorschau img { width: 48px; height: 48px; border-radius: 50%; background: #fff; object-fit: cover; }
 .logo-weg { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 15px; }
+/* C95: Sprachbefehl → Punkte für die Liste bestätigen */
+.lv-punkte { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.lv-punkte label { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.lv-punkte input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+.lv-punkte input[type="text"] { flex: 1; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--flaeche-2, transparent); color: inherit; font: inherit; }

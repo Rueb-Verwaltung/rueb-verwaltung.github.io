@@ -556,6 +556,36 @@ function auftragAusfuehren() {
     F.routine({ text: a.text || "", wann: WANN.some(([w]) => w === a.wann) ? a.wann : "taeglich", zeit: TAGESZEIT.some(([z]) => z === a.tageszeit) ? a.tageszeit : "morgen", person: wer() });
     status("Routine vorbereitet – bitte prüfen und sichern");
   }
+  // C95: Sprachbefehl → Formular vorausgefüllt, gespeichert wird erst mit „Sichern“ / „Hinzufügen“
+  if (a.art === "frist") { F.frist({ titel: a.titel || "", datum: a.datum || heute(), notiz: "per Sprache" }); status("Frist vorbereitet – bitte prüfen und sichern"); }
+  if (a.art === "vertrag") { F.vertrag({ name: a.name || "", betrag: a.betrag || "", intervall: a.intervall || "monat", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen" }); status("Vertrag vorbereitet – bitte prüfen und sichern"); }
+  if (a.art === "liste") listeVorschlag(a.liste || "Einkauf", (a.punkte || []).filter(Boolean));
+}
+function listeVorschlag(name, punkte) {
+  const listen = S.daten.listen || [];
+  const passend = listen.find((l) => String(l.name).toLowerCase() === name.toLowerCase())
+    || listen.find((l) => String(l.name).toLowerCase().startsWith(name.toLowerCase().slice(0, 5)));
+  const dlg = blattOeffnen(`<form class="blatt-form" id="lv-form" novalidate>
+    <header class="blatt-titel"><h2>Auf die Liste setzen</h2></header>
+    <div class="blatt-inhalt">
+      <div class="feld"><label for="lv-liste">Liste</label><select id="lv-liste">${listen.map((l) => `<option value="${esc(l.id)}" ${passend && passend.id === l.id ? "selected" : ""}>${esc(l.name)}</option>`).join("")}<option value="" ${passend ? "" : "selected"}>Neue Liste „${esc(name)}“</option></select></div>
+      <ul class="lv-punkte">${punkte.map((p, i) => `<li><label><input type="checkbox" checked data-lv="${i}"> <input type="text" value="${esc(p)}" data-lv-text="${i}" aria-label="Punkt ${i + 1}"></label></li>`).join("")}</ul>
+    </div>
+    <footer class="blatt-leiste"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="submit" class="knopf primaer">Hinzufügen</button></footer></form>`);
+  $("#lv-form", dlg).addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const neu = punkte.map((_, i) => $(`[data-lv="${i}"]`, dlg).checked ? $(`[data-lv-text="${i}"]`, dlg).value.trim() : "").filter(Boolean);
+    const id = $("#lv-liste", dlg).value;
+    try {
+      await speichern((d) => {
+        let l = id && d.listen.find((x) => x.id === id);
+        if (!l) { l = { id: uid(), name: name.charAt(0).toUpperCase() + name.slice(1), punkte: [] }; d.listen.push(l); }
+        for (const t of neu) l.punkte.push({ id: uid(), text: t, erledigt: false, von: wer() });
+      });
+      dlg.close(); render(); status(`${neu.length} auf die Liste gesetzt`);
+    } catch (err) { fehler(err); }
+  });
+  status("Bitte prüfen und „Hinzufügen“ tippen");
 }
 document.addEventListener("rb-auftrag", () => setTimeout(auftragAusfuehren, 50));
 function kartenOhneNetz() {

@@ -66,17 +66,15 @@ const tag = new Date().toLocaleDateString('sv');
   pruef('Vorgelesen auf Deutsch, nur Peters Einträge, sortiert', gesagt.length === 1 && gesagt[0][1] === 'de-DE' && gesagt[0][2] === 'Anna' && /stehen 2 Sachen an\. 9 Uhr 30: Zahnarzt\. 19 Uhr: Bio rausstellen\. Eine Aufgabe ist überfällig\. Ein offener Zuruf: Reifen wechseln\./.test(gesagt[0][0]) && !/Yoga/.test(gesagt[0][0]), gesagt);
   pruef('Text steht auch im Fenster', /Zahnarzt/.test(await p.innerText('#rb-vers')));
   await p.click('#rb-zu');
-  // Speichern: Frist und Zählerstand landen in Familie
-  for (const t of ['Frist Steuererklärung bis 31. Juli', 'Zählerstand Strom 12.345', 'Zählerstand Gas 777', 'Vertrag Handy Telekom 25 Euro monatlich']) {
+  // Speichern: Zählerstände landen in Familie (Frist und Vertrag öffnen seit C95 das Formular – siehe sprache-c95-test.js)
+  for (const t of ['Zählerstand Strom 12.345', 'Zählerstand Gas 777']) {
     await p.click('#rb-mikro'); await p.fill('#rb-text', t); await p.dispatchEvent('#rb-text', 'input'); await p.click('#rb-ok'); await p.waitForTimeout(700);
   }
-  pruef('4 Dateien im Familie-Eingang', Object.keys(eingang).length === 4, Object.keys(eingang));
+  pruef('2 Dateien im Familie-Eingang', Object.keys(eingang).length === 2, Object.keys(eingang));
   await p.goto('http://localhost:8780/familie/#haus'); await p.waitForTimeout(3500);
   const st = fam.zaehler.find((z) => z.id === 'z1');
   pruef('Strom-Stand beim vorhandenen Zähler', st.staende.length === 1 && st.staende[0].wert === '12.345' && st.staende[0].datum === tag, st);
   pruef('Unbekannter Zähler „Gas“ neu angelegt', fam.zaehler.some((z) => z.name === 'Gas' && z.staende[0].wert === '777'), fam.zaehler);
-  pruef('Frist übernommen', fam.fristen.some((f) => f.titel === 'Steuererklärung' && /-07-31$/.test(f.datum)), fam.fristen);
-  pruef('Vertrag übernommen', fam.vertraege.some((v) => v.name === 'Handy Telekom' && v.betrag === '25' && v.intervall === 'monat'), fam.vertraege);
   pruef('Eingang geleert', Object.keys(eingang).length === 0, Object.keys(eingang));
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nC38: BESTANDEN' : '\nC38: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
