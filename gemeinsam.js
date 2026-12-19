@@ -149,18 +149,36 @@
     if (el.closest(".schnell")) return false;
     return true;
   }
+  // C117: Der Knopf zeigt in Worten, was gerade passiert: „Mikrofon startet …“ → rot „Ich höre zu – sprechen“ → „Diktieren“.
+  // Startet das Mikrofon nicht (z. B. Telefonat belegt es), sagt er es nach 3 Sekunden.
+  var DFEHLER = { "not-allowed": "Mikrofon nicht erlaubt", "service-not-allowed": "Spracherkennung gesperrt", "audio-capture": "Mikrofon belegt – Telefonat?", "no-speech": "Nichts gehört – nochmal tippen", "network": "Kein Internet für Sprache" };
+  function knopfZustand(knopf, z, text) {
+    knopf.classList.toggle("an", z === "an"); knopf.classList.toggle("start", z === "start"); knopf.classList.toggle("fehler", z === "fehler");
+    knopf.setAttribute("aria-pressed", String(z === "an" || z === "start"));
+    knopf.querySelector("span").textContent = text;
+  }
   function diktieren(el, knopf) {
-    if (laufend) { var war = laufend.el; laufend.r.stop(); if (war === el) return; }
-    var r = new SPRACHE(), basis = el.value.replace(/\s+$/, "");
+    if (laufend) { var war = laufend.el; try { laufend.r.stop(); } catch (x) {} if (war === el) return; }
+    var r = new SPRACHE(), basis = el.value.replace(/\s+$/, ""), lief = false, fehler = null;
     r.lang = "de-DE"; r.interimResults = true; r.continuous = false;
+    knopfZustand(knopf, "start", "Mikrofon startet …");
+    var wache = setTimeout(function () { if (!lief) { fehler = "audio-capture"; try { r.abort(); } catch (x) {} knopfZustand(knopf, "fehler", DFEHLER["audio-capture"]); } }, 3000);
+    var an = function () { if (lief) return; lief = true; clearTimeout(wache); knopfZustand(knopf, "an", "Ich höre zu – sprechen"); try { navigator.vibrate && navigator.vibrate(40); } catch (x) {} };
+    r.onaudiostart = an; r.onstart = function () { setTimeout(an, 150); };
     r.onresult = function (e) {
+      an();
       var text = Array.prototype.map.call(e.results, function (x) { return x[0].transcript; }).join(" ").trim();
       el.value = basis + (basis && text ? " " : "") + text;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    r.onerror = function (e) { if (e.error === "not-allowed") alert("Mikrofon nicht erlaubt. Bitte in den Browser-Einstellungen für diese Seite freigeben."); };
-    r.onend = function () { knopf.classList.remove("an"); knopf.setAttribute("aria-pressed", "false"); laufend = null; el.dispatchEvent(new Event("change", { bubbles: true })); };
-    try { r.start(); laufend = { r: r, el: el }; knopf.classList.add("an"); knopf.setAttribute("aria-pressed", "true"); el.focus(); } catch (x) { laufend = null; }
+    r.onerror = function (e) { fehler = e.error; if (e.error !== "aborted") knopfZustand(knopf, "fehler", DFEHLER[e.error] || "Nicht verstanden – nochmal"); };
+    r.onend = function () {
+      clearTimeout(wache); laufend = null;
+      if (!fehler) knopfZustand(knopf, "aus", "Diktieren");
+      else setTimeout(function () { if (!laufend) knopfZustand(knopf, "aus", "Diktieren"); }, 5000);
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    try { r.start(); laufend = { r: r, el: el }; el.focus(); } catch (x) { clearTimeout(wache); laufend = null; knopfZustand(knopf, "fehler", "Mikrofon startet nicht"); }
   }
   function ausstatten(wurzel) {
     if (!SPRACHE) return;
@@ -180,7 +198,8 @@
   if (SPRACHE) {
     var css = document.createElement("style");
     css.textContent = ".rb-diktat{display:flex;align-items:center;gap:6px;margin:6px 0 0 auto;min-height:36px;padding:0 12px;border:1px solid currentColor;border-radius:18px;background:transparent;color:inherit;opacity:.75;font:500 14px system-ui,sans-serif;cursor:pointer;width:max-content}"
-      + ".rb-diktat.an{opacity:1;background:#c0392b;border-color:#c0392b;color:#fff;animation:rb-puls 1.2s infinite}"
+      + ".rb-diktat.an{opacity:1;background:#c0392b;border-color:#c0392b;color:#fff;font-weight:700;animation:rb-puls 1.2s infinite}"
+      + ".rb-diktat.start{opacity:1;border-style:dashed}.rb-diktat.fehler{opacity:1;border-color:#c0392b;color:#c0392b;font-weight:600}"
       + "@keyframes rb-puls{50%{box-shadow:0 0 0 6px rgba(192,57,43,.25)}}@media (prefers-reduced-motion:reduce){.rb-diktat.an{animation:none}}";
     document.head.appendChild(css);
     var geplant = false;

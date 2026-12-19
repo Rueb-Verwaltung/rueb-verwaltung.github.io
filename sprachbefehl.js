@@ -419,6 +419,21 @@
     "#rb-sprache .rb-hinweis{color:var(--text-2,#aaa);font-size:13px;margin:6px 0 0}",
     "#rb-sprache .rb-leiste{display:flex;gap:8px;margin-top:12px}#rb-sprache .rb-leiste button{flex:1 1 0;min-height:48px;border-radius:12px;border:1px solid var(--linie,#444);background:var(--flaeche-2,#262626);color:inherit;font:600 16px system-ui,sans-serif}",
     "#rb-sprache .rb-leiste .rb-ok{background:var(--text,#f2f2ef);color:var(--grund,#111);border:0}#rb-sprache .rb-an{outline:2px solid #e5484d}",
+    /* C117: unübersehbar, ob das Gerät gerade zuhört */
+    ".rb-ohr{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px;border-radius:14px;background:var(--flaeche-2,#262626);font:600 16px/1.3 system-ui,sans-serif}",
+    ".rb-ohr i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#8a8a8a;color:#fff}",
+    ".rb-ohr i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}",
+    ".rb-ohr small{display:block;font-weight:400;font-size:13px;color:var(--text-2,#aaa)}",
+    ".rb-ohr[data-z=an],.rb-ohr[data-z=spricht]{background:#e5484d;color:#fff}.rb-ohr[data-z=an] small,.rb-ohr[data-z=spricht] small{color:#fff;opacity:.9}",
+    ".rb-ohr[data-z=an] i,.rb-ohr[data-z=spricht] i{background:#fff;color:#e5484d;animation:rb-puls 1.1s ease-in-out infinite}",
+    ".rb-ohr[data-z=spricht] i{animation-duration:.5s}",
+    ".rb-ohr[data-z=fehler]{outline:2px solid #e5484d}",
+    "@keyframes rb-puls{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.7)}50%{box-shadow:0 0 0 12px rgba(255,255,255,0)}}",
+    "@media (prefers-reduced-motion:reduce){.rb-ohr i{animation:none!important}}",
+    "#rb-mikro.rb-an{background:#e5484d;color:#fff;border-color:#e5484d;animation:rb-puls 1.1s ease-in-out infinite}",
+    "#rb-diktatfenster{border:0;border-radius:18px;padding:18px;width:min(480px,calc(100vw - 24px));background:var(--flaeche,#1c1c1c);color:var(--text,#f2f2ef);font:16px/1.4 system-ui,sans-serif}#rb-diktatfenster::backdrop{background:rgba(0,0,0,.55)}",
+    "#rb-diktatfenster h2{margin:0 0 10px;font-size:18px}#rb-diktatfenster .rb-gehoert{min-height:24px;padding:10px 12px;border-radius:12px;background:var(--grund,#111);margin-bottom:12px}",
+    "#rb-diktatfenster .rb-leiste{display:flex;gap:8px}#rb-diktatfenster .rb-leiste button{flex:1 1 0;min-height:48px;border-radius:12px;border:1px solid var(--linie,#444);background:var(--flaeche-2,#262626);color:inherit;font:600 16px system-ui,sans-serif}#rb-diktatfenster .rb-ok{background:var(--text,#f2f2ef)!important;color:var(--grund,#111)!important;border:0!important}",
   ].join("");
   document.head.appendChild(css);
 
@@ -427,7 +442,8 @@
   knopf.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
   var dlg = document.createElement("dialog");
   dlg.id = "rb-sprache";
-  dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' +
+  var OHR = '<div class="rb-ohr" data-z="aus" role="status" aria-live="assertive"><i>' + '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>' + '</i><span><b class="rb-ohr-t">Mikrofon aus</b><small class="rb-ohr-u">„Nochmal“ startet es neu – oder tippen.</small></span></div>';
+  dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' + OHR +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
     '<p class="rb-hinweis">Beispiele: „Termin übermorgen Friseur 17 Uhr“ · „Wir brauchen Milch und Eier“ · „Morgen Steuerberater anrufen“ · „Was steht heute an?“ · „Öffne Real Cash“ · „Hilfe“ zeigt alle Befehle</p>' +
@@ -455,30 +471,83 @@
     dlg.querySelector("#rb-ok").disabled = !befehl || (befehl.art === "frist" && !befehl.datum);
     dlg.querySelector("#rb-ok").textContent = knopfText(befehl);
   }
+  /* C117: Zuhören mit eindeutiger Anzeige. „Ich höre zu“ erst, wenn das Mikrofon wirklich läuft (onaudiostart);
+     startet es nicht (z. B. Telefonat belegt das Mikrofon), sagt die Anzeige das nach 3 Sekunden. */
+  function ohrSetzen(ohr, z, titel, unter) {
+    if (!ohr) return;
+    ohr.dataset.z = z; ohr.querySelector(".rb-ohr-t").textContent = titel; ohr.querySelector(".rb-ohr-u").textContent = unter || "";
+  }
+  var FEHLER = {
+    "not-allowed": ["Mikrofon nicht erlaubt", "In den Browser-Einstellungen das Mikrofon für diese Seite freigeben – oder tippen."],
+    "service-not-allowed": ["Spracherkennung gesperrt", "Der Browser erlaubt sie hier nicht – bitte tippen."],
+    "audio-capture": ["Mikrofon belegt oder nicht gefunden", "Läuft gerade ein Telefonat oder nutzt eine andere App das Mikrofon? Danach „Nochmal“."],
+    "no-speech": ["Nichts gehört", "„Nochmal“ tippen und gleich danach sprechen."],
+    "network": ["Keine Verbindung zur Spracherkennung", "Sie braucht Internet. Bitte tippen oder später nochmal."],
+    "aborted": ["Mikrofon aus", ""],
+  };
+  function zuhoeren(ohr, beiText, beiEnde) {
+    if (!SR) { ohrSetzen(ohr, "fehler", "Spracheingabe gibt es in diesem Browser nicht", "Bitte tippen."); return null; }
+    var e = new SR(), lief = false, fehler = null;
+    e.lang = "de-DE"; e.interimResults = true; e.maxAlternatives = 5; e.continuous = false;
+    ohrSetzen(ohr, "start", "Mikrofon startet …", "Noch nicht sprechen.");
+    var wache = setTimeout(function () { if (!lief) { fehler = "audio-capture"; ohrSetzen(ohr, "fehler", FEHLER["audio-capture"][0], FEHLER["audio-capture"][1]); try { e.abort(); } catch (x) {} } }, 3000);
+    var an = function () { if (lief) return; lief = true; clearTimeout(wache); knopf.classList.add("rb-an"); ohrSetzen(ohr, "an", "Ich höre zu – jetzt sprechen", "Das Mikrofon ist an."); try { navigator.vibrate && navigator.vibrate(40); } catch (x) {} };
+    e.onaudiostart = an; e.onstart = function () { setTimeout(an, 150); };
+    e.onspeechstart = function () { an(); ohrSetzen(ohr, "spricht", "Höre Sie …", "Einfach weitersprechen."); };
+    e.onresult = function (ev) { an(); beiText(ev); };
+    e.onerror = function (ev) { fehler = ev.error; var f = FEHLER[ev.error] || ["Nicht verstanden", "Bitte „Nochmal“ oder tippen."]; if (ev.error !== "aborted") ohrSetzen(ohr, "fehler", f[0], f[1]); };
+    e.onend = function () {
+      clearTimeout(wache); knopf.classList.remove("rb-an");
+      if (!fehler) ohrSetzen(ohr, "aus", "Mikrofon aus", "„Nochmal“ startet es neu – oder tippen.");
+      if (beiEnde) beiEnde(fehler);
+    };
+    try { e.start(); } catch (x) { clearTimeout(wache); ohrSetzen(ohr, "fehler", "Mikrofon startet nicht", "Bitte „Nochmal“ oder tippen."); return null; }
+    return e;
+  }
   function hoeren() {
-    if (!SR) { dlg.querySelector("#rb-vers").textContent = "Spracheingabe gibt es in diesem Browser nicht – bitte tippen."; return; }
+    var ohr = dlg.querySelector(".rb-ohr");
     try { if (erkennung) erkennung.abort(); } catch (e) {}
-    erkennung = new SR();
-    erkennung.lang = "de-DE"; erkennung.interimResults = true; erkennung.maxAlternatives = 5; erkennung.continuous = false;
-    knopf.classList.add("rb-an"); dlg.querySelector("#rb-vers").textContent = "Ich höre zu …";
+    dlg.querySelector("#rb-vers").textContent = "…";
     var fertig = false;
-    erkennung.onresult = function (e) {
+    erkennung = zuhoeren(ohr, function (e) {
       // C95: von mehreren Hörvarianten die nehmen, die am klarsten verstanden wird
       var t = "";
       for (var i = 0; i < e.results.length; i++) t += bestesHoeren(e.results[i]);
       feld().value = t.trim(); zeigen();
       fertig = e.results.length && e.results[e.results.length - 1].isFinal;
-    };
-    erkennung.onerror = function (e) { dlg.querySelector("#rb-vers").textContent = e.error === "not-allowed" ? "Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben oder tippen." : "Nicht verstanden – bitte nochmal oder tippen."; };
-    erkennung.onend = function () {
-      knopf.classList.remove("rb-an");
+    }, function () {
       // Öffnet nur ein Formular (nichts wird gespeichert): nach kurzer Anzeige von selbst weiter
       if (fertig && befehl && AUTO_WEITER[befehl.art] && dlg.open) {
         var b = befehl; dlg.querySelector("#rb-vers").textContent = "Verstanden: " + b.text + " · öffnet gleich …";
         setTimeout(function () { if (dlg.open && befehl === b) dlg.querySelector("#rb-ok").click(); }, 1400);
       }
-    };
-    try { erkennung.start(); } catch (e) {}
+    });
+  }
+  /* C117: Diktat für ein einzelnes Feld (z. B. Ablageordner im Büro). Ergebnis: gesprochener Text oder null. */
+  function diktat(opt) {
+    opt = opt || {};
+    return new Promise(function (fertigMit) {
+      var d = document.createElement("dialog"); d.id = "rb-diktatfenster";
+      d.innerHTML = "<h2></h2>" + OHR + '<div class="rb-gehoert" aria-live="polite"></div><div class="rb-leiste"><button type="button" data-a="zu">Abbrechen</button><button type="button" data-a="nochmal">Nochmal</button><button type="button" class="rb-ok" data-a="ok" disabled>Übernehmen</button></div>';
+      d.querySelector("h2").textContent = opt.titel || "Sprechen";
+      document.body.appendChild(d); d.showModal();
+      var text = "", e = null, ohr = d.querySelector(".rb-ohr"), gehoert = d.querySelector(".rb-gehoert"), ok = d.querySelector("[data-a=ok]");
+      gehoert.textContent = opt.hinweis || "";
+      var los = function () {
+        try { e && e.abort(); } catch (x) {}
+        text = ""; ok.disabled = true;
+        e = zuhoeren(ohr, function (ev) {
+          var t = ""; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+          text = t.trim(); gehoert.textContent = text; ok.disabled = !text;
+        }, function (f) { if (!f && text && opt.sofort) schliessen(text); });
+      };
+      var schliessen = function (wert) { try { e && e.abort(); } catch (x) {} if (d.open) d.close(); d.remove(); fertigMit(wert); };
+      d.addEventListener("cancel", function (ev) { ev.preventDefault(); schliessen(null); });
+      d.querySelector("[data-a=zu]").addEventListener("click", function () { schliessen(null); });
+      d.querySelector("[data-a=nochmal]").addEventListener("click", los);
+      ok.addEventListener("click", function () { schliessen(text || null); });
+      los();
+    });
   }
   knopf.addEventListener("click", function () { feld().value = ""; zeigen(); dlg.showModal(); hoeren(); });
   dlg.addEventListener("input", zeigen);
@@ -509,5 +578,5 @@
   function abhaken(id, titel) {
     return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
   }
-  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag };
+  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag, diktat: diktat, kannHoeren: !!SR };
 })();
