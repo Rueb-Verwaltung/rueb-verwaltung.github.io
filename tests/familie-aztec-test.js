@@ -1,0 +1,30 @@
+// C88 Familie: Aztec-Kundenkarte (z. B. REWE-App) aus einem von Claude abgelegten Muster anzeigen; Lesbarkeit mit zxing-cpp geprüft
+const { chromium, devices } = require('playwright');
+const fs = require('fs'), { execFileSync } = require('child_process');
+(async () => {
+  const b = await chromium.launch(); let ok = true;
+  const pr = (n, c, i) => { console.log((c ? 'OK   ' : 'FEHL ') + n); if (!c) { ok = false; if (i !== undefined) console.log('     ', JSON.stringify(i).slice(0, 400)); } };
+  const TEXT = 'TEST#privileges:loyalty-program#123456789012345678#98765432109876543210';
+  const muster = execFileSync('python3', ['-I', '-c', "import sys,zxingcpp,numpy as np;a=np.array(zxingcpp.write_barcode_to_image(zxingcpp.create_barcode(sys.argv[1],zxingcpp.BarcodeFormat.Aztec),scale=1,add_quiet_zones=False));print('/'.join(''.join('1' if v<128 else '0' for v in r) for r in a))", TEXT]).toString().trim();
+  const daten = { version: 1, listen: [], karten: [{ id: 'k1', name: 'Testmarkt', nummer: TEXT, format: 'aztec', muster, farbe: '#cc071e', person: 'Familie' }, { id: 'k2', name: 'Ohne Muster', nummer: 'X', format: 'aztec' }] };
+  const ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'de-DE' });
+  await ctx.addInitScript(() => { localStorage.setItem('fa.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.person', '"Peter"'); });
+  await ctx.route('https://graph.microsoft.com/**', async (r) => { const u = decodeURIComponent(r.request().url()); const j = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
+    if (u.includes('familie-daten.json?')) return j({ eTag: 'e1', '@microsoft.graph.downloadUrl': 'https://dl.test/d' });
+    if (u.includes('/children')) return j({ value: [] });
+    return j({}, 404); });
+  await ctx.route('https://dl.test/d', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(daten) }));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto('http://localhost:8780/familie/#karten'); await p.waitForTimeout(2500);
+  await p.click('[data-karte="k1"]'); await p.waitForTimeout(500);
+  const bild = '/tmp/claude-0/s/545963958942/scratchpad/aztec-karte.png';
+  await (await p.$('dialog.karte-vollbild[open] .code-svg')).screenshot({ path: bild });
+  const gelesen = execFileSync('python3', ['-I', '-c', 'import sys,zxingcpp;from PIL import Image;r=zxingcpp.read_barcodes(Image.open(sys.argv[1]));print(r[0].format, r[0].text) if r else print("-")', bild]).toString().trim();
+  pr('Aztec-Code wird angezeigt und ist lesbar', gelesen === 'Aztec ' + TEXT, gelesen);
+  pr('Keine lange Nummer unter dem Aztec-Code', !(await p.$('dialog.karte-vollbild[open] .kv-nummer')));
+  await p.click('dialog.karte-vollbild [data-zu]'); await p.waitForTimeout(300);
+  await p.click('[data-karte="k2"]'); await p.waitForTimeout(500);
+  pr('Ohne Muster: verständlicher Hinweis statt Absturz', /Muster/.test(await p.innerText('dialog.karte-vollbild[open]')));
+  pr('Keine JS-Fehler', !errs.length, errs);
+  await b.close(); console.log(ok ? 'AZTEC: BESTANDEN' : 'AZTEC: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
+})();

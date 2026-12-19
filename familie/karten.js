@@ -52,7 +52,16 @@ function qrMatrix(nr) {
   return z;
 }
 // SVG mit Ruhezone; Höhe als Anteil der Breite
-function codeSvg(format, nr) {
+function codeSvg(format, nr, muster) {
+  // Aztec (z. B. REWE-App): die App erzeugt das Muster nicht selbst; Claude liest es aus einem Foto und legt es als „muster“ ab
+  if (format === "aztec") {
+    const z = String(muster || "").split("/").filter(Boolean);
+    if (!z.length || z.some((x) => !/^[01]+$/.test(x) || x.length !== z.length)) throw new Error("Für einen Aztec-Code fehlt das Muster. Bitte Claude ein Foto des Codes schicken.");
+    const n = z.length, rand = 2;
+    let p = "";
+    z.forEach((zeile, y) => { for (let x = 0; x < n; x++) if (zeile[x] === "1") p += `M${x + rand} ${y + rand}h1v1h-1z`; });
+    return `<svg class="code-svg qr" viewBox="0 0 ${n + 2 * rand} ${n + 2 * rand}" shape-rendering="crispEdges" role="img" aria-label="Aztec-Code"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+  }
   if (format === "qr") {
     const z = qrMatrix(nr), n = z.length, rand = 4;
     let p = "";
@@ -69,7 +78,7 @@ const nummerLesbar = (nr) => { const t = String(nr).replace(/\s/g, ""); return /
 
 /* ---------- Ansicht ---------- */
 const KARTEN_FARBEN = [["#cc071e", "Rot"], ["#0050aa", "Blau"], ["#f5c400", "Gelb"], ["#e2001a", "Signalrot"], ["#00843d", "Grün"], ["#ff6a00", "Orange"], ["#6b2c91", "Lila"], ["#333333", "Grau"]];
-const KARTEN_FORMATE = [["code128", "Strichcode (Code 128)"], ["ean13", "Strichcode EAN-13 (13 Ziffern)"], ["qr", "QR-Code"]];
+const KARTEN_FORMATE = [["code128", "Strichcode (Code 128)"], ["ean13", "Strichcode EAN-13 (13 Ziffern)"], ["qr", "QR-Code"], ["aztec", "Aztec-Code (z. B. REWE-App, Muster von Claude)"]];
 const kartenCache = () => LS.get("karten", []);
 const kartenListe = () => (S.daten ? S.daten.karten || [] : kartenCache());
 // Kopie fürs Gerät nur aus einer wirklich geladenen Datei (sonst würde ein Fehlstart die Kopie leeren)
@@ -85,12 +94,12 @@ function viewKarten() {
 async function karteZeigen(id) {
   const x = kartenListe().find((y) => y.id === id); if (!x) return;
   let code;
-  try { code = codeSvg(x.format || "code128", x.nummer); } catch (e) { code = `<p class="kv-fehler">${esc(e.message)}</p>`; }
+  try { code = codeSvg(x.format || "code128", x.nummer, x.muster); } catch (e) { code = `<p class="kv-fehler">${esc(e.message)}</p>`; }
   const dlg = $("#dlg");
   dlg.className = "blatt karte-vollbild";
   dlg.innerHTML = `<div class="kv-kopf" style="--kf:${esc(x.farbe || "#333333")}"><b>${esc(x.name)}</b>${x.person ? `<span>${esc(x.person)}</span>` : ""}</div>
-    <div class="kv-code ${x.format === "qr" ? "ist-qr" : ""}">${code}</div>
-    <div class="kv-nummer num">${esc(nummerLesbar(x.nummer))}</div>
+    <div class="kv-code ${x.format === "qr" || x.format === "aztec" ? "ist-qr" : ""}">${code}</div>
+    ${x.format === "aztec" ? "" : `<div class="kv-nummer num">${esc(nummerLesbar(x.nummer))}</div>`}
     ${x.notiz ? `<p class="kv-notiz">${esc(x.notiz)}</p>` : ""}
     <div class="kv-leiste">${S.daten ? `<button type="button" class="knopf" id="kv-bearb">Bearbeiten</button>` : ""}<button type="button" class="knopf primaer" data-zu>Fertig</button></div>`;
   $$("[data-zu]", dlg).forEach((b) => b.addEventListener("click", () => dlg.close()));
