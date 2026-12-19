@@ -512,7 +512,7 @@ function starthilfeRender() {
     <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
     <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Verträge, Haus, Gesundheit, Wiki.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
-    <li><b>Büro</b>: Post, Scans ablegen, To-Dos.</li>
+    <li><b>Büro</b>: Post und Scans ablegen. Aufgaben daraus landen im Kalender.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
     <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>

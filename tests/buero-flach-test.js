@@ -1,4 +1,4 @@
-// Büro: To-Dos bleiben im Scan-Ordner (keine Unterordner) – nur umbenannt und im Status gemerkt
+// Büro (C119): To-Do beim Scan = ablegen + Aufgabe im Kalender mit Bezug auf die Datei; alte To-Dos erscheinen unter „Noch abzulegen“
 // (Mocks aus dem Regeln-Test) Büro: Regeln ohne Claude – bekannte Absender (PDF-Text, E-Mail) bekommen sofort Ordner, Name und Handlungsempfehlung;
 // nichts wird bewegt, bevor bestätigt ist; Claudes Vorschlag geht vor; Protokoll merkt den Absender
 const { chromium, devices } = require('playwright');
@@ -59,16 +59,24 @@ function pdf(text) {
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#eingang'); await p.waitForTimeout(4500);
   const ids = await p.evaluate(() => ({ e: S.eingang.map((d) => d.id), o: S.offen.map((d) => d.id) }));
-  pruef('To-Do T1 liegt im Scan-Ordner, erscheint aber nur bei den To-Dos', !ids.e.includes('T1') && JSON.stringify(ids.o) === '["T1"]', ids);
+  pruef('Altes To-Do T1: nicht im Eingang, aber in S.offen', !ids.e.includes('T1') && JSON.stringify(ids.o) === '["T1"]', ids);
+  const txt = await p.innerText('main');
+  pruef('Eingang zeigt „Noch abzulegen“ mit Hinweis Kalender', /Noch abzulegen/.test(txt) && /Aufgabe im Kalender/.test(txt), txt.slice(0, 600));
+  pruef('Kein To-Dos-Reiter mehr', !(await p.$('.nav a[data-b="todos"]')), null);
   await p.click('[data-pruefen="C1"]'); await p.waitForTimeout(800);
-  pruef('Hinweis: bleibt als To-Do im Scan-Ordner', /bleibt als To-Do im Scan-Ordner/.test(await p.innerText('#dlg')), await p.innerText('#dlg'));
+  const dt = await p.innerText('#dlg');
+  pruef('Prüfen: Aufgabe kommt in den Kalender', /Aufgabe kommt in den Kalender/.test(dt) && /Ablegen \+ Aufgabe/.test(dt), dt);
   await p.click('#p-ok'); await p.waitForTimeout(2000);
   const patch = alle.find((x) => /^PATCH .*\/items\/C1/.test(x)) || '';
-  pruef('C1 nur umbenannt, bleibt im Scan-Ordner', /"parentReference":\{"id":"O-Scans"\}/.test(patch) && /2026-12-01 Steuerbescheid\.pdf/.test(patch), patch);
-  pruef('Kein Unterordner angelegt, nichts nach _Offen', !alle.some((x) => /_Offen/.test(x) && !/^GET/.test(x)) && !alle.some((x) => /^POST .*children/.test(x)), alle);
-  pruef('Status merkt C1 als To-Do', !!status.todos.C1 && status.todos.C1.text === 'Bescheid prüfen', status.todos);
-  const ids2 = await p.evaluate(() => ({ e: S.eingang.map((d) => d.id), o: S.offen.map((d) => d.id) }));
-  pruef('Nach dem Laden: C1 bei den To-Dos, nicht mehr im Eingang', ids2.o.includes('C1') && !ids2.e.includes('C1'), ids2);
+  pruef('C1 abgelegt in Steuer/2025', /"parentReference":\{"id":"O-Steuer\/2025"\}/.test(patch) && /2026-12-01 Steuerbescheid\.pdf/.test(patch), patch);
+  const vs = alle.find((x) => /^PUT .*Kalender App\/Eingang\/.*\.json/.test(x)) || '';
+  let v = null; try { v = JSON.parse(vs.slice(vs.indexOf('{'))); } catch (e) {}
+  const e0 = v && v.eintraege && v.eintraege[0];
+  pruef('Kalender-Vorschlag sofort, mit Bezug auf die Datei', !!e0 && v.sofort === true && e0.titel === 'Bescheid prüfen' && e0.datum === '2027-01-05' && e0.bezug && e0.bezug.art === 'datei' && e0.bezug.id === 'C1' && e0.bereich === 'Steuer', vs);
+  pruef('Status merkt kein neues To-Do, Protokoll: kalender', !status.todos.C1 && status.protokoll.some((x) => x.id === 'C1' && x.kalender === true), status);
+  await p.click('[data-todo="T1"]'); await p.waitForTimeout(600);
+  const dt2 = await p.innerText('#dlg');
+  pruef('Altes To-Do: Blatt „Ablegen“ zeigt Aufgabe im Kalender', /Aufgabe im Kalender: Frist beachten/.test(dt2) && !/Erledigt · ablegen/.test(dt2), dt2);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nSCANS-FLACH: BESTANDEN' : '\nSCANS-FLACH: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();
