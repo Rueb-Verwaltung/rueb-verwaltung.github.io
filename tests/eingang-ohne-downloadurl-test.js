@@ -16,7 +16,8 @@ const { chromium, devices } = require('playwright');
     if (u.includes('kalender-daten.json:/content') && m === 'PUT') { kal = JSON.parse(r.request().postData()); et++; return j({ eTag: 'e' + et }); }
     // Ordnerliste ohne Download-Adresse (wie Graph bei $select auf Listen)
     if (u.includes('Familie App/Eingang:/children')) return j({ value: [{ id: 'idF', name: 'v.json', file: {} }] });
-    if (u.includes('Kalender App/Eingang:/children')) return j({ value: [{ id: 'idK', name: 'k.json', file: {} }] });
+    if (u.includes('Kalender App/Eingang:/children')) return j({ value: [{ id: 'idK', name: 'k.json', file: {}, lastModifiedDateTime: new Date().toISOString() }, { id: 'idA', name: 'alt.json', file: {}, lastModifiedDateTime: '2026-12-14T11:03:45Z' }] });
+    if (u.includes('/items/idA/content')) return j({ format: 'rueb-vorschlag', version: 1, von: 'Peter', sofort: true, titel: 'Sprachbefehl', sammlung: 'eintraege', eintraege: [{ sprache: 'Termin morgen 18 Uhr Alttest' }] });
     if (u.includes('/items/idF/content')) return j(famV);
     if (u.includes('/items/idK/content')) return j(kalV);
     if (m === 'DELETE') return r.fulfill({ status: 204 });
@@ -32,6 +33,9 @@ const { chromium, devices } = require('playwright');
   pr('Familie: Karte übernommen', fam.karten.some((k) => k.nummer === '4006381333931'));
   await p.goto('http://localhost:8780/kalender/#aufgaben'); await p.waitForTimeout(3000);
   pr('Kalender: Sofort-Vorschlag ohne Download-Adresse übernommen', kal.aufgaben.some((a) => a.titel === 'Testaufgabe aus Eingang'), kal.aufgaben);
+  pr('Kalender: alter Sofort-Befehl NICHT still übernommen', !kal.aufgaben.some((a) => /Alttest/.test(a.titel || '')) && !kal.termine.some((a) => /Alttest/.test(a.titel || '')), kal);
+  const txt = await p.innerText('main');
+  pr('Kalender: alter Befehl wird zur Prüfung gezeigt', /Alttest/.test(txt) && /bitte prüfen/.test(txt), txt.slice(0, 400));
   pr('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'EINGANG: BESTANDEN' : 'EINGANG: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();
