@@ -76,9 +76,9 @@ const SAMMLUNG_TEXT = { staende: "Zählerstände", abhaken: "Abhaken", gesundhei
 const offlineText = () => { const n = OFFLINE.anzahl(); return n ? `Offline · ${n} Eingabe${n === 1 ? "" : "n"} warte${n === 1 ? "t" : "n"}` : S.offline ? "Offline · letzter Stand" : ""; };
 async function vorschlaegeLaden() {
   try {
-    const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
+    const dateien = (await OD.liste(CFG.eingang)).filter((f) => f.file && /\.json$/i.test(f.name) && (f["@microsoft.graph.downloadUrl"] || f.id));
     S.vorschlaege = (await Promise.all(dateien.map(async (f) => {
-      try { const j = await (await fetch(f["@microsoft.graph.downloadUrl"])).json(); return j?.format === "rueb-vorschlag" && SAMMLUNG_BEREICH[j.sammlung] && Array.isArray(j.eintraege) ? { ...j, datei: f.name } : null; } catch { return null; }
+      try { const j = await OD.listenJson(f); return j?.format === "rueb-vorschlag" && SAMMLUNG_BEREICH[j.sammlung] && Array.isArray(j.eintraege) ? { ...j, datei: f.name } : null; } catch { return null; }
     }))).filter(Boolean);
   } catch (e) { console.warn("Vorschläge", e); S.vorschlaege = []; }
 }
