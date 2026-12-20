@@ -141,7 +141,7 @@ const ERLEDIGT_HIER = new Set(LS.get("erledigtHier", []));
 function zeileLink(e) {
   const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText].filter(Boolean).map(esc).join(" · ");
   const href = e.link || e.modul.link || "#";
-  const geb = /geburtstag/i.test(e.titel || "");
+  const geb = /geburtstag/i.test(e.titel || "") && e.art !== "aufgabe";   // nur echte Geburtstage, keine Aufgaben „Geschenk zum Geburtstag“
   const farbe = geb ? GEBURTSTAG_FARBE : PERSON_FARBE[e.person] || MODUL_FARBE[e.modul.modul] || "var(--p-ohne)";
   const strich = e.person === "Peter & Jana" && !geb ? "var(--p-peter)" : farbe;
   const chips = `<span class="chip">${ART_TEXT[e.art] || esc(e.art)}</span>${geb ? `<span class="chip chip-person" style="--pf:${GEBURTSTAG_FARBE}">Geburtstag</span>` : ""}${e.bereich ? `<span class="chip">${esc(e.bereich)}</span>` : ""}${PERSON_FARBE[e.person] ? `<span class="chip chip-person" style="--pf:${PERSON_FARBE[e.person]}">${esc(e.person)}</span>` : ""}`;

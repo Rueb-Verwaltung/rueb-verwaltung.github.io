@@ -1,4 +1,4 @@
-// C125: Monatsansicht mit Titeln in den Zellen, Pfeile unten, Wischen blättert, Peter/Jana deutlich verschieden
+// C125/C126: Monatsansicht (nur Termine im Gitter, Tagesübersicht getrennt, Art beim Neuanlegen abfragen) mit Titeln in den Zellen, Pfeile unten, Wischen blättert, Peter/Jana deutlich verschieden
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ok = true;
@@ -10,7 +10,7 @@ const { chromium, devices } = require('playwright');
   const eingang = {}; const geholt = [];
   const h = new Date(); const iso = (d) => d.toISOString().slice(0, 10); const t0 = iso(new Date(Date.UTC(h.getFullYear(), h.getMonth(), 10)));
   let kal = { version: 1, termine: [{ id: 'T1', titel: 'Zahnarzt Termin', datum: t0, zeit: '09:00', person: 'Peter' }, { id: 'T2', titel: 'Yoga', datum: t0, person: 'Jana' }], verlauf: [], export: null,
-    aufgaben: [{ id: 'A1', titel: 'Monatsabschluss Bank', faellig: t0, person: 'Peter', rhythmus: { einheit: 'monat', intervall: 1 } }, { id: 'A2', titel: 'Blumen', faellig: t0, person: 'Jana' }, { id: 'A3', titel: 'Vierter Eintrag', faellig: t0, person: 'Peter' }] };
+    aufgaben: [{ id: 'A1', titel: 'Monatsabschluss Bank', faellig: t0, person: 'Peter', rhythmus: { einheit: 'monat', intervall: 1 } }, { id: 'A2', titel: 'Blumen', faellig: t0, person: 'Jana' }, { id: 'A3', titel: 'Vierter Eintrag', faellig: t0, person: 'Peter' }, { id: 'A4', titel: 'Geschenk zum Geburtstag Jana', faellig: t0, person: 'Peter', erledigt: null }] };
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   await ctx.route('https://graph.microsoft.com/**', async (r) => {
     const u = decodeURIComponent(r.request().url()); const m = r.request().method();
@@ -35,7 +35,19 @@ const { chromium, devices } = require('playwright');
   await p.goto('http://localhost:8780/kalender/#kalender'); await p.waitForTimeout(3500);
   const zelle = p.locator(`[data-tag="${t0}"]`);
   const chips = await zelle.locator('.kc').allInnerTexts();
-  pruef('Zelle zeigt Titel (3 + Rest)', chips.length === 4 && chips[0].startsWith('Zahnarzt') && chips[3] === '+2', chips);
+  pruef('Zelle zeigt nur Termine mit Titel', chips.length === 2 && chips[0].startsWith('Zahnarzt') && chips[1] === 'Yoga', chips);
+  await zelle.click(); await p.waitForTimeout(300);
+  const tt = await p.innerText('.k-termine'), ta = await p.innerText('.k-aufgaben');
+  pruef('Tagesübersicht: Termine und Aufgaben getrennt', /Zahnarzt/.test(tt) && !/Monatsabschluss/.test(tt) && /Monatsabschluss/.test(ta) && /Blumen/.test(ta) && !/Yoga/.test(ta), [tt, ta]);
+  const gebChips = await p.$$eval('.k-aufgaben .chip-person', (c) => c.map((x) => x.textContent));
+  pruef('Aufgabe mit „Geburtstag“ im Titel bleibt bei Peter, kein Geburtstag-Etikett', !gebChips.includes('Geburtstag') && gebChips.includes('Peter'), gebChips);
+  await p.click('.plus'); await p.waitForTimeout(400);
+  pruef('Neuer Eintrag fragt die Art', /Termin oder Aufgabe\?/.test(await p.innerText('dialog[open]')) && (await p.$$eval('#e-art [aria-pressed=true]', (x) => x.length)) === 0);
+  await p.fill('#e-titel', 'Testeintrag'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(500);
+  pruef('Ohne Wahl wird nicht gesichert', !!(await p.$('dialog[open]')) && !kal.aufgaben.concat(kal.termine).some((x) => x.titel === 'Testeintrag'));
+  await p.click('#e-art [data-w=termin]'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(1500);
+  pruef('Mit Wahl „Termin“ als Termin gesichert', kal.termine.some((x) => x.titel === 'Testeintrag') && !kal.aufgaben.some((x) => x.titel === 'Testeintrag'), kal.termine.map((x) => x.titel));
+  await p.goto('http://localhost:8780/kalender/#kalender'); await p.waitForTimeout(2500);
   const g = await p.locator('#k-gitter').boundingBox(), pf = await p.locator('#k-vor').boundingBox();
   pruef('Monatspfeile unter dem Gitter', pf.y > g.y + g.height - 2, [g, pf]);
   const titel0 = await p.innerText('.kal-titel');
