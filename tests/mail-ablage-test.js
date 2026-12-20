@@ -6,7 +6,7 @@ const { chromium, devices } = require('playwright');
   let status = { version: 1, testmodus: false, todos: {}, protokoll: [{ zeit: '2026-12-01T10:00:00Z', id: 'x', von: 'a.pdf', nach: 'a.pdf', ordner: 'Belege', todo: false }], mailOrdner: { '@stadtwerke.test': 'Haus/Stadtwerke' } };
   const ordner = new Set(['Haus/Stadtwerke', 'Belege']), dateien = [], mailCalls = [];
   const mails = [
-    { id: 'M1', subject: 'Rechnung Strom', from: { emailAddress: { name: 'Stadtwerke', address: 'rechnung@stadtwerke.test' } }, receivedDateTime: '2026-12-13T08:12:00Z', hasAttachments: true, attachments: [{ name: 'Rechnung.pdf', contentType: 'application/pdf', isInline: false }, { name: 'Lageplan.jpg', contentType: 'image/jpeg', isInline: false }], categories: [], isRead: false, body: { content: 'Anbei' } },
+    { id: 'M1', subject: 'Rechnung Strom', from: { emailAddress: { name: 'Stadtwerke', address: 'rechnung@stadtwerke.test' } }, receivedDateTime: '2026-12-13T08:12:00Z', hasAttachments: true, attachments: [{ name: 'Rechnung.pdf', contentType: 'application/pdf', isInline: false }, { name: 'Lageplan.jpg', contentType: 'image/jpeg', isInline: false }], categories: [], isRead: false, body: { content: 'Anbei\n\nVon Outlook für Android gesendet<https://aka.ms/AAb9ysg>' } },
     { id: 'M2', subject: 'Newsletter', from: { emailAddress: { name: 'Shop', address: 'news@shop.test' } }, receivedDateTime: '2026-12-12T15:00:00Z', hasAttachments: false, categories: [], isRead: true, body: { content: 'Angebote' } },
     { id: 'M3', subject: 'Vertrag neu', from: { emailAddress: { name: 'Versicherung', address: 'info@vers.test' } }, receivedDateTime: '2026-12-11T15:00:00Z', hasAttachments: false, categories: [], isRead: true, body: { content: 'Text' } }];
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
@@ -55,8 +55,11 @@ const { chromium, devices } = require('playwright');
   pruef('Liste: Avatar vorne, kein Format-Kästchen', (await p.locator('.post-format').count()) === 0 && (await p.locator('[data-mail="M1"] .post-klammer').count()) === 1);
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(1200);
   const reihen = await p.evaluate(() => { const a = document.querySelector('#p-anh'), t = document.querySelector('.post-text'); return a && t ? !!(a.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) : null; });
-  pruef('Anhänge mit Bildchen stehen über dem Text', reihen === true && (await p.innerText('#p-anh .anh-bild b')) === 'PDF', reihen);
-  pruef('Zwei Hauptknöpfe + „Nur archivieren“ klein', (await p.locator('.post-kachel').count()) === 2 && await p.isVisible('#p-archiv') && await p.isVisible('#p-loeschen'));
+  pruef('Anhänge mit Bildchen stehen unter dem Text', reihen === false && (await p.innerText('#p-anh .anh-bild b')) === 'PDF', reihen);
+  pruef('Unten: Ablegen/Archivieren + Als Aufgabe in der Fußleiste; kein „Nur archivieren“, kein Outlook-Link', (await p.locator('.blatt-leiste .post-fuss').count()) === 2 && (await p.locator('#p-archiv').count()) === 0 && !/In Outlook öffnen/.test(await p.innerText('#dlg')) && await p.isVisible('#p-loeschen'));
+  pruef('„Von Outlook für Android gesendet“ ausgeblendet', !/Outlook für Android/.test(await p.innerText('.post-text')), await p.innerText('.post-text'));
+  const vorAntwort = await p.evaluate(() => { const a = document.querySelector('#p-anh'), t = document.querySelector('#p-text'); return !!(a.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  pruef('Anhänge direkt über dem Antwortfeld', vorAntwort);
   // 2. Ablegen: E-Mail nicht, Anhang in einen anderen (neuen) Ordner
   await p.click('#p-ablage'); await p.waitForTimeout(1000);
   pruef('Ordner vorgeschlagen (Domain)', await p.inputValue('#a-ordner') === 'Haus/Stadtwerke' && /Vorschlag zuletzt für stadtwerke\.test/.test(await p.innerText('#a-pruef')), await p.innerText('#a-pruef'));
@@ -81,8 +84,9 @@ const { chromium, devices } = require('playwright');
   pruef('Protokoll mit Teilen', status.protokoll.some((x) => x.mail && x.teile && x.teile[0].ordner === 'Versicherungen/Hausrat'), status.protokoll.slice(-1));
   // 3. „Nur archivieren“ – auch hier lässt sich eine Aufgabe machen; die E-Mail hängt als .eml an
   await p.click('[data-mail="M3"]'); await p.waitForTimeout(1000);
-  await p.click('#p-archiv'); await p.waitForTimeout(900);
-  pruef('Archivieren: nichts abgelegt vorbelegt, Aufgabe wählbar', !(await p.isChecked('[data-teil="0"]')) && await p.isVisible('#a-auf') && /^Archivieren$/i.test(await p.innerText('#a-ok')), await p.innerText('#a-ok'));
+  await p.click('#p-ablage'); await p.waitForTimeout(900);
+  await p.uncheck('[data-teil="0"]'); await p.waitForTimeout(100);
+  pruef('Nichts abhaken = nur archivieren, Aufgabe wählbar', /^Archivieren$/i.test(await p.innerText('#a-ok')) && await p.isVisible('#a-auf'), await p.innerText('#a-ok'));
   await p.check('#a-auf'); await p.waitForTimeout(200);
   pruef('Bereich aus Kalender, geraten: Versicherungen', await p.inputValue('#a-bereich') === 'Versicherungen' && (await p.locator('#a-bereich option').count()) === 4, await p.inputValue('#a-bereich'));
   await p.fill('#a-frist', '2027-01-15');
