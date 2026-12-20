@@ -32,7 +32,7 @@ const fs = require('fs');
   const lade = async (k) => { const [dl] = await Promise.all([p.waitForEvent('download'), p.click(`#dlg [data-kal="${k}"]`)]); return [dl.suggestedFilename(), fs.readFileSync(await dl.path(), 'utf8')]; };
   const [nJ, jana] = await lade('jana');
   pruef('Dateiname Jana', nJ === 'Rueb Jana.ics', nJ);
-  pruef('Jana: Name im Gerät', jana.includes('X-WR-CALNAME:Rüb – Jana') && jana.includes('X-APPLE-CALENDAR-COLOR:#4cc38a'));
+  pruef('Jana: Name im Gerät', jana.includes('X-WR-CALNAME:Rüb – Jana') && jana.includes('X-APPLE-CALENDAR-COLOR:#7ccf3c'));
   pruef('Jana: nur Yoga (Geburtstag geht in Geburtstage)', jana.includes('Yoga') && !jana.includes('Geburtstag') && !jana.includes('Zahnarzt'));
   const [, geb] = await lade('geburtstage');
   pruef('Geburtstage: jährlich', geb.includes('Geburtstag Oma') && geb.includes('FREQ=YEARLY') && !geb.includes('Yoga'));
