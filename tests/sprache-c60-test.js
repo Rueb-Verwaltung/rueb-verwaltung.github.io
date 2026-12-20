@@ -61,7 +61,7 @@ const naechster = (wt) => { const d = new Date(); d.setDate(d.getDate() + ((wt -
   pruef('Kalender: nach Sichern verschoben', k.gesp() && k.gesp().termine[0].datum === ziel && k.gesp().termine[0].zeit === '10:00', k.gesp()?.termine);
   pruef('Kalender ohne Fehler', !k.errs.length, k.errs); await k.ctx.close();
   k = await kalLauf({ modul: 'kalender', art: 'loeschen', titel: 'Zahnarzt' });
-  pruef('Kalender: Löschen fragt nach', await k.p.isVisible('#dlg2[open]') && /Löschen\?/.test(await k.p.innerText('#dlg2')), await k.p.innerText('body').catch(() => '').then((x) => x.slice(0, 200)));
+  pruef('Kalender: Löschen fragt nach (C131: archiviert)', await k.p.isVisible('#dlg2[open]') && /Archivieren\?/.test(await k.p.innerText('#dlg2')), await k.p.innerText('body').catch(() => '').then((x) => x.slice(0, 200)));
   pruef('Kalender: ohne Ja nichts gelöscht', !k.gesp() || k.gesp().termine.length === 1, k.gesp());
   await k.ctx.close();
   k = await kalLauf({ modul: 'kalender', art: 'verschieben', titel: 'Steuerberater', datum: plus(1) });
