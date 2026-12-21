@@ -77,6 +77,9 @@ const AUTH = {
   abmelden() { LS.del("token"); LS.del("konto"); location.hash = "#listen"; location.reload(); },
 };
 
+// Robuste Anmeldung für alle Module (anmeldung-teilen.js, C136); ohne den Baustein gilt der Code oben
+window.RB_ANMELDUNG?.haerten(AUTH, "fa.", "#listen");
+
 /* ---------- Microsoft Graph ---------- */
 const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
 const op = (p) => (window.ORDNER ? ORDNER.pfad(p) : p);  // Speicherort nach Ordner-Umzug (ordner.js)

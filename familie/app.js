@@ -606,7 +606,11 @@ async function start() {
     await sofortAnwenden();
     auftragAusfuehren();
     if (LS.get("cockpitTag") !== heute()) cockpitBald();
-  } catch (e) { if (e instanceof NichtAngemeldet) zeigeLogin(); else fehler(e); }
+  } catch (e) {
+    if (e instanceof NichtAngemeldet) zeigeLogin();
+    else if (S.daten) fehler(e);
+    else zeigeLogin("Fehler: " + (e.message || e));   // nie ohne Anmeldeknopf stehen bleiben (C136)
+  }
 }
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !S.daten || $("#dlg").open || Date.now() - S.geladenUm < 30000) return;

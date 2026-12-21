@@ -75,6 +75,9 @@ const AUTH = {
   },
 };
 
+// Robuste Anmeldung für alle Module (anmeldung-teilen.js, C136); ohne den Baustein gilt der Code oben
+window.RB_ANMELDUNG?.haerten(AUTH, "rb.", "");
+
 /* ---------- Cockpit-Dateien lesen ---------- */
 const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
 async function cockpitLaden() {
@@ -535,6 +538,7 @@ function render(module) {
     ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Büro und Real Cash an einem Ort.</p>
       <button class="knopf" id="anmelden">Mit Microsoft anmelden</button></div>`;
     $("#anmelden").onclick = () => AUTH.anmelden();
+    starthilfeRender();   // offene Willkommenskarte zeigt sonst keinen Anmeldeknopf mehr (C136)
     return;
   }
   const ausbau = module.find((m) => m.format === "rueb-ausbau");
