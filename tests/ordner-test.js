@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const tag = new Date().toLocaleDateString('sv');
 const OBEN = 'Rüb-Verwaltung App';
 
-async function lauf(b, vorhanden, schritte) {
+async function lauf(b, vorhanden, schritte, { gemerkt, wo } = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const zugriffe = []; let etag = 0;
@@ -14,7 +14,7 @@ async function lauf(b, vorhanden, schritte) {
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     if (u.endsWith('/$batch')) {
       const req = JSON.parse(r.request().postData()).requests;
-      return json({ responses: req.map((q) => { const pf = decodeURIComponent(q.url).split('root:/')[1].split('?')[0]; return { id: q.id, status: vorhanden.includes(pf) ? 200 : 404, body: {} }; }) });
+      return json({ responses: req.map((q) => { if (q.url.includes('/root/children')) return { id: q.id, status: 200, body: { value: ['Rüb', 'Privat', 'Bleibt'].map((name) => ({ name })) } }; if (q.url.includes('/items/')) return wo ? { id: q.id, status: 200, body: { id: 'K1', ...wo } } : { id: q.id, status: 404, body: {} }; const pf = decodeURIComponent(q.url).split('root:/')[1].split('?')[0]; return { id: q.id, status: vorhanden.includes(pf) ? 200 : 404, body: {} }; }) });
     }
     const pf = (u.split('root:/')[1] || '').split(/[?:]/)[0];
     if (pf) zugriffe.push(m + ' ' + pf);
@@ -32,6 +32,7 @@ async function lauf(b, vorhanden, schritte) {
     for (const k of ['ka', 'fa', 'rb', 'rc', 'se']) localStorage.setItem(k + '.token', t);
     localStorage.setItem('ka.ich', '"Peter"'); localStorage.setItem('ka.export', '"0"'); localStorage.setItem('rb.starthilfeFertig', 'true');
   });
+  if (gemerkt) await p.addInitScript((g) => { if (!sessionStorage.da) { sessionStorage.da = 1; localStorage.setItem('rueb.ordner', JSON.stringify(g)); } }, gemerkt);
   const erg = await schritte(p);
   await ctx.close();
   return { zugriffe, errs, erg };
@@ -78,6 +79,19 @@ async function lauf(b, vorhanden, schritte) {
   // D: alles umgezogen (status.json am neuen Ort)
   r = await seLauf([OBEN, `${OBEN}/Büro`, `${OBEN}/Büro/status.json`, `${OBEN}/Büro/Scans`]);
   pruef('D Daten aus Büro', r.zugriffe.some((x) => x === `GET ${OBEN}/Büro/status.json`) && !r.zugriffe.some((x) => x.startsWith('GET Scans')), r.zugriffe);
+
+  // C139: Der ganze App-Ordner wurde verschoben
+  const an = (o) => [o, `${o}/Kalender`, `${o}/Startseite`];
+  const nurDort = (z, o) => z.some((x) => x === `PUT ${o}/Kalender/kalender-daten.json`) && !z.some((x) => /^(PUT|POST) (Kalender App|Rüb Cockpit)/.test(x));
+  r = await lauf(b, an(`Rüb/${OBEN}`), kalSchritte);
+  pruef('E Ordner unter Rüb/: neues Gerät findet ihn', nurDort(r.zugriffe, `Rüb/${OBEN}`), r.zugriffe);
+  r = await lauf(b, an(`Rüb/${OBEN}`), async (p) => { await p.goto('http://localhost:8780/'); await p.waitForTimeout(1500);
+    return p.evaluate(() => ['Rüb, Jana & Peter/Belege', 'Rüb/Rüb, Jana & Peter/Belege', 'Bleibt/x', 'Rüb-Verwaltung App/Startseite/a.json', 'Rüb Cockpit/b.json', 'Wiedervorlage'].map((x) => ORDNER.pfad(ORDNER.pfad(x))).join('|')); });
+  pruef('E2 Gemerkte Pfade folgen in den Hauptordner', r.erg === `Rüb/Rüb, Jana & Peter/Belege|Rüb/Rüb, Jana & Peter/Belege|Bleibt/x|Rüb/${OBEN}/Startseite/a.json|Rüb/${OBEN}/Startseite/b.json|Rüb/Wiedervorlage`, r.erg);
+  r = await lauf(b, an('Privat/Meine App'), kalSchritte, { gemerkt: { karte: { 'Kalender App': `${OBEN}/Kalender` }, basis: OBEN, kennung: 'K1' }, wo: { name: 'Meine App', parentReference: { path: '/drive/root:/Privat' } } });
+  pruef('F Beliebig verschoben und umbenannt: über Kennung gefunden', nurDort(r.zugriffe, 'Privat/Meine App'), r.zugriffe);
+  r = await lauf(b, [], async (p) => { await p.goto('http://localhost:8780/kalender/#aufgaben'); await p.waitForTimeout(2000); return p.innerText('body'); }, { gemerkt: { karte: { 'Kalender App': `${OBEN}/Kalender` } } });
+  pruef('G Ordner weg: Hinweis statt leerer neuer Daten', /wurde im OneDrive nicht gefunden/.test(r.erg) && !r.zugriffe.some((x) => /^(PUT|POST)/.test(x)), [r.erg.slice(0, 300), r.zugriffe]);
 
   await b.close(); console.log(ok ? '\nORDNER-UMZUG: BESTANDEN' : '\nORDNER-UMZUG: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();

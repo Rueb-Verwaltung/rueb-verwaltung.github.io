@@ -155,7 +155,7 @@ async function sofortAnwenden() {
           const name = String(v.liste || "Einkauf").trim();
           let l = d.listen.find((x) => x.name.toLowerCase().startsWith(name.toLowerCase()) || name.toLowerCase().startsWith(x.name.toLowerCase()));
           if (!l) { l = { id: uid(), name, punkte: [], angelegt: new Date().toISOString(), von: v.von || wer() }; d.listen.push(l); }
-          for (const e of v.eintraege) l.punkte.push({ id: uid(), text: e.text, erledigt: false, von: v.von || wer() });
+          for (const e of v.eintraege) punktDazu(l, e.text, v.von || wer());
         });
         await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
         S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
@@ -193,17 +193,7 @@ function viewListen() {
     l = t;
   }
   if (!l.length) return KARTEN_LINK() + leerKarte("Noch keine Liste. Mit + anlegen, zum Beispiel „Einkauf“ oder „Packliste Urlaub“.");
-  return kopf + l.map((liste) => {
-    const offen = liste.punkte.filter((p) => !p.erledigt), fertig = liste.punkte.filter((p) => p.erledigt);
-    const zeile = (p) => `<li class="a-zeile"><button type="button" class="haken${p.erledigt ? " an" : ""}" data-punkt="${esc(liste.id)}|${esc(p.id)}" aria-label="„${esc(p.text)}“ ${p.erledigt ? "wieder öffnen" : "abhaken"}"></button>
-      <span class="zeile"><span class="zeile-haupt"><span class="zeile-titel${p.erledigt ? " erledigt" : ""}">${esc(p.text)}</span>${p.von ? `<span class="zeile-sub"><span>${esc(p.von)}</span></span>` : ""}</span></span></li>`;
-    return `<div class="karte">
-      <div class="karte-kopf"><button type="button" class="kopf-knopf" data-liste="${esc(liste.id)}"><h2>${esc(liste.name)}</h2></button><span class="neben">${offen.length} offen</span></div>
-      <ul class="liste">${offen.map(zeile).join("")}${fertig.map(zeile).join("")}</ul>
-      <form class="neu-zeile" data-neu-punkt="${esc(liste.id)}"><input name="t" placeholder="Hinzufügen …" autocomplete="off" enterkeyhint="done"><button class="knopf knopf-klein" aria-label="Hinzufügen">+</button></form>
-      ${fertig.length ? `<button type="button" class="knopf knopf-klein" data-aufraeumen="${esc(liste.id)}">${fertig.length} Erledigte entfernen</button>` : ""}
-    </div>`;
-  }).join("");
+  return kopf + l.map(listeHtml).join("");
 }
 
 // C23: Serie (Tage in Folge, an denen alles Fällige erledigt war) und Wochenquote (letzte 7 Tage) je Person
@@ -406,7 +396,7 @@ function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nach
 const PERSONEN = [["", "–"], ["Peter", "Peter"], ["Jana", "Jana"], ["Peter & Jana", "Peter & Jana"], ["Kinder", "Kinder"], ["Familie", "Familie"]];
 const F = {
   angebot: (x = {}) => angebotForm(x),
-  liste: (x = {}) => formular({ titel: x.id ? "Liste" : "Neue Liste", sammlung: "listen", pflicht: "name", werte: { punkte: [], ...x }, felder: [["name", "Name der Liste"]] }),
+  liste: (x = {}) => formular({ titel: x.id ? "Liste" : "Neue Liste", sammlung: "listen", pflicht: "name", werte: { punkte: [], ...x }, felder: [["name", "Name der Liste"], ["art", "Art", "select", LISTENARTEN], ["sortierung", "Reihenfolge", "select", SORTIERUNGEN], ["erledigte", "Erledigte / alte Artikel", "select", ERLEDIGTE]] }),
   routine: (x = {}) => formular({ titel: x.id ? "Routine" : "Neue Routine", sammlung: "routinen", pflicht: "text", werte: { wann: "taeglich", zeit: "morgen", person: x.id ? "" : wer(), ...x },
     felder: [["text", "Was?"], ["wann", "Wann", "select", WANN], ["zeit", "Tageszeit", "select", TAGESZEIT], ["person", "Person", "select", PERSONEN]] }),
   vertrag: (x = {}) => formular({ titel: x.id ? "Vertrag" : "Neuer Vertrag", sammlung: "vertraege", pflicht: "name", werte: { intervall: "monat", verlaengerung: "12", ...x },
@@ -460,16 +450,19 @@ function neuWahl() {
 /* ---------- Ereignisse ---------- */
 const finde = (s, id) => S.daten[s].find((x) => x.id === id);
 function binde(main) {
+  listenBinden(main);
   $$("[data-vs-ok]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsOk, true)));
   $$("[data-vs-weg]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsWeg, false)));
   $$("[data-liste]", main).forEach((b) => b.addEventListener("click", () => F.liste(finde("listen", b.dataset.liste))));
   $$("[data-neu-punkt]", main).forEach((f) => f.addEventListener("submit", async (e) => {
     e.preventDefault(); const t = f.t.value.trim(); if (!t) return;
-    try { await speichern((d) => { d.listen.find((x) => x.id === f.dataset.neuPunkt).punkte.push({ id: uid(), text: t, erledigt: false, von: wer() }); }); render(); $(`[data-neu-punkt="${f.dataset.neuPunkt}"] input`)?.focus(); } catch (err) { fehler(err); }
+    try { let neu; await speichern((d) => { neu = punktDazu(d.listen.find((x) => x.id === f.dataset.neuPunkt), t, wer()); }); render();
+      if (listenArt(finde("listen", f.dataset.neuPunkt)) === "leihe") { punktBlatt(f.dataset.neuPunkt, neu.id); return; }   // gleich eintragen, wer es hat
+      $(`[data-neu-punkt="${f.dataset.neuPunkt}"] input`)?.focus(); } catch (err) { fehler(err); }
   }));
   $$("[data-punkt]", main).forEach((b) => b.addEventListener("click", async () => {
-    const [l, p] = b.dataset.punkt.split("|");
-    try { await speichern((d) => { const x = d.listen.find((y) => y.id === l).punkte.find((y) => y.id === p); x.erledigt = !x.erledigt; }); render(); } catch (e) { fehler(e); }
+    const [l, p] = b.dataset.punkt.split("|"); b.disabled = true;   // Doppeltipp nicht zweimal zählen
+    try { await speichern((d) => { const x = d.listen.find((y) => y.id === l); punktUmschalten(x.punkte.find((y) => y.id === p), listenArt(x)); }); render(); } catch (e) { b.disabled = false; fehler(e); }
   }));
   $$("[data-aufraeumen]", main).forEach((b) => b.addEventListener("click", async () => {
     // bewusst gewählte Sammellöschung: Datenwächter freigeben
@@ -580,7 +573,7 @@ function listeVorschlag(name, punkte) {
       await speichern((d) => {
         let l = id && d.listen.find((x) => x.id === id);
         if (!l) { l = { id: uid(), name: name.charAt(0).toUpperCase() + name.slice(1), punkte: [] }; d.listen.push(l); }
-        for (const t of neu) l.punkte.push({ id: uid(), text: t, erledigt: false, von: wer() });
+        for (const t of neu) punktDazu(l, t, wer());
       });
       dlg.close(); render(); status(`${neu.length} auf die Liste gesetzt`);
     } catch (err) { fehler(err); }

@@ -38,8 +38,9 @@
     if (!res.ok) throw Object.assign(new Error(`OneDrive ${res.status}`), { status: res.status });
     return res.status === 204 ? {} : res.json();
   }
-  const dateiUrl = () => `${GRAPH}/root:/${DATEI.split("/").map(encodeURIComponent).join("/")}`;
+  const dateiUrl = () => `${GRAPH}/root:/${(window.ORDNER ? ORDNER.pfad(DATEI) : DATEI).split("/").map(encodeURIComponent).join("/")}`;
   async function laden() {
+    await window.ORDNER?.klaeren(await AUTH.token());
     const meta = await api(`${dateiUrl()}?$select=id,eTag,@microsoft.graph.downloadUrl`);
     if (!meta) return { reg: { format: "rueb-excel-register", version: 1, stand: "", dateien: {} }, etag: null };
     const reg = await (await fetch(meta["@microsoft.graph.downloadUrl"])).json();

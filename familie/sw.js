@@ -1,6 +1,6 @@
 // App-Dateien immer zuerst frisch aus dem Netz, nur offline aus dem Cache. OneDrive-Inhalte werden NIE zwischengespeichert.
-const CACHE = "familie-v34";
-const DATEIEN = ["./", "index.html", "app.css", "config.js", "nachholen.js", "speicher.js", "app.js", "karten.js", "vorlagen.js", "angebote.js", "lib/qrcode.js", "fonts/barlow-400.woff2", "fonts/barlow-500.woff2", "fonts/barlow-600.woff2", "manifest.webmanifest", "icons/icon-192.png", "icons/logo.png"];
+const CACHE = "familie-v35";
+const DATEIEN = ["./", "index.html", "app.css", "config.js", "nachholen.js", "speicher.js", "app.js", "karten.js", "vorlagen.js", "angebote.js", "listen.js", "lib/qrcode.js", "fonts/barlow-400.woff2", "fonts/barlow-500.woff2", "fonts/barlow-600.woff2", "manifest.webmanifest", "icons/icon-192.png", "icons/logo.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("familie-") && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim()));

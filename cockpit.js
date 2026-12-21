@@ -85,14 +85,15 @@ async function cockpitLaden() {
   if (!tok) return null;
   await window.ORDNER?.klaeren(tok);
   const pfad = op(CFG.ordner).split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=name,file,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
+  const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=id,name,file,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
   if (res.status === 404) return [];
   if (res.status === 401) { LS.del("token"); return null; }
   if (!res.ok) throw new Error(`OneDrive ${res.status}`);
-  const dateien = (await res.json()).value.filter((f) => f.file && /\.json$/i.test(f.name) && f["@microsoft.graph.downloadUrl"]);
+  const dateien = (await res.json()).value.filter((f) => f.file && /\.json$/i.test(f.name));
   const module = await Promise.all(dateien.map(async (f) => {
     try {
-      const j = await (await fetch(f["@microsoft.graph.downloadUrl"])).json();
+      const adr = f["@microsoft.graph.downloadUrl"];
+      const j = await (adr ? await fetch(adr) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: "Bearer " + tok } })).json();
       if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return j;
       return j && j.format === "rueb-cockpit" && Array.isArray(j.eintraege) ? j : null;
     } catch { return null; }

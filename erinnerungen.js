@@ -28,7 +28,7 @@
 
   /* Eine Seite Ordnerinhalt; weiter = @odata.nextLink */
   async function inhalt(ordnerId, weiter) {
-    const pfad = weiter || (ordnerId ? `/items/${encodeURIComponent(ordnerId)}/children` : `/root:/${encodeURIComponent(ORDNER)}:/children`) + "?$top=120&$expand=thumbnails";
+    const pfad = weiter || (ordnerId ? `/items/${encodeURIComponent(ordnerId)}/children` : `/root:/${(window.ORDNER ? window.ORDNER.pfad(ORDNER) : ORDNER).split("/").map(encodeURIComponent).join("/")}:/children`) + "?$top=120&$expand=thumbnails";
     const d = await api(pfad);
     const ordner = [], medien = [];
     for (const x of d.value || []) {
@@ -113,7 +113,7 @@
       try { erst = await inhalt(stapel[stapel.length - 1].id); }
       catch (e) {
         if (e.status === 404 && stapel.length === 1) {
-          fl.innerHTML = `<p class="eri-info"><b>Noch kein Ordner „${ORDNER}“ im OneDrive.</b><br>So geht es los: In OneDrive (oberste Ebene) einen Ordner „${ORDNER}“ anlegen und die Fotos und Videos von der Festplatte hineinladen – am besten in Unterordnern nach Jahr oder Anlass (z. B. „1995“, „2018 Hochzeit“). Die App zeigt dann alles hier an, Ordner für Ordner. Sie liest nur und verändert nichts.</p>`;
+          fl.innerHTML = `<p class="eri-info"><b>Noch kein Ordner „${ORDNER}“ im OneDrive.</b><br>So geht es los: In OneDrive (${window.ORDNER?.WURZEL ? `im Ordner „${window.ORDNER.WURZEL}“` : "oberste Ebene"}) einen Ordner „${ORDNER}“ anlegen und die Fotos und Videos von der Festplatte hineinladen – am besten in Unterordnern nach Jahr oder Anlass (z. B. „1995“, „2018 Hochzeit“). Die App zeigt dann alles hier an, Ordner für Ordner. Sie liest nur und verändert nichts.</p>`;
         } else fl.innerHTML = `<p class="eri-info">${e.offline ? "Keine Verbindung – Erinnerungen gibt es nur online." : "Konnte nicht laden: " + escH(e.message)}</p>`;
         return;
       }
