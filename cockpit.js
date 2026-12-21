@@ -391,7 +391,7 @@ function mehrRender() {
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     ${window.RB_SCHNELL ? schnellKarte() : ""}
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
-    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen oben auf „Heute“.</p>
+    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>

@@ -41,7 +41,7 @@
     body { margin: 0; min-height: 100dvh; background: var(--grund); color: var(--text);
       font: 500 15px/1.4 var(--schrift); -webkit-font-smoothing: antialiased; }
     main { max-width: 720px; margin: 0 auto;
-      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(var(--nav-h, 124px) + env(safe-area-inset-bottom, 0px) + 88px); }
     .kopf { display: flex; align-items: center; gap: 10px; padding: 0 0 18px; }
     .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
       -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
@@ -90,11 +90,14 @@
     .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
     .stand .alt { color: #f5c76b; }
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
-    /* Reiter Heute / KI */
-    .reiter { display: flex; gap: 4px; padding: 4px; margin: 0 0 18px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 999px; }
-    .reiter a { flex: 1; text-align: center; min-height: 44px; line-height: 44px; border-radius: 999px; color: var(--text-2); text-decoration: none; font-weight: 600; }
-    .reiter a[aria-current="page"] { background: var(--akzent); color: var(--grund); }
-    .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    /* Leiste unten: Favoriten (eine Zeile, seitlich wischbar), darunter Heute / KI / Mehr */
+    .unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .reiter { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
+    .reiter a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
+    .reiter svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .reiter a[aria-current="page"] { color: var(--akzent); font-weight: 600; }
+    .reiter a[aria-current="page"] svg { stroke-width: 2.1; }
+    .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
     .installieren { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--marke, var(--akzent)); }
     .installieren[hidden] { display: none; }
     .inst-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
@@ -126,10 +129,12 @@
     .post-info:empty { display: none; }
     .post-info a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--akzent); color: var(--text); text-decoration: none; font-weight: 600; }
     body.ansicht-ki .post-info, body.ansicht-mehr .post-info, body.sucht .post-info { display: none; }
-    .favoriten { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+    .favoriten { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .favoriten::-webkit-scrollbar { display: none; }
     .favoriten:empty { display: none; }
-    .favoriten a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
-    .favoriten a:active { background: var(--flaeche-2); }
+    .favoriten a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
+    .favoriten a { background: var(--flaeche-2); }
+    .favoriten a:active { background: var(--linie); }
     .mehr-karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; }
     .mehr-karte h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     .mehr-karte p { margin: 4px 0 10px; color: var(--text-2); font-size: 14px; }
@@ -216,16 +221,9 @@
       <h1>Rüb-Verwaltung</h1>
     </header>
 
-    <nav class="reiter" aria-label="Ansicht">
-      <a href="#heute" data-ansicht="heute">Heute</a>
-      <a href="#ki" data-ansicht="ki">KI</a>
-      <a href="#mehr" data-ansicht="mehr">Mehr</a>
-    </nav>
-
     <section id="start-hilfe" class="start-hilfe" aria-label="Starthilfe" hidden></section>
     <div class="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <section id="treffer" aria-label="Suchergebnisse" hidden></section>
-    <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
     <p class="post-info" id="post-info"></p>
 
     <section id="tag" aria-label="Tagesansicht"></section>
@@ -294,13 +292,30 @@
       <p>Fehler „AADSTS50011“ beim Anmelden heißt: Die Adresse der jeweiligen App fehlt in dieser Liste. Keine Administratorzustimmung erteilen.</p>
     </details>
   </main>
+  <!-- Menü und Favoriten unten in Daumennähe (C137) -->
+  <div class="unten" id="unten">
+    <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
+    <nav class="reiter" aria-label="Ansicht">
+      <a href="#heute" data-ansicht="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8.5 15.5l2.3 2 4.7-4"/></svg><span>Heute</span></a>
+      <a href="#ki" data-ansicht="ki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9zM18.5 16.5v4M16.5 18.5h4"/></svg><span>KI</span></a>
+      <a href="#mehr" data-ansicht="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></a>
+    </nav>
+  </div>
+  <script>
+    // Höhe der Leiste für Seitenabstand und Mikrofon (sprachbefehl.js nutzt --nav-h)
+    (function () {
+      var f = document.getElementById("favoriten"), n = f.nextElementSibling;
+      function m() { document.documentElement.style.setProperty("--nav-h", f.offsetHeight + n.offsetHeight + "px"); }
+      m(); if (window.ResizeObserver) { var o = new ResizeObserver(m); o.observe(f); o.observe(n); } else addEventListener("resize", m);
+    })();
+  </script>
   <script src="anmeldung-teilen.js?v=3"></script>
   <script src="ordner.js?v=2"></script>
   <script src="push.js?v=1"></script>
   <script src="excel-register.js?v=1"></script>
   <script src="excel-inhalt.js?v=1"></script>
   <script src="erinnerungen.js?v=1"></script>
-  <script src="cockpit.js?v=31"></script>
+  <script src="cockpit.js?v=32"></script>
   <script src="gemeinsam.js?v=5" defer></script>
   <script src="sprachbefehl.js?v=13" defer></script>
   <script>
