@@ -11,7 +11,7 @@ Startseite der Rüb-Apps: https://rueb-verwaltung.github.io/
 
 ## Tagesansicht (Cockpit)
 
-Die Startseite liest nach der Anmeldung (nur Leserecht `Files.Read`) alle Dateien im OneDrive-Ordner `Rüb Cockpit/` und zeigt Überfälliges, Heute und die nächsten 14 Tage. Sie schreibt nichts.
+Die Startseite liest nach der Anmeldung (nur Leserecht `Files.Read`) alle Dateien im OneDrive-Ordner `Rüb Cockpit/` und zeigt Überfälliges, Heute und Morgen (Späteres nur als Anzahl mit Link zum Kalender). Sie schreibt nichts.
 
 Jedes Modul schreibt seine eigene Datei, z. B. `Rüb Cockpit/kalender.json`. Format „rueb-cockpit“, Version 1:
 

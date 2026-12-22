@@ -155,18 +155,25 @@ function zeileLink(e) {
   </a>`;
 }
 /* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
-   Fällige Wiedervorlagen stehen oben, der ganze Plan aufklappbar unten. */
+   „Heute“ zeigt nur fällige Wiedervorlagen, „KI“ den ganzen Plan. Alles ist klappbar und startet zugeklappt;
+   was offen war, merkt sich das Gerät (C140). */
+const klapp = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] ? " open" : ""}`;
+document.addEventListener("toggle", (e) => {
+  const k = e.target.dataset?.klapp; if (!k) return;
+  LS.set("klapp", { ...LS.get("klapp", {}), [k]: e.target.open });
+}, true);
 const WER_TEXT = { Sie: "Ihre Schritte", Entscheidung: "Zu entscheiden", Claude: "Baut Claude" };
-function ausbauHtml(a) {
+function ausbauHtml(a, nurFaellig) {
   if (!a) return "";
   const h = heute(), offen = a.punkte.filter((p) => p.status !== "erledigt");
   if (!offen.length) return "";
   const faellig = offen.filter((p) => p.wiedervorlage && p.wiedervorlage <= h);
   const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.modul || p.art ? `<span>${[p.modul, p.art].filter(Boolean).map((c) => `<span class="ab-chip">${esc(c)}</span>`).join("")}</span>` : ""}${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
-  const gruppe = (w) => { const l = offen.filter((p) => p.wer === w); return l.length ? `<h3>${WER_TEXT[w]} <span>${l.length}</span></h3><ol>${l.map(punkt).join("")}</ol>` : ""; };
-  return `${faellig.length ? `<section class="gruppe g-ausbau"><h2>Ausbauplan · jetzt dran <span>${faellig.length}</span></h2><ol class="ausbau-faellig">${faellig.map(punkt).join("")}</ol></section>` : ""}
-  <details class="ausbau"><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
+  const gruppe = (w) => { const l = offen.filter((p) => (WER_TEXT[p.wer] ? p.wer : "Sie") === w); return l.length ? `<details class="ab-gruppe" ${klapp("ausbau-" + w)}><summary>${WER_TEXT[w]} <span>${l.length}</span></summary><ol>${l.map(punkt).join("")}</ol></details>` : ""; };
+  if (nurFaellig) return faellig.length ? `<details class="gruppe ausbau g-ausbau" ${klapp("ausbau-heute")}><summary>Ausbauplan · jetzt dran <span>${faellig.length}</span></summary><ol>${faellig.map(punkt).join("")}</ol></details>` : "";
+  return `<details class="ausbau" ${klapp("ausbau")}><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
     ${a.naechste ? `<p class="ab-naechste"><b>Nächster Schritt:</b> ${esc(a.naechste)}</p>` : ""}
+    ${faellig.length ? `<details class="ab-gruppe" ${klapp("ausbau-dran")}><summary>Jetzt dran <span>${faellig.length}</span></summary><ol>${faellig.map(punkt).join("")}</ol></details>` : ""}
     ${["Sie", "Entscheidung", "Claude"].map(gruppe).join("")}
   </details>`;
 }
@@ -221,7 +228,7 @@ function kiRender() {
     <p>Mikrofon antippen und sagen, zum Beispiel „Morgen 10 Uhr Zahnarzt für Jana“. Datum, Uhrzeit, Person und Wiederholung werden erkannt, Sie prüfen und sichern.</p>
     <div class="ki-knoepfe"><a class="knopf primaer" href="kalender/#sprechen">Neuer Eintrag per Sprache</a><a class="knopf" href="https://claude.ai/new" target="_blank" rel="noopener">Mit Claude besprechen</a></div>
   </div>
-  ${plan ? `<div class="ki-karte">${plan.replace("<details class=\"ausbau\">", "<details class=\"ausbau\" open>")}</div>` : `<div class="ki-karte"><h2>Ausbauplan</h2><p>Noch nicht geladen.</p></div>`}
+  ${plan ? `<div class="ki-karte">${plan}</div>` : `<div class="ki-karte"><h2>Ausbauplan</h2><p>Noch nicht geladen.</p></div>`}
   <div class="ki-karte gedaechtnis">
     <h2>Projektgedächtnis</h2>
     <p>Was Claude sich merkt: Stand, Regeln und offene Punkte je Projekt (OneDrive „${GEDAECHTNIS_ORDNER}“, nur lesen).</p>
@@ -389,18 +396,18 @@ function mehrRender() {
   $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Dieses Gerät</h2><p>Wer nutzt dieses Handy? Steuert Begrüßung und Ansicht.</p>
       <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
+    <div class="mehr-karte"><h2>App-Version</h2><p>Updates kommen automatisch. Hier laden Sie die neueste Version sofort. Ihre Daten bleiben erhalten.</p>
+      <div class="mehr-knoepfe"><button type="button" id="m-update">Neueste Version laden</button></div></div>
+    <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
+      <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     ${window.RB_SCHNELL ? schnellKarte() : ""}
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
-    <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
-      <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte"><h2>Darstellung</h2><p>Gilt für die Startseite und alle Module auf diesem Gerät.</p>
-      <div class="segment" id="m-thema" role="group" aria-label="Darstellung">${[["hell", "Hell"], ["dunkel", "Dunkel"], ["automatisch", "Wie System"]].map(([w, t]) => `<button type="button" data-thema="${w}" aria-pressed="${(window.RB_THEMA ? RB_THEMA.wert() : "automatisch") === w}">${t}</button>`).join("")}</div></div>
-    <div class="mehr-karte"><h2>App</h2><p>Updates kommen automatisch. Bei einer neuen Version erscheint oben „Aktualisieren“.</p>
-      <div class="mehr-knoepfe"><button type="button" id="m-update">Jetzt neu laden</button></div></div>`;
+      <div class="segment" id="m-thema" role="group" aria-label="Darstellung">${[["hell", "Hell"], ["dunkel", "Dunkel"], ["automatisch", "Wie System"]].map(([w, t]) => `<button type="button" data-thema="${w}" aria-pressed="${(window.RB_THEMA ? RB_THEMA.wert() : "automatisch") === w}">${t}</button>`).join("")}</div></div>`;
   favWahlRender();
   $("#mehr").querySelectorAll("[data-thema]").forEach((b) => b.addEventListener("click", () => {
     window.RB_THEMA?.setzen(b.dataset.thema);
@@ -410,7 +417,11 @@ function mehrRender() {
   $("#m-an").addEventListener("click", () => AUTH.anmelden());
   $("#mehr").querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
   $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
-  $("#m-update").addEventListener("click", () => (window.RB_UPDATE ? RB_UPDATE.aktualisieren() : location.reload()));
+  $("#m-update").addEventListener("click", async (e) => {
+    const k = e.target; k.disabled = true; k.textContent = "Wird geladen …";
+    if (!window.RB_UPDATE?.manuell) return location.reload();
+    if (!(await RB_UPDATE.manuell())) { k.disabled = false; k.textContent = "Neueste Version laden"; }
+  });
   pushKarte();
   if ($("#m-excel")) RB_XLS.karte($("#m-excel"));
   $("#mehr").querySelectorAll("[data-schnell-kopie]").forEach((b) => b.addEventListener("click", async () => {
@@ -553,18 +564,20 @@ function render(module) {
   const zurufIds = new Set(zurufe.map((z) => z.id));
   if (kal) kal.eintraege = kal.eintraege.filter((e) => !zurufIds.has(e.id));
   const g = gruppen(module);
-  const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen", woche: "Nächste 7 Tage", spaeter: "Bis 14 Tage" };
-  let html = ausbauHtml(ausbau).split("<details")[0];
+  const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
+  let html = ausbauHtml(ausbau, true);
   if (zurufe.length) html += `<section class="gruppe g-pinnwand"><h2>Zurufe an dich <span>${zurufe.length}</span></h2>${zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join("")}</section>`;
   let leer = true;
-  for (const k of ["ueber", "heute", "morgen", "woche", "spaeter"]) {
+  for (const k of ["ueber", "heute", "morgen"]) {
     if (!g[k].length) continue;
     leer = false;
     const kurz = k === "ueber" && !alleUeber && g[k].length > 6;
     const liste = kurz ? g[k].slice(0, 5) : g[k];
     html += `<section class="gruppe g-${k}"><h2>${titel[k]} <span>${g[k].length}</span></h2>${liste.map(zeile).join("")}${kurz ? `<button class="mehr" id="alle-ueber">Alle ${g[k].length} überfälligen zeigen</button>` : ""}</section>`;
   }
-  if (leer) html += `<p class="leise">${module.length ? "Nichts fällig in den nächsten 14 Tagen." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
+  if (leer) html += `<p class="leise">${module.length ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
+  const danach = g.woche.length + g.spaeter.length;
+  if (danach) html += `<p class="leise"><a href="kalender/#kalender">${danach} weitere in den nächsten 14 Tagen</a></p>`;
   const alt = (m) => Date.now() - new Date(m.stand) > 2 * 864e5;
   html += `<p class="stand">${module.map((m) => `<span class="${alt(m) ? "alt" : ""}">${esc(m.name)}: Stand ${esc(zeitDe(m.stand))}${alt(m) ? " – bitte Modul öffnen" : ""}</span>`).join("")}</p>`;
   AUSBAU = ausbau;

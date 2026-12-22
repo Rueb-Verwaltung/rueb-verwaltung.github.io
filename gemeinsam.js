@@ -74,7 +74,35 @@
   pruefen();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) pruefen(); });
   setInterval(function () { if (!document.hidden) pruefen(); }, 10 * 60 * 1000);
-  window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren };
+  /* Neu laden per Knopf mit Rückmeldung (C143): vorher Verbindung prüfen, danach Version mit dem Server vergleichen */
+  function meldung(text, gut) {
+    var alt = document.getElementById("rb-neu-meldung"); if (alt) alt.remove();
+    var d = document.createElement("div");
+    d.id = "rb-neu-meldung"; d.setAttribute("role", "status"); d.textContent = (gut ? "✓ " : "") + text;
+    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;max-width:480px;margin:0 auto;padding:14px 16px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#fff;background:" + (gut ? "#1f7a43" : "#a3332e");
+    d.onclick = function () { d.remove(); };
+    document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, gut ? 5000 : 10000);
+  }
+  var KEINE_VERBINDUNG = "Nicht geladen: keine Verbindung zum Server. Bitte später noch einmal versuchen.";
+  function manuell() {   // Ergebnis false = nicht neu geladen
+    return serverVersionen().then(function (fern) {
+      if (!fern) { meldung(KEINE_VERBINDUNG, false); return false; }
+      try { sessionStorage.setItem("rb-neu-geladen", JSON.stringify(eigene)); sessionStorage.setItem("rb-auto-neu", String(Date.now())); } catch (e) {}
+      aktualisieren(); return true;
+    });
+  }
+  (function () {
+    var vorher = null;
+    try { vorher = sessionStorage.getItem("rb-neu-geladen"); sessionStorage.removeItem("rb-neu-geladen"); } catch (e) {}
+    if (!vorher) return;
+    serverVersionen().then(function (fern) {
+      if (!fern) meldung("Neu geladen, aber die Version ließ sich nicht prüfen (keine Verbindung).", false);
+      else if (veraltet(fern)) meldung("Die neue Version ist noch nicht angekommen. App ganz schließen und neu öffnen.", false);
+      else meldung(vorher === JSON.stringify(eigene) ? "Neu geladen. Sie haben die neueste Version." : "Hat geklappt: Neue Version geladen.", true);
+    });
+  })();
+  window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren, manuell: manuell };
 
   /* ---------- 2. Zurück = Ebene höher ---------- */
   // Reiter wechseln ersetzt den Verlaufseintrag (kein Hüpfen zwischen Reitern)

@@ -24,7 +24,7 @@
     :root {
       color-scheme: dark;
       --grund: #0b0b0b; --flaeche: #151515; --flaeche-2: #1f1f1f; --linie: #2e2e2e;
-      --text: #f2f1ee; --text-2: #a9a7a2; --akzent: #f2f1ee; --r: 14px;
+      --text: #f2f1ee; --text-2: #a9a7a2; --akzent: #f2f1ee; --auf-akzent: #0b0b0b; --r: 14px;
       --schrift: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --marke: #f2645f;
       --p-peter: #4a7cff; --p-jana: #7ccf3c; --p-beide: linear-gradient(135deg, #4a7cff 50%, #7ccf3c 50%); --p-kinder: #e5b84b; --p-familie: #a78bfa; --p-geb: #ec5fb0; --p-ohne: #8a8884;
@@ -33,7 +33,7 @@
     :root[data-theme="light"] {
         color-scheme: light;
         --grund: #f1f0ed; --flaeche: #ffffff; --flaeche-2: #f6f5f2; --linie: #dcdad5;
-        --text: #111111; --text-2: #5b5954; --akzent: #111111; --marke: #c42f2a;
+        --text: #111111; --text-2: #5b5954; --akzent: #111111; --auf-akzent: #ffffff; --marke: #c42f2a;
         --p-peter: #1f5fd6; --p-jana: #3f8a12; --p-beide: linear-gradient(135deg, #1f5fd6 50%, #3f8a12 50%); --p-kinder: #a36f00; --p-familie: #7a52d6; --p-geb: #c22f86; --p-ohne: #757575;
     }
     * { box-sizing: border-box; }
@@ -173,12 +173,12 @@
     .sh-schritte li:first-child { border-top: 0; }
     .sh-schritte p { margin: 4px 0 8px; color: var(--text-2); font-size: 15px; }
     .sh-haken { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--linie); display: grid; place-items: center; font-weight: 700; }
-    .sh-schritte li.fertig .sh-haken { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent, #fff); }
+    .sh-schritte li.fertig .sh-haken { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
     .sh-schritte li.fertig b { color: var(--text-2); }
     .start-hilfe .segment { display: flex; gap: 8px; }
     .start-hilfe .segment button, .mehr-karte .segment button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; }
     .mehr-karte .segment { display: flex; gap: 8px; }
-    .mehr-karte .segment button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent, #fff); border-color: var(--akzent); }
+    .mehr-karte .segment button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
     .sh-wo { margin: 8px 0 12px; }
     .sh-warn { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e5b84b 22%, transparent); }
     .sh-wo summary { cursor: pointer; font-weight: 600; min-height: 32px; }
@@ -187,15 +187,19 @@
     .sh-fertig { width: 100%; }
     body.starthilfe-an #installieren, body.starthilfe-an .tag-leer { display: none !important; }
     /* Für Jana ausgeblendet: Verwaltung und Ausbauplan */
-    body.nutzer-jana .einrichtung, body.nutzer-jana #tag .ausbau, body.nutzer-jana #tag .ausbau-faellig, body.nutzer-jana #tag .ausbau-kopf, body.nutzer-jana #tag .g-ausbau { display: none; }
+    body.nutzer-jana .einrichtung, body.nutzer-jana #tag .ausbau, body.nutzer-jana #tag .ausbau-kopf, body.nutzer-jana #tag .g-ausbau { display: none; }
     /* Ausbauplan */
     .ausbau { margin: 18px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
-    .ausbau summary { cursor: pointer; font-weight: 600; min-height: 28px; }
-    .ausbau summary span, .ausbau h3 span { font-weight: 400; color: var(--text-2); font-size: 14px; margin-left: 6px; }
-    .ausbau h3 { font-size: 15px; margin: 16px 0 6px; }
-    .ausbau ol, .ausbau-faellig { margin: 0; padding-left: 22px; }
-    .ausbau li, .ausbau-faellig li { margin: 0 0 8px; }
-    .ausbau-faellig { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); padding: 12px 14px 4px 34px; }
+    .ausbau summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; list-style: none; }
+    .ausbau summary::-webkit-details-marker { display: none; }
+    .ausbau summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .ausbau[open] > summary::after, .ab-gruppe[open] > summary::after { transform: rotate(-135deg); }
+    .leise a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+    .ausbau.gruppe { margin: 0 0 14px; padding: 2px 16px; }
+    .ab-gruppe { border-top: 1px solid var(--linie); }
+    .ausbau summary span { font-weight: 400; color: var(--text-2); font-size: 14px; margin-left: 6px; }
+    .ausbau ol { margin: 4px 0 12px; padding-left: 22px; }
+    .ausbau li { margin: 0 0 8px; }
     .ab-titel { display: block; }
     .ab-naechste { margin: 12px 0 0; }
     .schnell-liste { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -322,8 +326,8 @@
   <script src="excel-inhalt.js?v=1"></script>
   <script src="erinnerungen.js?v=2"></script>
   <script src="musik.js?v=1"></script>
-  <script src="cockpit.js?v=33"></script>
-  <script src="gemeinsam.js?v=6" defer></script>
+  <script src="cockpit.js?v=34"></script>
+  <script src="gemeinsam.js?v=7" defer></script>
   <script src="sprachbefehl.js?v=13" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
