@@ -1,4 +1,4 @@
-// C147: gemeinsame Ansicht für Mails und Scans im Eingang – automatische Kennzeichnung, Filter, Suche; aus einem Scan per E-Mail antworten.
+// C147: gemeinsame Ansicht für Mails und Scans im Eingang – Kategorie Mail/Scan unter dem Symbol, Filter, Suche; aus einem Scan per E-Mail antworten.
 // Start: Testserver auf 8780, dann: node tests/buero-gemeinsam-c147-test.js
 const { chromium, devices } = require('playwright');
 function pdf(text) {
@@ -65,11 +65,13 @@ function pdf(text) {
   const marke = (sel) => p.$eval(`${sel} .post-marken`, (x) => x.textContent);
   await neu('#eingang'); await p.waitForSelector('[data-mail="M1"]'); await p.waitForTimeout(800);
   pruef('Eine Liste, nach Zeit gemischt', (await ids()).join() === 'M1,C1,M2,H1,A1,E1', await ids());
-  const m = { M1: await marke('[data-mail="M1"]'), C1: await marke('[data-pruefen="C1"]'), H1: await marke(':is([data-pruefen="H1"],[data-wartet="H1"])'), A1: await marke(':is([data-pruefen="A1"],[data-wartet="A1"])'), E1: await marke(':is([data-pruefen="E1"],[data-wartet="E1"])'), M2: await marke('[data-mail="M2"]') };
-  pruef('Kennzeichnung Mail, Scan, Handy, Mail-Anhang', /^Mail/.test(m.M1) && /^Scan/.test(m.C1) && /^Handy/.test(m.H1) && /^Mail-Anhang/.test(m.A1) && /^Mail-Anhang/.test(m.E1) && /im Scan-Eingang/.test(m.M2), m);
+  const kat = await p.$$eval('#inhalt .post-liste > li[data-art]', (l) => l.map((x) => [x.dataset.art, x.querySelector('.ein-symbol .ein-kat')?.textContent, !!x.querySelector('.scan-symbol')].join(':')));
+  pruef('Unter jedem Symbol steht Mail oder Scan, Scans mit Dokumentsymbol', kat.join() === 'mail:Mail:false,scan:Scan:true,mail:Mail:false,scan:Scan:true,scan:Scan:true,scan:Scan:true', kat);
+  pruef('Dokument ist schwarz, keine Marken Handy/Mail-Anhang', await p.$eval('.scan-symbol .blatt-f', (x) => getComputedStyle(x).fill) === 'rgb(17, 17, 17)' && !/Handy|Mail-Anhang/.test(await p.innerText('#inhalt')) && /im Scan-Eingang/.test(await marke('[data-mail="M2"]')));
   pruef('Zahlen im Filter', /Alle 6\s*Mails 2\s*Scans 4/.test(await p.innerText('.ein-werkzeug .segment')), await p.innerText('.ein-werkzeug .segment'));
   pruef('Kein Querscrollen auf dem Handy', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'gemeinsam.png'), fullPage: true });
+  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'gemeinsam-dunkel.png') });
   await p.click('[data-ein-filter=mail]'); const nm = await ids(); await p.click('[data-ein-filter=scan]'); const ns = await ids();
   pruef('Filter Mails und Scans', nm.join() === 'M1,M2' && ns.join() === 'C1,H1,A1,E1', [nm, ns]);
   await neu('#eingang'); await p.waitForSelector('[data-pruefen="C1"]'); await p.waitForTimeout(600);
