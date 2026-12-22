@@ -1,0 +1,59 @@
+// Erzeugt im Browser Testfotos mit bekannter Lösung: Brief als gewölbte Fläche im Raum, Kamera, Tisch, Licht, Rauschen.
+// Wird mit page.addScriptTag geladen. SZENEN.foto(einstellungen) → { canvas, U, V, ecken, text }
+(function () {
+  const zufall = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 1 | s)), (s ^= s + Math.imul(s ^ (s >>> 7), 61 | s)), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+  const SATZ = ["Sehr geehrte Damen und Herren,", "hiermit stellen wir Ihnen die nachfolgenden Leistungen in Rechnung.", "Bitte überweisen Sie den Betrag bis zum 24.12.2026 auf das unten genannte Konto.", "Die Wartung der Heizungsanlage wurde am 03.12.2026 vollständig durchgeführt.", "Alle Messwerte lagen innerhalb der vorgeschriebenen Grenzen.", "Der nächste Termin ist nach Ablauf von zwölf Monaten vorgesehen.", "Für Rückfragen steht Ihnen unser Kundendienst gerne zur Verfügung.", "Die Gewährleistung beträgt fünf Jahre ab dem Tag der Abnahme."];
+  function brief(verh = Math.SQRT2, voll = 1, papier = "#fbfaf6") {
+    const W = 1700, H = Math.round(W * verh), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    g.fillStyle = papier; g.fillRect(0, 0, W, H); g.fillStyle = "#1a1a1c"; const zeilen = [];
+    const z = (t, x, y, gr = 34, f = "") => { if (y > H - 90) return; g.font = `${f} ${gr}px "DejaVu Sans"`; g.fillText(t, x, y); zeilen.push(t); };
+    z("Beispiel Haustechnik GmbH", 160, 190, 52, "bold"); z("Musterweg 12, 12345 Musterstadt", 160, 250); g.fillStyle = "#b3231d"; g.fillRect(1260, 130, 260, 120); g.fillStyle = "#1a1a1c";
+    z("Rechnung Nr. 2026-4711", 160, 480, 46, "bold"); let y = 580;
+    for (let k = 0; k < 40 * voll; k++) { z(SATZ[k % SATZ.length], 160, y, 31); y += k % 8 === 7 ? 96 : 54; if (k === 9) { g.lineWidth = 3; g.strokeRect(160, y, 1380, 190); z("Wartung 1 Stück 1.034,50 EUR", 200, y + 70, 31); z("Gesamtbetrag 1.234,56 EUR", 200, y + 145, 34, "bold"); y += 260; } }
+    return { c, text: zeilen.join(" ") };
+  }
+  function foto(e) {
+    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier } = e;
+    const r = zufall(saat), b = brief(verh, voll, papier), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
+    const px = new Uint8ClampedArray(W * H * 4), U = new Float32Array(W * H).fill(-1), V = new Float32Array(W * H);
+    // Tisch
+    const farbe = { holz: [128, 88, 56], dunkel: [52, 54, 60], hell: [214, 208, 198], weiss: [232, 231, 229], kariert: [150, 60, 60] }[tisch];
+    const korn = new Float32Array(4096); for (let i = 0; i < 4096; i++) korn[i] = r() - 0.5;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4; let k = 1;
+      if (tisch === "holz") k = 1 + 0.28 * Math.sin(y / 37 + 3 * Math.sin(x / 700) + 2 * korn[(y >> 4) & 4095]) * (0.6 + korn[(y >> 1) & 4095]) + ((y % 900) < 10 ? -0.4 : 0);
+      if (tisch === "kariert") k = ((x >> 7) + (y >> 7)) & 1 ? 1.35 : 0.65;
+      px[p] = farbe[0] * k; px[p + 1] = farbe[1] * k; px[p + 2] = farbe[2] * k; px[p + 3] = 255; }
+    // Blatt im Raum: s,t in 0…1; Wölbung z
+    const f = Math.max(W, H) * 0.78, bw = 1, bh = verh, rad = (g) => g * Math.PI / 180, cd = Math.cos(rad(dreh)), sd = Math.sin(rad(dreh)), ck = Math.cos(rad(kipp)), sk = Math.sin(rad(kipp)), cn = Math.cos(rad(neig)), sn = Math.sin(rad(neig));
+    const hoehe = (s, t) => art === "zylinder" ? welle * Math.sin(Math.PI * s) : art === "buch" ? welle * Math.exp(-s * 4.5) : art === "s" ? welle * Math.sin(2 * Math.PI * s) * 0.6 : art === "falten" ? welle * (Math.abs(((t * 3) % 1) - 0.5) * 1.2 + 0.4 * Math.sin(5 * s + 4 * t)) : welle * Math.sin(3.4 * s + 1.8 * t) * (0.5 + 0.5 * t);
+    const raum = (s, t) => { let x = (s - 0.5) * bw, y = (t - 0.5) * bh, z = -hoehe(s, t); [x, y] = [x * cd - y * sd, x * sd + y * cd]; [y, z] = [y * ck - z * sk, y * sk + z * ck]; [x, z] = [x * cn + z * sn, -x * sn + z * cn]; return [x, y, z]; };
+    let dist = Math.max(bw * f / (W * groesse), bh * f / (H * groesse)), ox = 0, oy = 0; const bild = (s, t) => { const [x, y, z] = raum(s, t), q = f / (z + dist); return [W / 2 + (x + ox) * q, H / 2 + (y + oy) * q, z]; };
+    // Kamera so ausrichten, dass das ganze Blatt im Bild liegt (wie beim Fotografieren)
+    for (let n = 0; n < 12; n++) { let a = 1e9, b2 = -1e9, c = 1e9, d2 = -1e9; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = bild(i / 12, j / 12); a = Math.min(a, q[0]); b2 = Math.max(b2, q[0]); c = Math.min(c, q[1]); d2 = Math.max(d2, q[1]); }
+      ox += (W / 2 - (a + b2) / 2) * dist / f; oy += (H / 2 - (c + d2) / 2) * dist / f; dist *= 1 + 0.8 * (Math.max((b2 - a) / W, (d2 - c) / H) / groesse - 1); }
+    const NX = 90, NY = 120, P = []; for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) P.push(bild(i / NX, j / NY));
+    // weicher Schlagschatten
+    const sch = document.createElement("canvas"); sch.width = W; sch.height = H; const sg = sch.getContext("2d"); sg.putImageData(new ImageData(px, W, H), 0, 0);
+    sg.save(); sg.shadowColor = "rgba(0,0,0,.55)"; sg.shadowBlur = W * 0.012; sg.shadowOffsetX = W * 0.004; sg.shadowOffsetY = W * 0.005; sg.beginPath();
+    for (let i = 0; i <= NX; i++) sg.lineTo(P[i][0], P[i][1]); for (let j = 0; j <= NY; j++) sg.lineTo(P[j * (NX + 1) + NX][0], P[j * (NX + 1) + NX][1]); for (let i = NX; i >= 0; i--) sg.lineTo(P[NY * (NX + 1) + i][0], P[NY * (NX + 1) + i][1]); for (let j = NY; j >= 0; j--) sg.lineTo(P[j * (NX + 1)][0], P[j * (NX + 1)][1]);
+    sg.fillStyle = "#eee"; sg.fill(); sg.restore(); const d = sg.getImageData(0, 0, W, H).data;
+    const Z = new Float32Array(W * H).fill(1e9);
+    const dreieck = (a, b2, c2) => { const [A, B, C] = [a, b2, c2], x0 = Math.max(0, Math.floor(Math.min(A.p[0], B.p[0], C.p[0]))), x1 = Math.min(W - 1, Math.ceil(Math.max(A.p[0], B.p[0], C.p[0]))), y0 = Math.max(0, Math.floor(Math.min(A.p[1], B.p[1], C.p[1]))), y1 = Math.min(H - 1, Math.ceil(Math.max(A.p[1], B.p[1], C.p[1])));
+      const D = (B.p[1] - C.p[1]) * (A.p[0] - C.p[0]) + (C.p[0] - B.p[0]) * (A.p[1] - C.p[1]); if (!D) return;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const l = ((B.p[1] - C.p[1]) * (x - C.p[0]) + (C.p[0] - B.p[0]) * (y - C.p[1])) / D, m = ((C.p[1] - A.p[1]) * (x - C.p[0]) + (A.p[0] - C.p[0]) * (y - C.p[1])) / D, n = 1 - l - m; if (l < -1e-4 || m < -1e-4 || n < -1e-4) continue;
+        const z = l * A.p[2] + m * B.p[2] + n * C.p[2], p = y * W + x; if (z >= Z[p]) continue; Z[p] = z; const s = l * A.s + m * B.s + n * C.s, t = l * A.t + m * B.t + n * C.t; U[p] = s; V[p] = t;
+        const u = Math.min(tw - 1.01, Math.max(0, s * tw - 0.5)), v = Math.min(th - 1.01, Math.max(0, t * th - 0.5)), uu = u | 0, vv = v | 0, fx = u - uu, fy = v - vv, q = (vv * tw + uu) * 4, h = 0.004, nx = (hoehe(s + h, t) - hoehe(s - h, t)) / (2 * h), ny = (hoehe(s, t + h) - hoehe(s, t - h)) / (2 * h * verh), sh = Math.max(0.35, 1 - 0.7 * (nx * 0.6 + ny * 0.4));
+        for (let k = 0; k < 3; k++) d[p * 4 + k] = sh * ((tex.data[q + k] * (1 - fx) + tex.data[q + 4 + k] * fx) * (1 - fy) + (tex.data[q + tw * 4 + k] * (1 - fx) + tex.data[q + tw * 4 + 4 + k] * fx) * fy); } };
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const e2 = (a, b3) => ({ p: P[b3 * (NX + 1) + a], s: a / NX, t: b3 / NY }), a = e2(i, j), b4 = e2(i + 1, j), c = e2(i + 1, j + 1), o = e2(i, j + 1); dreieck(a, b4, c); dreieck(a, c, o); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4, l = (1 - licht * ((x / W) * 0.7 + (y / H) * 0.3)) * 0.92, n = (r() + r() - 1) * rausch; d[p] = d[p] * l + n; d[p + 1] = d[p + 1] * l + n; d[p + 2] = d[p + 2] * l * 0.96 + n; }
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.putImageData(new ImageData(d, W, H), 0, 0);
+    if (unschaerfe) { g.filter = `blur(${unschaerfe}px)`; g.drawImage(c, 0, 0); g.filter = "none"; }
+    return { canvas: c, U, V, W, H, ecken: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => bild(s, t).slice(0, 2)), text: b.text, verh };
+  }
+  const LISTE = {
+    "gerade, Holz": { kipp: 12, dreh: 4 }, "schräg, dunkel": { kipp: 32, dreh: -14, neig: 12, tisch: "dunkel" }, "heller Tisch": { kipp: 15, dreh: 7, tisch: "hell" }, "weiß auf weiß": { kipp: 14, dreh: -5, tisch: "weiss" }, "Karodecke": { kipp: 18, dreh: 9, tisch: "kariert" },
+    "gewölbt": { kipp: 24, dreh: 3, welle: 0.12, tisch: "dunkel" }, "Buchrücken": { kipp: 26, dreh: -4, welle: 0.2, art: "buch" }, "S-Welle": { kipp: 25, dreh: 5, welle: 0.1, art: "s" }, "schräge Welle": { kipp: 22, dreh: -7, welle: 0.1, art: "schraeg", tisch: "hell" }, "Brieffalten": { kipp: 20, dreh: 3, welle: 0.05, art: "falten" },
+    "Kassenbon": { kipp: 14, dreh: 6, verh: 2.6, tisch: "dunkel", groesse: 0.8 }, "wenig Text": { kipp: 25, dreh: 4, welle: 0.1, voll: 0.25 }, "Schatten stark": { kipp: 16, dreh: -9, licht: 0.75 }, "45° gedreht": { kipp: 10, dreh: 38, groesse: 0.62 },
+  };
+  window.SZENEN = { foto, brief, LISTE };
+})();
