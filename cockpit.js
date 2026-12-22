@@ -356,12 +356,13 @@ document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeou
 const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
-  ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"], ["scans", "Scans", "scan-eingang/#eingang"],
+  ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["ki", "KI", "#ki"],
 ];
 // Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
 const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
-const favoriten = () => LS.get("favoriten", FAV_STANDARD[person()] || ["sprechen", "aufgaben", "listen", "post", "karten"]);
+// „Scans“ ist in „Post“ aufgegangen (C150): eine gespeicherte Wahl wird zu „Post“, ohne doppelte Kachel
+const favoriten = () => [...new Set(LS.get("favoriten", FAV_STANDARD[person()] || ["sprechen", "aufgaben", "listen", "post", "karten"]).map((k) => (k === "scans" ? "post" : k)))];
 function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
