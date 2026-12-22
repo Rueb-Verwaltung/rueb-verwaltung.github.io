@@ -15,6 +15,7 @@ function pdf(text) {
   let status = { version: 1, testmodus: false, todos: {}, protokoll: [], mailOrdner: {} };
   const ordner = new Set(['Firma', 'Firma/Belege', 'Privat', 'Privat/Kueche']), dateien = [], calls = [], suchen = [];
   const mail = (id, name, adr, subject, anh = [], text = 'Hallo') => ({ id, subject, from: { emailAddress: { name, address: adr } }, receivedDateTime: '2026-12-13T08:12:00Z', hasAttachments: !!anh.length, anh, categories: [], isRead: true, bodyPreview: text, body: { contentType: 'text', content: text } });
+  let bremse = 0;   // Anhang langsam laden, damit die Auswertung nach der Eingabe kommt
   let mails = [
     mail('M1', 'Microsoft', 'billing@microsoft.com', 'Ihre Microsoft-Rechnung', ['Rechnung.pdf']),
     mail('M2', 'Anthropic, PBC', 'invoice@mail.anthropic.com', 'Your receipt from Anthropic, PBC #1', ['Invoice-1.pdf', 'Receipt-1.pdf']),
@@ -33,7 +34,7 @@ function pdf(text) {
       if (/messages\/W1/.test(u) && u.includes('/attachments')) return json({ value: [] });
       if (/messages\/W1\?/.test(u) && m === 'GET') return json({ id: 'W1', subject: 'WG: Bild', toRecipients: [], ccRecipients: [], bccRecipients: [], hasAttachments: false, internetMessageId: '<w1>', body: { contentType: 'text', content: '' } });
       const mm = mails.find((x) => u.includes(`/messages/${x.id}`));
-      const at = /attachments\/([^/?]+)/.exec(u); if (at) return r.fulfill({ status: 200, contentType: 'application/pdf', body: pdf(inhalt[at[1]] || 'x') });
+      const at = /attachments\/([^/?]+)/.exec(u); if (at && bremse) await new Promise((ok) => setTimeout(ok, bremse)); if (at) return r.fulfill({ status: 200, contentType: 'application/pdf', body: pdf(inhalt[at[1]] || 'x') });
       if (mm && u.includes('/attachments?')) return json({ value: mm.anh.map((n) => ({ '@odata.type': '#microsoft.graph.fileAttachment', id: n, name: n, contentType: 'application/pdf', isInline: false, size: 2000 })) });
       if (u.endsWith('/$value')) return r.fulfill({ status: 200, body: 'EML' });
       if (mm && u.endsWith('/move')) { mails = mails.filter((x) => x !== mm); return json({ id: 'neu' }); }
@@ -52,6 +53,9 @@ function pdf(text) {
     if (put && m === 'PUT') { if (!/Sicherung|Cockpit/.test(u)) dateien.push(put[1] + '/' + put[2]); return json({ id: 'f', name: put[2] }); }
     const el = /root:\/([^?:]+)\?/.exec(u);
     if (el && m === 'GET') return ordner.has(el[1]) ? json({ id: 'O', name: el[1], folder: {} }) : json({}, 404);
+    if (m === 'GET' && u.includes('/root/children')) return json({ value: [{ id: 'F1', name: 'Firma', folder: { childCount: 1 } }] });
+    if (m === 'GET' && u.includes('root:/Firma:/children')) return json({ value: [{ id: 'BEL', name: 'Belege', folder: { childCount: 0 } }] });
+    if (m === 'GET' && u.includes('root:/Firma/Belege:/children')) return json({ value: [{ id: 'd1', name: '2026-12-07 R 13,34€ Microsoft Lizenz.pdf', file: {}, createdDateTime: '2026-12-07T08:00:00Z' }] });
     if (u.includes('/children')) return json(m === 'POST' ? { id: 'O', folder: {} } : { value: [] });
     return json({}, 404);
   });
@@ -85,6 +89,11 @@ function pdf(text) {
   pruef('Nächster Anthropic-Beleg: Vorschlag „wie zuletzt“', /Firma › Belege/.test(await chip('N2')) && /wie zuletzt/.test(await chip('N2')), await chip('N2'));
   await p.click('[data-lern="N2"]'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
   pruef('Gelernter Inhalt „Anthropic Team“ im Namen, keine Aufgabe vorgewählt', (await namen())[1] === '2026-12-11 R 1.119,00€ Anthropic Team.pdf' && !(await p.isChecked('#a-auf')), await namen());
+  await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(400);
+  // C160: Name aus einer vorhandenen Datei gewählt, während der Anhang noch gelesen wird – die Auswahl bleibt
+  bremse = 2500; await p.click('[data-lern="N2"]'); await p.waitForSelector('#dlg2 [data-ob-datei]'); await p.click('#dlg2 [data-ob-datei]');
+  const gewaehlt = (await namen())[1]; await p.waitForFunction(() => !/lesen|ausgewertet/i.test(document.querySelector('#a-empf')?.innerText || ''), null, { timeout: 8000 }); await p.waitForTimeout(3500); bremse = 0;
+  pruef('Gewählte Namensvorlage (C160) wird vom gelernten Namen nicht überschrieben', gewaehlt === '2026-12-13 R 13,34€ Microsoft Lizenz.pdf' && (await namen())[1] === gewaehlt, [gewaehlt, await namen()]);
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(400);
   // Löschen: erst nach zweimal, und nur mit Rückfrage
   const loeschen = async (id) => { await p.click(`[data-mail="${id}"]`); await p.click('#p-loeschen'); await p.waitForTimeout(300); await p.locator('dialog[open] button', { hasText: /^Löschen$/ }).last().click(); await p.waitForTimeout(900); };

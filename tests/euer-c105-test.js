@@ -127,6 +127,9 @@ const path = require('path');
   // 6. Doppelt: Ablage läuft, zweite Buchung nicht
   await mail('M1'); await p.selectOption('#ae-kst', 'YouTube'); await p.selectOption('#ae-art', 'KI-Dienste'); await p.click('#a-ok'); await p.waitForTimeout(2300);
   pruef('Gleicher Beleg wird nicht doppelt gebucht', A().length === 2 && /schon in der EÜR/.test(await p.textContent('#meldung')), await p.textContent('#meldung'));
+  // C155: gelernter Vorschlag für einen Business-Beleg führt in dasselbe Fenster mit EÜR-Feldern
+  await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-lern="M1"]'); await p.click('[data-lern="M1"]'); await p.waitForTimeout(2000);
+  pruef('Gelernter Vorschlag: Business-Ordner und EÜR-Felder vorbelegt', await p.inputValue('#a-ordner') === 'Test/Business/Belege' && await p.isVisible('#dlg2 [data-eu-block]') && await p.isChecked('#dlg2 [data-eu-an]') && await p.inputValue('#ae-betrag') === '12,50', [await p.inputValue('#a-ordner'), await p.inputValue('#ae-betrag')]);
   // 7. Scan: Kostenstelle und Kostenart wie zuletzt beim selben Lieferanten
   await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(1500); await p.click('[data-pruefen="S1"]'); await p.waitForTimeout(1500);
   pruef('Scan: Vorschlag wie zuletzt', await p.inputValue('#pe-kst') === 'IT & Verwaltung' && await p.inputValue('#pe-art') === 'Software & Cloud', [await p.inputValue('#pe-kst'), await p.inputValue('#pe-art')]);
