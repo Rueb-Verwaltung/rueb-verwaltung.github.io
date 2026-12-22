@@ -41,6 +41,7 @@ const path = require('path');
     if (wb) {
       const w = M[wb[1]], rest = wb[2], t = /^tables\/([^/]+)\//.exec(rest)?.[1];
       if (rest.startsWith('worksheets/Übersicht')) return json({ values: uebersicht(w) });
+      if (t && !w[t]) return json({ error: { message: 'nicht gefunden' } }, 404); // Datei ohne Steuerschlüssel
       if (t && rest.includes('/range') && m === 'GET') { const x = w[t]; return json({ address: `${x.blatt}!A1:${x.bis}${x.z.length + 1}`, values: [x.kopf, ...x.z.map((z) => wert(w, t, z))], formulas: [x.kopf, ...x.z] }); }
       if (t && rest.includes('/rows/add')) { schreib.push(['add', wb[1], t, post().values[0]]); w[t].z.push(post().values[0].map((c) => c ?? '')); return json({ index: w[t].z.length - 1 }, 201); }
       const ad = /^worksheets\/([^/]+)\/range\(address='A(\d+):([A-Z])\2'\)/.exec(rest);
