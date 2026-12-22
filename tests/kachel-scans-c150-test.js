@@ -17,6 +17,8 @@ const { chromium, devices } = require('playwright');
   pruef('Auswahl ohne „Scans“, „Post“ bleibt', !std.wahl.includes('scans') && std.wahl.includes('post') && std.post === 'scan-eingang/#post', std);
   pruef('Beide gewählt: nur noch einmal „Post“', beide.kacheln.join() === 'Post,Aufgaben,KI' && beide.gewaehlt.join() === 'post,aufgaben,ki', beide);
   pruef('Nur „Scans“ gewählt: daraus wird „Post“', nurScans.kacheln.join() === 'Aufgaben,Post', nurScans);
+  const kurz = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../manifest.webmanifest'), 'utf8')).shortcuts.map((x) => x.short_name);
+  pruef('Schnellzugriff am App-Symbol: „Post“ ja, „Scans“ nein (C152)', kurz.includes('Post') && !kurz.includes('Scans'), kurz);
   pruef('Keine JS-Fehler', ![std, beide, nurScans].some((x) => x.errs.length), [std.errs, beide.errs, nurScans.errs]);
   await b.close(); console.log(ok ? '\nKACHEL: BESTANDEN' : '\nKACHEL: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

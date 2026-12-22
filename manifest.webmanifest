@@ -123,18 +123,6 @@
           "type": "image/png"
         }
       ]
-    },
-    {
-      "name": "Büro (Post und Scans)",
-      "short_name": "Scans",
-      "url": "scan-eingang/#eingang",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
     }
   ],
   "share_target": {
