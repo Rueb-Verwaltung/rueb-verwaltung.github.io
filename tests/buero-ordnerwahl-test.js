@@ -45,7 +45,7 @@ function pdf(text) {
     if (/\/root\/children/.test(u)) return json({ value: [{ id: 'S0', name: '0 Sicherung vor KI 2026-12-15', folder: {} }, { id: 'R1', name: 'Rüb, Jana & Peter', folder: {} }, { id: 'R2', name: 'Rüb, Peter', folder: {} }] });
     if (/root:\/Rüb, Jana & Peter:\/children/.test(u)) return ord(['Finanzen', 'Haus']);
     if (/root:\/Rüb, Jana & Peter\/Haus:\/children/.test(u)) return ord(['Gebühren', 'Versicherung']);
-    if (/root:\/Rüb, Jana & Peter\/Haus\/Gebühren:\/children/.test(u)) return json({ value: [] });
+    if (/root:\/Rüb, Jana & Peter\/Haus\/Gebühren:\/children/.test(u)) return json({ value: u.includes('size') ? [{ id: 'V1', name: '2024-02-01 R Abfall - Rüb, Peter.pdf', file: {}, createdDateTime: '2026-12-01T08:00:00Z' }, { id: 'V2', name: '2025-02-01 R Abfall Bescheid - Rüb, Peter.pdf', file: {}, createdDateTime: '2025-02-02T08:00:00Z' }] : [] });
     if (u.includes('/children')) return json({ value: [] });
     const el = /root:\/([^?:]+)\?/.exec(u);
     if (el && m === 'GET') return json({ id: 'O-' + el[1], name: el[1], folder: {} });
@@ -76,12 +76,18 @@ function pdf(text) {
   pruef('Antippen wählt: Feld gefüllt, Ordner markiert', (await p.inputValue('#p-ordner')) === J + '/Haus/Gebühren' && (await p.innerText('#dlg .ob-zeile.gewaehlt')).includes('Gebühren'));
   pruef('Leerer Ordner: Hinweis', /Keine Unterordner/.test(await p.innerText('#dlg .ob >> nth=0')));
   pruef('Vorschau nennt den Ordner', /verschoben nach „Rüb, Jana & Peter\/Haus\/Gebühren“/.test(await p.innerText('#p-vorschau')), await p.innerText('#p-vorschau'));
+  // C160: vorhandene Dateien als Namensvorlage
+  const da = await p.$$eval('#dlg .ob-datei', (x) => x.map((y) => y.innerText.trim()));
+  pruef('Vorhandene Dateien des Ordners, neueste zuerst', da.length === 2 && da[0].startsWith('2025-02-01') && /Gebühren/.test(await p.innerText('#dlg .ob-dateien-kopf')), da);
+  await p.fill('#p-name', '2026-12-05 scan.pdf'); await p.click('#dlg .ob-datei >> nth=0'); await p.waitForTimeout(200);
+  pruef('Antippen übernimmt Namen, eigenes Datum bleibt', (await p.inputValue('#p-name')) === '2026-12-05 R Abfall Bescheid - Rüb, Peter.pdf' && /Abfall Bescheid/.test(await p.innerText('#p-vorschau')), await p.inputValue('#p-name'));
+  if (process.env.SHOT_DIR) { await p.$eval('#dlg .ob-dateien', (e) => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: process.env.SHOT_DIR + '/c160.png' }); }
   const hoehe = await p.$$eval('#dlg .ob:not([hidden]) button', (x) => Math.min(...x.map((y) => y.getBoundingClientRect().height)));
   pruef('Zeilen gut antippbar (44 px)', hoehe >= 44, hoehe);
   await p.fill('#p-name', '2026-12-01 Angebot Test.pdf');
   pruef('Name im selben Blatt änderbar', /2026-12-01 Angebot Test\.pdf/.test(await p.innerText('#p-vorschau')));
   await p.fill('#p-ordner', J + '/Haus/Fehlt'); await p.waitForTimeout(900);
-  pruef('Eingetippter unbekannter Ordner: klare Meldung', /„Fehlt“ gibt es in „Haus“ nicht/.test(await p.innerText('#dlg .ob-info >> nth=0')));
+  pruef('Eingetippter unbekannter Ordner: klare Meldung', /„Fehlt“ gibt es in „Haus“ nicht/.test(await p.innerText('#dlg .ob-info >> nth=0')) && await p.isHidden('#dlg .ob-dateien >> nth=0'));
   await p.fill('#p-ordner', J + '/Haus/Gebühren'); await p.waitForTimeout(900);
   pruef('Baum folgt dem Feld', (await p.innerText('#dlg .ob-zeile.gewaehlt')).includes('Gebühren'));
   pruef('Nichts bewegt vor Bestätigung', aenderungen.length === 0, aenderungen);
