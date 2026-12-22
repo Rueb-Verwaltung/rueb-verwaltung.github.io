@@ -12,8 +12,14 @@
     for (let k = 0; k < 40 * voll; k++) { z(SATZ[k % SATZ.length], 160, y, 31); y += k % 8 === 7 ? 96 : 54; if (k === 9) { g.lineWidth = 3; g.strokeRect(160, y, 1380, 190); z("Wartung 1 Stück 1.034,50 EUR", 200, y + 70, 31); z("Gesamtbetrag 1.234,56 EUR", 200, y + 145, 34, "bold"); y += 260; } }
     return { c, text: zeilen.join(" ") };
   }
+  // Schlagschatten von Handy und Arm bei Licht von oben: { x, y: Mitte 0..1, weich: Randbreite, tief: Abdunklung, dreh: Grad }
+  function handy(x, y, s) {
+    const a = (s.dreh || 0) * Math.PI / 180, dx = x - s.x, dy = (y - s.y) * 4 / 3, u = dx * Math.cos(a) + dy * Math.sin(a), v = dy * Math.cos(a) - dx * Math.sin(a);
+    const kiste = (hx, hy, mx, my) => Math.max(Math.abs(u - mx) - hx, Math.abs(v - my) - hy), ab = Math.min(kiste(0.17, 0.34, 0, 0), kiste(0.13, 0.7, 0.24, 0.75));
+    const q = Math.min(1, Math.max(0, 0.5 - ab / s.weich)); return 1 - s.tief * q * q * (3 - 2 * q);
+  }
   function foto(e) {
-    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier } = e;
+    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier, schatten } = e;
     const r = zufall(saat), b = brief(verh, voll, papier), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
     const px = new Uint8ClampedArray(W * H * 4), U = new Float32Array(W * H).fill(-1), V = new Float32Array(W * H);
     // Tisch
@@ -45,7 +51,7 @@
         const u = Math.min(tw - 1.01, Math.max(0, s * tw - 0.5)), v = Math.min(th - 1.01, Math.max(0, t * th - 0.5)), uu = u | 0, vv = v | 0, fx = u - uu, fy = v - vv, q = (vv * tw + uu) * 4, h = 0.004, nx = (hoehe(s + h, t) - hoehe(s - h, t)) / (2 * h), ny = (hoehe(s, t + h) - hoehe(s, t - h)) / (2 * h * verh), sh = Math.max(0.35, 1 - 0.7 * (nx * 0.6 + ny * 0.4));
         for (let k = 0; k < 3; k++) d[p * 4 + k] = sh * ((tex.data[q + k] * (1 - fx) + tex.data[q + 4 + k] * fx) * (1 - fy) + (tex.data[q + tw * 4 + k] * (1 - fx) + tex.data[q + tw * 4 + 4 + k] * fx) * fy); } };
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const e2 = (a, b3) => ({ p: P[b3 * (NX + 1) + a], s: a / NX, t: b3 / NY }), a = e2(i, j), b4 = e2(i + 1, j), c = e2(i + 1, j + 1), o = e2(i, j + 1); dreieck(a, b4, c); dreieck(a, c, o); }
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4, l = (1 - licht * ((x / W) * 0.7 + (y / H) * 0.3)) * 0.92, n = (r() + r() - 1) * rausch; d[p] = d[p] * l + n; d[p + 1] = d[p + 1] * l + n; d[p + 2] = d[p + 2] * l * 0.96 + n; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4, l = (1 - licht * ((x / W) * 0.7 + (y / H) * 0.3)) * 0.92 * (schatten ? handy(x / W, y / H, schatten) : 1), n = (r() + r() - 1) * rausch; d[p] = d[p] * l + n; d[p + 1] = d[p + 1] * l + n; d[p + 2] = d[p + 2] * l * 0.96 + n; }
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.putImageData(new ImageData(d, W, H), 0, 0);
     if (unschaerfe) { g.filter = `blur(${unschaerfe}px)`; g.drawImage(c, 0, 0); g.filter = "none"; }
     return { canvas: c, U, V, W, H, ecken: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => bild(s, t).slice(0, 2)), text: b.text, verh };
