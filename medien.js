@@ -2,7 +2,9 @@
    Zwei Teile: die Ansicht „Medien“ (#medien) und ein gemeinsamer Betrachter für alle Module:
      RB_MEDIEN.zeigen(liste, i, { mehr })   Fotos/Videos groß, blättern, weiterschauen
      RB_MEDIEN.abspielen(liste, i)          beliebige Mischung; Ton geht an den Musikplayer (musik.js)
-   Ein Eintrag ist eine OneDrive-Datei (id, name …) oder { name, url } bzw. { name, url, typ } für eine Datei vom Gerät.
+   Ein Eintrag ist eine OneDrive-Datei (id, name …), { name, typ, url } für eine Datei vom Gerät,
+   { name, typ, holen } mit holen() → Blob (z. B. Mail-Anhang) oder { name, finden } mit finden() → OneDrive-id.
+   Eingebunden auch in Büro (Anhänge, Scans), Kalender (Unterlage) und Familie (Fotos).
    Nur lesen: Es wird nichts angelegt, verschoben, geteilt oder gelöscht. Auf dem Gerät liegt nur die
    gemerkte Stelle je Video (rb.medien.stellen: Kennung und Sekunde, kein Name).
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token(), optional ORDNER und RB_MUSIK. */
@@ -30,7 +32,15 @@
   const datumText = (x) => { const d = x.photo?.takenDateTime || x.fileSystemInfo?.createdDateTime || x.createdDateTime; return d ? new Date(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; };
   const vorschau = (x, g) => x.thumbnails?.[0]?.[g]?.url || x.thumbnails?.[0]?.large?.url || "";
   const dauer = (ms) => { if (!ms) return ""; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
-  const adresse = async (x) => x.url || (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"] || "";
+  async function adresse(x) {
+    if (x.url) return x.url;
+    if (x.id) { const d = await api(`/items/${encodeURIComponent(x.id)}`); x.webUrl ||= d.webUrl || ""; return d["@microsoft.graph.downloadUrl"] || ""; }
+    // Anhang: einmal laden, für die Dauer des Betrachters halten
+    const b = B; if (b.urls.has(x)) return b.urls.get(x);
+    const url = URL.createObjectURL(await x.holen());
+    if (B === b) b.urls.set(x, url); else URL.revokeObjectURL(url);
+    return url;
+  }
 
   /* ---------- Gemerkte Stelle je Video ---------- */
   const stellen = () => { try { return JSON.parse(localStorage.getItem(STELLEN)) || {}; } catch { return {}; } };
@@ -80,59 +90,79 @@
       .med-gross .buehne { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; touch-action: pan-y pinch-zoom; }
       .med-gross img, .med-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
       .med-gross video { width: 100%; height: 100%; }
+      .med-gross audio { width: min(100% - 24px, 560px); }
+      .med-gross .buehne.nah { display: block; overflow: auto; touch-action: auto; }
+      .med-gross .nah img { width: 250%; max-width: none; max-height: none; display: block; }
+      .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
       .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; opacity: .85; }`;
     document.head.appendChild(st);
   }
 
-  /* ---------- Betrachter (Fotos und Videos) ---------- */
-  let B = null;   // { el, liste, i, mehr, sichern }
+  /* ---------- Betrachter (Fotos, Videos, einzelne Tondateien) ---------- */
+  let B = null;   // { el, liste, i, mehr, sichern, urls }
   function zeigen(liste, i = 0, { mehr } = {}) {
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
-    el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><a data-od target="_blank" rel="noopener">OneDrive</a></div>
+    el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null };
+    B = { el, liste, i, mehr, sichern: null, urls: new Map() };
+    el.addEventListener("close", beendet);   // auch über die Zurück-Geste (gemeinsam.js)
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
     el.querySelector("[data-nach]").addEventListener("click", () => blaettern(1));
-    el.addEventListener("cancel", (e) => { e.preventDefault(); schliessen(); });
+    el.querySelector("[data-zoom]").addEventListener("click", () => zoom());
+    el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(); });
     el.addEventListener("keydown", (e) => {
-      if (e.target.closest("video")) return;   // Pfeile spulen im Video
+      if (e.target.closest("video, audio")) return;   // Pfeile spulen im Video
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
     let x0 = null;
-    el.addEventListener("touchstart", (e) => { x0 = e.touches.length === 1 && !e.target.closest("video") ? e.touches[0].clientX : null; }, { passive: true });
+    el.addEventListener("touchstart", (e) => { x0 = e.touches.length === 1 && !e.target.closest("video, audio, .nah") ? e.touches[0].clientX : null; }, { passive: true });
     el.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) blaettern(dx < 0 ? 1 : -1); });
     el.showModal(); malen();
   }
-  function schliessen() { if (!B) return; const b = B; raeumen(); B = null; b.el.remove(); }
+  function beendet() { if (!B) return; const b = B; raeumen(); B = null; b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
+  function schliessen() { if (!B) return; B.el.close(); beendet(); }
+  // Foto vergrößern (Knopf oder Doppeltipp), z. B. um ein abfotografiertes Schreiben zu lesen
+  function zoom(nah = !B.el.querySelector(".nah")) {
+    const f = B.el.querySelector(".buehne"), k = B.el.querySelector("[data-zoom]");
+    f.classList.toggle("nah", nah); k.textContent = nah ? "−" : "+"; k.setAttribute("aria-label", nah ? "Verkleinern" : "Vergrößern");
+    if (nah) { f.scrollLeft = (f.scrollWidth - f.clientWidth) / 2; f.scrollTop = Math.max(0, (f.scrollHeight - f.clientHeight) / 2); }
+  }
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
     B.sichern?.(); B.sichern = null;
-    const v = B.el.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
   }
   async function malen() {
-    raeumen();
+    raeumen(); zoom(false);
     const b = B, i = b.i, x = b.liste[i], q = (s) => b.el.querySelector(s), buehne = q(".buehne");
     const aktuell = () => B === b && b.i === i;
-    const hinweis = (t) => { if (aktuell()) buehne.innerHTML = `<p class="hinweis">${escH(t)}</p>`; };
+    // Anhänge lassen sich bei unbekanntem Format herunterladen; Dateien aus OneDrive dort öffnen
+    const hinweis = (t) => {
+      if (!aktuell()) return;
+      const u = b.urls.get(x); knoepfe();
+      buehne.innerHTML = `<p class="hinweis">${escH(t)}${u ? `<br><a href="${escH(u)}" download="${escH(x.name)}">Datei herunterladen</a>` : ""}</p>`;
+    };
+    const knoepfe = () => { q("[data-od]").hidden = !x.webUrl; if (x.webUrl) q("[data-od]").href = x.webUrl; q("[data-zoom]").hidden = !buehne.querySelector("img"); };
     q(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + (b.liste.length > 1 ? `  (${i + 1}/${b.liste.length})` : "");
-    q("[data-od]").hidden = !x.webUrl; if (x.webUrl) q("[data-od]").href = x.webUrl;
     q("[data-vor]").disabled = i === 0; q("[data-nach]").disabled = i === b.liste.length - 1; q(".tasten").hidden = b.liste.length < 2;
-    hinweis("Wird geladen …");
+    buehne.innerHTML = `<p class="hinweis">Wird geladen …</p>`; knoepfe();
     // Nächste Seite nachladen; die Liste gehört dem Aufrufer und wächst mit
     if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
-    try { await (istVideo(x) ? video : foto)(x, buehne, aktuell, hinweis); }
-    catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.message); }
+    try {
+      if (!x.id && x.finden) { x.id = await x.finden(); if (!aktuell()) return; }
+      await (istBild(x) ? foto : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
+    } catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.status === 404 ? "Datei nicht gefunden – evtl. verschoben oder gelöscht." : e.message); }
   }
   async function foto(x, buehne, aktuell, hinweis) {
     // GIF im Original, damit es sich bewegt; sonst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
-    const quellen = x.url || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [async () => (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url];
-    if (!x.url) quellen.push(async () => vorschau(x, "large"), () => adresse(x));
+    const quellen = !x.id || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [async () => (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url];
+    if (x.id) quellen.push(async () => vorschau(x, "large"), () => adresse(x));
     for (const hole of quellen) {
-      let url = ""; try { url = await hole(); } catch (e) { if (e.offline) throw e; }
+      let url = ""; try { url = await hole(); } catch (e) { if (e.offline || !x.id || hole === quellen[quellen.length - 1]) throw e; }
       if (!aktuell()) return;
       if (!url) continue;
       const img = new Image(); img.alt = datumText(x) || x.name; img.src = url;
@@ -140,13 +170,13 @@
       if (!aktuell()) return;
       if (ok) { buehne.replaceChildren(img); return; }
     }
-    hinweis(x.url ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
+    hinweis(!x.id ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
   }
-  async function video(x, buehne, aktuell, hinweis) {
+  async function abspieler(x, buehne, aktuell, hinweis) {
     const url = await adresse(x); if (!aktuell()) return;
-    if (!url) return hinweis("Video nicht abrufbar.");
+    if (!url) return hinweis("Datei nicht abrufbar.");
     window.RB_MUSIK?.anhalten?.();
-    const v = document.createElement("video"), b = B; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
+    const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
     if (vorschau(x, "large")) v.poster = vorschau(x, "large");
     let ab = stellen()[x.id] || 0, erneuert = 0, gesichert = 0;
     b.sichern = () => { if (v.currentTime > 0) merken(x, v.currentTime, v.duration); };
@@ -161,7 +191,7 @@
         erneuert = Date.now(); ab = v.currentTime;
         try { const neu = await adresse(x); if (!aktuell()) return; if (neu) { v.src = neu; v.play().catch(() => {}); return; } } catch {}
       }
-      hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses Videoformat kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in MP4 (H.264) umwandeln.`);
+      hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses ${istTon(x) ? "Tonformat" : "Videoformat"} kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in ${istTon(x) ? "MP3" : "MP4 (H.264)"} umwandeln.`);
     });
     v.src = url; buehne.replaceChildren(v); v.play().catch(() => {});   // ohne Erlaubnis bleibt der Startknopf stehen
   }
@@ -237,5 +267,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, zeigen, abspielen, schliessen, offen: () => !!B, istBild, istVideo, istTon };
+  window.RB_MEDIEN = { oeffnen, zeigen, abspielen, schliessen, offen: () => !!B, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
 })();
