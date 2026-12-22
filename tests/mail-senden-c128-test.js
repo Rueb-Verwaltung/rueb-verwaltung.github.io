@@ -47,6 +47,10 @@ const { chromium, devices } = require('playwright');
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(2500);
 
+  // C159: Liste zeigt immer Wochentag und Datum, heute mit Uhrzeit
+  const daten = await p.evaluate(() => { const t = (n) => { const d = new Date(); d.setHours(0, 5, 0, 0); d.setDate(d.getDate() - n); return kurzDatum(d.toISOString()); }; return [0, 1, 3, 10, 400].map(t); });
+  pruef('Datum: Wochentag und Datum in jedem Alter', /^(Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\. 00:05$/.test(daten[0]) && daten.slice(1, 4).every((x) => /^(Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.$/.test(x)) && /^\S\S \d\d\.\d\d\.\d\d$/.test(daten[4]), daten);
+
   // 1. Antwort: Wahl erst beim Senden als Popup – ohne Entscheidung kein Senden (C130)
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(800);
   pruef('Antwort: keine Wahl im Blatt, altes Häkchen weg', (await p.locator('#dlg [data-aw]').count()) === 0 && (await p.locator('#p-nach').count()) === 0);
@@ -74,6 +78,15 @@ const { chromium, devices } = require('playwright');
   await p.click('#dlg2 [data-ab="ja"]');
   pruef('Ordner vorgeschlagen (Domain des Empfängers)', await p.inputValue('#ab-ordner') === 'Haus/Versorger', await p.inputValue('#ab-ordner'));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'c130-popup.png') });
+  // C158: Dateiname ist Pflicht
+  pruef('Dateiname vorgeschlagen, nicht bestätigt', /^\d{4}-\d\d-\d\d Falscher Zähler\.eml$/.test(await p.inputValue('#ab-name')) && !(await p.isChecked('#ab-name-ok')), await p.inputValue('#ab-name'));
+  await p.click('#sf-senden'); await p.waitForTimeout(400);
+  pruef('Ohne bestätigten Dateinamen: nicht gesendet, Hinweis', !calls.some((c) => /D1\/send/.test(c)) && await p.locator('#dlg2 #ab.fehlt').count() === 1 && /Dateinamen/.test(await p.innerText('#meldung')));
+  await p.fill('#ab-name', '  '); await p.click('#sf-senden'); await p.waitForTimeout(400);
+  pruef('Leerer Dateiname: nicht gesendet', !calls.some((c) => /D1\/send/.test(c)) && await p.isVisible('#dlg2'));
+  await p.fill('#ab-name', '2026-12-20 Falscher Zähler.eml'); await p.locator('#ab-name').blur();
+  await p.uncheck('#ab-name-ok'); await p.check('#ab-name-ok');
+  await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'c158-popup.png') });
   await p.click('#sf-senden'); await p.waitForTimeout(2200);
   const flag = calls.findIndex((c) => /PATCH \/messages\/D1 .*2027-01-04/.test(c)), send = calls.findIndex((c) => /POST \/messages\/D1\/send/.test(c));
   pruef('Kennzeichnung vor dem Senden, dann gesendet', flag >= 0 && send > flag, calls);
@@ -83,11 +96,11 @@ const { chromium, devices } = require('playwright');
   // Neuer Ordner: erst Hinweis, zweites Tippen sendet
   await p.click('[data-entwurf="D2"]'); await p.waitForTimeout(800);
   await p.click('#e-senden'); await p.waitForTimeout(400);
-  await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="ja"]'); await p.fill('#ab-ordner', 'Neu/Ordner');
+  await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="ja"]'); await p.fill('#ab-ordner', 'Neu/Ordner'); await p.fill('#ab-name', 'Mein Name: Nr.12');
   await p.click('#sf-senden'); await p.waitForTimeout(500);
   pruef('Fehlender Ordner: Hinweis statt Senden', !calls.some((c) => /D2\/send/.test(c)) && /wird beim Senden angelegt/.test(await p.innerText('#dlg2')));
   await p.click('#sf-senden'); await p.waitForTimeout(1500);
-  pruef('Zweites Tippen: gesendet und im neuen Ordner abgelegt', calls.some((c) => /D2\/send/.test(c)) && dateien.some((d) => d.startsWith('Neu/Ordner/')), { calls, dateien });
+  pruef('Zweites Tippen: gesendet und im neuen Ordner abgelegt', calls.some((c) => /D2\/send/.test(c)) && dateien.some((d) => d.startsWith('Neu/Ordner/Mein Name Nr.12.eml=')), { calls, dateien });
   pruef('Keine JS-Fehler', errs.length === 0, errs);
   await b.close(); console.log(ok ? 'ALLES OK' : 'FEHLER'); process.exit(ok ? 0 : 1);
 })();

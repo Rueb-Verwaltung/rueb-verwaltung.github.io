@@ -98,6 +98,7 @@ function pdf(text) {
   pruef('Ohne Entscheidung zu Aufgabe und Ablage passiert nichts', await p.isVisible('#sf-senden') && !calls.some((c) => /^\/messages/.test(c.u) && c.m === 'POST'), calls);
   await p.click('[data-aw="7"]'); await p.click('[data-ab=ja]');
   pruef('Ordner wie das Schreiben vorgeschlagen', await p.inputValue('#ab-ordner') === 'Haus/Versicherung');
+  await p.check('#ab-name-ok');   // C158: Dateiname bestätigen
   await p.click('#sf-senden'); await p.waitForFunction(() => document.querySelector('#p-ordner') && document.querySelector('#dlg').open); await p.waitForTimeout(500);
   const post = calls.filter((c) => c.m === 'POST'), anh = post.filter((c) => c.u.endsWith('/attachments')).map((c) => JSON.parse(c.body));
   pruef('Reihenfolge: Entwurf, zwei Anhänge, dann senden', post.map((c) => c.u).join() === '/messages,/messages/N1/attachments,/messages/N1/attachments,/messages/N1/send', post.map((c) => c.u));
