@@ -74,14 +74,16 @@ function pdf(text) {
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'gemeinsam-dunkel.png') });
   await p.click('[data-ein-filter=mail]'); const nm = await ids(); await p.click('[data-ein-filter=scan]'); const ns = await ids();
   pruef('Filter Mails und Scans', nm.join() === 'M1,M2' && ns.join() === 'C1,H1,A1,E1', [nm, ns]);
+  await p.click('[data-ein-filter=mail]'); await p.click('[data-post-filter=ungelesen]'); const nu = await ids(); await p.click('[data-post-filter=anhang]'); const na = await ids(); await p.click('[data-ein-filter=scan]');
+  pruef('Unter Mails weiter „Ungelesen“ und „Mit Anhang“', nu.join() === 'M1' && na.join() === 'M2', [nu, na]);
   await neu('#eingang'); await p.waitForSelector('[data-pruefen="C1"]'); await p.waitForTimeout(600);
   pruef('Filter wird gemerkt', (await ids()).join() === 'C1,H1,A1,E1', await ids());
   await p.click('[data-ein-filter=alle]'); await p.fill('#post-suche', 'angebot');
   pruef('Suche über beide Arten', (await ids()).join() === 'M2,A1', await ids());
   await p.fill('#post-suche', '');
-  // Bereich Post bleibt; Wechsel mischt keine gesendeten Mails in den Eingang
-  await p.click('.nav [data-b=post]'); await p.waitForSelector('[data-post-ordner=gesendet]'); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
-  await p.click('.nav [data-b=eingang]'); await p.waitForSelector('[data-mail="M1"]');
+  // Wechsel des Ordners mischt keine gesendeten Mails in den Eingang
+  pruef('Ein Menüpunkt „Post“ statt Eingang und Post', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Post,Steuer,Mehr' && await p.innerText('#titel') === 'Post' && p.url().endsWith('#post'), p.url()); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
+  await p.goto(url + '#eingang'); await p.waitForSelector('[data-mail="M1"]');
   pruef('Nach „Gesendet“ zeigt der Eingang wieder den Posteingang', (await ids()).length === 6, await ids());
   await p.click('[data-mail="M1"]'); await p.waitForSelector('#p-ablage'); pruef('Mail lässt sich aus der gemeinsamen Liste öffnen', await p.isVisible('#p-text')); await p.click('.knopf-zu');
   // Antworten aus dem Scan
