@@ -78,7 +78,9 @@
     let stapel = [{ id: null, name: ORDNER }];   // Ordnerpfad
     let medien = [], weiter = null;
 
-    const zu = () => { box.remove(); removeEventListener("keydown", taste); if (location.hash === "#erinnerungen") history.replaceState(null, "", location.pathname + location.search); };
+    // Zurück-Geste (iPhone, Android): eine Ordnerebene höher, zuletzt zu; ← und Escape schließen ganz
+    const weg = window.RB_MEDIEN.verlauf("#erinnerungen", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
+    const zu = () => weg.zuTiefe(0);
     const taste = (e) => {
       if (e.key === "Escape" && !window.RB_MEDIEN.offen()) zu();
     };
@@ -88,7 +90,7 @@
 
     function pfadMalen() {
       pfadEl.innerHTML = stapel.map((s, i) => i === stapel.length - 1 ? `<span>${escH(s.name)}</span>` : `<button type="button" data-ebene="${i}">${escH(s.name)}</button><span>›</span>`).join("");
-      pfadEl.querySelectorAll("[data-ebene]").forEach((b) => b.addEventListener("click", () => { stapel = stapel.slice(0, +b.dataset.ebene + 1); laden(); }));
+      pfadEl.querySelectorAll("[data-ebene]").forEach((b) => b.addEventListener("click", () => weg.zuTiefe(+b.dataset.ebene + 1)));
       box.querySelector("h2").textContent = stapel.length > 1 ? stapel[stapel.length - 1].name : "Erinnerungen";
     }
 
@@ -116,7 +118,7 @@
       }
       fl.innerHTML = `${ordner.length ? `<div class="eri-ordner">${ordner.map((o) => `<button type="button" data-ordner="${escH(o.id)}" data-name="${escH(o.name)}"><b>${escH(o.name)}</b><span>${o.folder.childCount ?? ""} Einträge</span></button>`).join("")}</div>` : ""}
         <div class="eri-raster">${medien.map(kachel).join("")}</div><button type="button" class="eri-mehr" ${weiter ? "" : "hidden"}>Weitere laden</button>`;
-      fl.querySelectorAll("[data-ordner]").forEach((b) => b.addEventListener("click", () => { stapel.push({ id: b.dataset.ordner, name: b.dataset.name }); laden(); }));
+      fl.querySelectorAll("[data-ordner]").forEach((b) => b.addEventListener("click", () => { stapel.push({ id: b.dataset.ordner, name: b.dataset.name }); weg.tiefer(); laden(); }));
       rasterVerbinden();
       fl.querySelector(".eri-mehr").addEventListener("click", mehrLaden);
       fl.scrollTop = 0;

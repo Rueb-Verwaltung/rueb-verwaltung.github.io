@@ -34,7 +34,7 @@ const pr = (n, c, i) => { console.log((c ? 'OK   ' : 'FEHL ') + n); if (!c) { ok
     await ctx.route('https://dl.test/status', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(status) }));
     await ctx.addInitScript(() => { const t = JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 }); for (const k of ['se', 'rb', 'sc']) localStorage.setItem(k + '.token', t); localStorage.setItem('rb.person', '"Peter"'); });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    for (const b2 of ['eingang', 'post', 'steuer', 'mehr']) {
+    for (const b2 of ['eingang', 'post', 'steuer', 'euer', 'mehr']) {
       await p.goto('http://localhost:8780/scan-eingang/#' + b2); await p.waitForTimeout(2200);
       await p.screenshot({ path: `${OUT}/${fall}-${b2}.png`, fullPage: true });
       const t = await p.innerText('main');

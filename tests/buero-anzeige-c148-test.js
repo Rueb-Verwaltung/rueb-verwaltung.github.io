@@ -110,7 +110,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.click('[data-mail="M2"]'); await p.waitForSelector('[data-anh="0"]'); await p.waitForTimeout(400); await bild('c148-mail.png');
   pruef('Anhänge der Mail als Symbole', await p.isVisible('[data-anh="0"] .anh-pdf') && (await p.$$('[data-anh]')).length === 3);
   await p.click('[data-anh="0"]'); await p.waitForSelector('.az-blatt canvas'); pruef('PDF-Anhang im Vollbild (auch bei falschem Dateityp)', await p.innerText('.az-seite') === 'Seite 1 von 2'); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
-  await p.click('[data-anh="1"]'); await p.waitForSelector('img.az-blatt'); pruef('Bild-Anhang im Vollbild', true); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
+  await p.click('[data-anh="1"]'); await p.waitForSelector('.med-gross img'); pruef('Bild-Anhang im Medien-Player (C118)', true); await p.click('.med-gross [data-zu]'); await p.waitForTimeout(400);
   await p.click('[data-anh="2"]'); await p.waitForSelector('.az-flaeche a[download="Brief.docx"]'); pruef('Word-Anhang: Download angeboten', true); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
   pruef('Mail bleibt offen, kein neues Fenster', await p.isVisible('#p-text') && !fenster);
   pruef('Keine JS-Fehler', !errs.length, errs);
