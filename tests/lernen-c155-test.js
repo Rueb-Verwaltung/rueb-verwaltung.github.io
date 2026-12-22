@@ -1,5 +1,5 @@
-// C154: Aus der Bearbeitung von E-Mails lernen (ohne KI): Vorschlag je Absender und Art als Knopf in der Liste, Belege nach Vorbild im OneDrive.
-// Start: Testserver auf 8780, dann: node tests/lernen-c154-test.js
+// C155: Aus der Bearbeitung von E-Mails lernen (ohne KI): Vorschlag je Absender und Art als Knopf in der Liste, Belege nach Vorbild im OneDrive.
+// Start: Testserver auf 8780, dann: node tests/lernen-c155-test.js
 const { chromium, devices } = require('playwright');
 function pdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
