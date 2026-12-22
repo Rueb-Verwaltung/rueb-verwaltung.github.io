@@ -37,9 +37,52 @@
     if (x.id) { const d = await api(`/items/${encodeURIComponent(x.id)}`); x.webUrl ||= d.webUrl || ""; return d["@microsoft.graph.downloadUrl"] || ""; }
     // Anhang: einmal laden, für die Dauer des Betrachters halten
     const b = B; if (b.urls.has(x)) return b.urls.get(x);
-    const url = URL.createObjectURL(await x.holen());
+    // iPhone spielt nur mit passendem Dateityp ab; Mail-Programme melden oft nur „octet-stream“
+    let d = await x.holen(); const typ = TYPEN[(/\.([a-z0-9]+)$/i.exec(x.name) || [])[1]?.toLowerCase()];
+    if (typ && !/^(image|video|audio)\//.test(d.type)) d = new Blob([d], { type: typ });
+    const url = URL.createObjectURL(d);
     if (B === b) b.urls.set(x, url); else URL.revokeObjectURL(url);
     return url;
+  }
+
+  const TYPEN = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif" };
+  // Als App auf dem iPhone gibt es keinen Download: dort das Teilen-Menü („In Dateien sichern“)
+  async function sichernAufGeraet(e, url, name) {
+    if (!/iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return;
+    if (!navigator.canShare) return;
+    e.preventDefault();
+    try { const d = await (await fetch(url)).blob(); await navigator.share({ files: [new File([d], name, { type: d.type })] }); }
+    catch (f) { if (f.name !== "AbortError") window.open(url, "_blank"); }
+  }
+
+  /* ---------- Zurück-Geste und Zurück-Taste in Ordneransichten (Medien, Musik, Erinnerungen) ----------
+     Jede Ordnerebene ist ein Eintrag im Verlauf. Zurück (Wischen vom Rand auf iPhone und Android, Taste, ←)
+     geht eine Ebene höher und schließt zuletzt die Ansicht. ansicht: { tiefe(), auf(n), zu() } */
+  const ANSICHTEN = ["#medien", "#musik", "#erinnerungen"], gestapelt = [];   // offene Ansichten, unterste zuerst
+  function verlauf(hash, ansicht) {
+    let geschoben = !history.state?.rbEbene, wartet = 0;   // false: direkt mit dieser Adresse gestartet
+    if (location.hash !== hash) { history.pushState(null, "", hash); geschoben = true; }
+    gestapelt.push(hash);
+    const ende = () => { gestapelt.splice(gestapelt.indexOf(hash), 1); removeEventListener("popstate", zurueckGekommen); ansicht.zu(); };
+    function zurueckGekommen() {
+      wartet = 0;
+      if (location.hash !== hash) {
+        const i = gestapelt.indexOf(location.hash), darueber = ANSICHTEN.includes(location.hash) && (i < 0 || i > gestapelt.indexOf(hash));
+        if (!darueber) ende();
+        return;
+      }
+      const t = history.state?.rbTiefe || 1; if (t < ansicht.tiefe()) ansicht.auf(t);
+    }
+    addEventListener("popstate", zurueckGekommen);
+    return {
+      tiefer: () => history.pushState({ rbTiefe: ansicht.tiefe() }, ""),
+      // n = Zieltiefe, 0 = Ansicht schließen
+      zuTiefe(n) {
+        if (Date.now() - wartet < 600) return;
+        if (!n && !geschoben) { history.replaceState(history.state?.rbEbene ? history.state : null, "", location.pathname + location.search); return ende(); }
+        wartet = Date.now(); history.go(n - ansicht.tiefe());
+      },
+    };
   }
 
   /* ---------- Gemerkte Stelle je Video ---------- */
@@ -61,7 +104,7 @@
       .med-kopf { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--linie); }
       .med-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .med-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
-      .med-flaeche { flex: 1; overflow: auto; padding: 12px; }
+      .med-flaeche { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
       .med-innen { max-width: 960px; margin: 0 auto; }
       .med-fuss { border-top: 1px solid var(--linie); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
       .med-fuss > .med-geraet { display: block; width: calc(100% - 24px); max-width: 720px; min-height: 48px; margin: 10px auto; border: 1px solid var(--linie); border-radius: 12px; background: var(--grund); font-weight: 600; }
@@ -77,7 +120,7 @@
       .med-raster img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .med-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; padding: 4px; font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
       .med-raster .v { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; }
-      .med-gross { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #fff; }
+      .med-gross { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; border: 0; background: #000; color: #fff; }
       .med-gross[open] { display: flex; flex-direction: column; }
       .med-gross .leiste, .med-gross .tasten { display: flex; align-items: center; gap: 8px; }
       .med-gross .leiste { padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
@@ -87,12 +130,13 @@
       .med-gross button, .med-gross a { min-width: 44px; min-height: 48px; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; text-decoration: none; display: inline-grid; place-items: center; padding: 0 10px; cursor: pointer; }
       .med-gross button:disabled { opacity: .35; }
       .med-gross [hidden] { display: none; }
-      .med-gross .buehne { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; touch-action: pan-y pinch-zoom; }
+      .med-gross .buehne { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; touch-action: none; overscroll-behavior: contain; }
       .med-gross img, .med-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
       .med-gross video { width: 100%; height: 100%; }
       .med-gross audio { width: min(100% - 24px, 560px); }
-      .med-gross .buehne.nah { display: block; overflow: auto; touch-action: auto; }
-      .med-gross .nah img { width: 250%; max-width: none; max-height: none; display: block; }
+      .med-gross .buehne.nah { display: flex; overflow: auto; touch-action: pan-x pan-y; }
+      .med-gross .nah img { flex: none; margin: auto; max-width: none; max-height: none; }
+      .med-gross img { -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
       .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
       .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; opacity: .85; }`;
     document.head.appendChild(st);
@@ -106,29 +150,66 @@
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, urls: new Map() };
+    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stufe: 1, breite: 0 };
     el.addEventListener("close", beendet);   // auch über die Zurück-Geste (gemeinsam.js)
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
     el.querySelector("[data-nach]").addEventListener("click", () => blaettern(1));
     el.querySelector("[data-zoom]").addEventListener("click", () => zoom());
-    el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(); });
+    el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(undefined, e.clientX, e.clientY); });
     el.addEventListener("keydown", (e) => {
       if (e.target.closest("video, audio")) return;   // Pfeile spulen im Video
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
-    let x0 = null;
-    el.addEventListener("touchstart", (e) => { x0 = e.touches.length === 1 && !e.target.closest("video, audio, .nah") ? e.touches[0].clientX : null; }, { passive: true });
-    el.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) blaettern(dx < 0 ? 1 : -1); });
+    gesten(el, el.querySelector(".buehne"));
     el.showModal(); malen();
   }
   function beendet() { if (!B) return; const b = B; raeumen(); B = null; b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
   function schliessen() { if (!B) return; B.el.close(); beendet(); }
-  // Foto vergrößern (Knopf oder Doppeltipp), z. B. um ein abfotografiertes Schreiben zu lesen
-  function zoom(nah = !B.el.querySelector(".nah")) {
-    const f = B.el.querySelector(".buehne"), k = B.el.querySelector("[data-zoom]");
-    f.classList.toggle("nah", nah); k.textContent = nah ? "−" : "+"; k.setAttribute("aria-label", nah ? "Verkleinern" : "Vergrößern");
-    if (nah) { f.scrollLeft = (f.scrollWidth - f.clientWidth) / 2; f.scrollTop = Math.max(0, (f.scrollHeight - f.clientHeight) / 2); }
+  // Foto stufenlos vergrößern (Knopf, Doppeltipp, zwei Finger), z. B. um ein abfotografiertes Schreiben zu lesen.
+  // (mx, my) ist die Stelle, die unter dem Finger stehen bleibt.
+  function zoom(s = B.stufe > 1 ? 1 : 2.5, mx, my) {
+    const f = B.el.querySelector(".buehne"), k = B.el.querySelector("[data-zoom]"), img = f.querySelector("img");
+    s = img ? Math.max(1, Math.min(6, s)) : 1;
+    const r = f.getBoundingClientRect(), vor = img?.getBoundingClientRect(); mx ??= r.left + r.width / 2; my ??= r.top + r.height / 2;
+    if (img && B.stufe === 1) B.breite = vor.width;
+    const ax = img && (mx - vor.left) / vor.width, ay = img && (my - vor.top) / vor.height;
+    B.stufe = s; f.classList.toggle("nah", s > 1); if (img) img.style.width = s > 1 ? B.breite * s + "px" : "";
+    k.textContent = s > 1 ? "−" : "+"; k.setAttribute("aria-label", s > 1 ? "Verkleinern" : "Vergrößern");
+    if (s > 1) { const n = img.getBoundingClientRect(); f.scrollLeft += n.left + ax * n.width - mx; f.scrollTop += n.top + ay * n.height - my; }
+  }
+  /* Gesten, gleich auf iPhone und Android: seitlich wischen = blättern, nach unten wischen = schließen,
+     zwei Finger oder Doppeltipp = zoomen. Der Bildschirmrand bleibt der Zurück-Geste des Systems. */
+  function gesten(el, buehne) {
+    let g = null, tipp = null;
+    const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const erlaubt = (e) => {
+      const t = e.touches[0], v = e.target.closest("video");
+      if (e.target.closest("audio, button, a") || t.clientX < 24 || t.clientX > innerWidth - 24 || document.fullscreenElement) return false;
+      return !v || t.clientY < v.getBoundingClientRect().bottom - 110;   // unten liegt der Laufbalken
+    };
+    buehne.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2 && buehne.querySelector("img")) g = { zwei: abstand(e.touches), stufe: B.stufe };
+      else g = e.touches.length === 1 && erlaubt(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    }, { passive: true });
+    buehne.addEventListener("touchmove", (e) => {
+      if (!g?.zwei || e.touches.length < 2) return;
+      e.preventDefault(); zoom(g.stufe * abstand(e.touches) / g.zwei, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+    }, { passive: false });
+    buehne.addEventListener("touchend", (e) => {
+      const h = g; if (!h) return; g = null;
+      if (h.zwei) { if (B.stufe < 1.1) zoom(1); return; }
+      const t = e.changedTouches[0], dx = t.clientX - h.x, dy = t.clientY - h.y;
+      if (Math.hypot(dx, dy) < 10) {
+        if (e.target.tagName !== "IMG") return;
+        if (tipp && Date.now() - tipp.zeit < 320 && Math.hypot(t.clientX - tipp.x, t.clientY - tipp.y) < 40) { e.preventDefault(); tipp = null; zoom(undefined, t.clientX, t.clientY); }
+        else tipp = { zeit: Date.now(), x: t.clientX, y: t.clientY };
+      } else if (B.stufe > 1) return;
+      else if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) blaettern(dx < 0 ? 1 : -1);
+      else if (dy > 90 && dy > 1.5 * Math.abs(dx)) schliessen();
+    });
+    buehne.addEventListener("touchcancel", () => { g = null; });
+    el.addEventListener("gesturestart", (e) => e.preventDefault());   // iOS: nicht die ganze Seite zoomen
   }
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
@@ -137,7 +218,7 @@
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
   }
   async function malen() {
-    raeumen(); zoom(false);
+    raeumen(); zoom(1);
     const b = B, i = b.i, x = b.liste[i], q = (s) => b.el.querySelector(s), buehne = q(".buehne");
     const aktuell = () => B === b && b.i === i;
     // Anhänge lassen sich bei unbekanntem Format herunterladen; Dateien aus OneDrive dort öffnen
@@ -145,6 +226,7 @@
       if (!aktuell()) return;
       const u = b.urls.get(x); knoepfe();
       buehne.innerHTML = `<p class="hinweis">${escH(t)}${u ? `<br><a href="${escH(u)}" download="${escH(x.name)}">Datei herunterladen</a>` : ""}</p>`;
+      if (u) buehne.querySelector("a").addEventListener("click", (e) => sichernAufGeraet(e, u, x.name));
     };
     const knoepfe = () => { q("[data-od]").hidden = !x.webUrl; if (x.webUrl) q("[data-od]").href = x.webUrl; q("[data-zoom]").hidden = !buehne.querySelector("img"); };
     q(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + (b.liste.length > 1 ? `  (${i + 1}/${b.liste.length})` : "");
@@ -236,8 +318,8 @@
       <div class="med-fuss" data-mu-leiste><button type="button" class="med-geraet">Datei vom Gerät öffnen</button></div>`;
     document.body.appendChild(box);
     const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Medien" }], ladung = 0;
-    const zu = () => { box.remove(); removeEventListener("keydown", taste); if (location.hash === "#medien") history.replaceState(null, "", location.pathname + location.search); window.RB_MUSIK?.zeigen(); };
-    const zurueck = () => { if (stapel.length > 1) { stapel.pop(); laden(); } else zu(); };
+    const weg = verlauf("#medien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
+    const zurueck = () => weg.zuTiefe(stapel.length - 1);
     const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu")) zurueck(); };
     addEventListener("keydown", taste);
     box.querySelector("[data-zu]").addEventListener("click", zurueck);
@@ -258,7 +340,7 @@
         ${d.ordner.length + d.sicht.length + d.ton.length ? "" : `<p class="med-info">Hier liegen keine Fotos, Videos oder Musik.</p>`}
         ${d.mehr ? `<p class="med-info">Sehr großer Ordner: Es werden nur die ersten ${SEITEN * 200} Einträge gezeigt.</p>` : ""}`;
       fl.parentElement.scrollTop = 0;
-      fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push(d.ordner[i]); laden(); }));
+      fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push(d.ordner[i]); weg.tiefer(); laden(); }));
       fl.querySelectorAll("[data-sicht]").forEach((b, i) => b.addEventListener("click", () => zeigen(d.sicht, i)));
       fl.querySelectorAll("[data-ton]").forEach((b, i) => b.addEventListener("click", () => abspielen(d.ton, i)));
     }
@@ -267,5 +349,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, zeigen, abspielen, schliessen, offen: () => !!B, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
+  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, offen: () => !!B, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
 })();
