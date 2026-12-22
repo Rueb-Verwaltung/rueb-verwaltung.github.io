@@ -2,7 +2,7 @@
    verschiebt, teilt oder löscht nichts. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt oder gespielt (eigener, geschützter Bereich folgt).
    Die Musik läuft weiter, wenn die Ansicht geschlossen wird; Bedienung dann über die kleine Leiste unten
-   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token(), optional ORDNER. */
+   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN.verlauf (Zurück-Geste), optional ORDNER. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
   const ORTE = ["Musik", "To Do/Musik"], HOECHSTENS = 1000;
@@ -186,8 +186,9 @@
     box.innerHTML = `<div class="mu-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Musik</h2></div><div class="mu-flaeche"><div class="mu-innen"></div></div><div class="mu-spieler" hidden></div>`;
     document.body.appendChild(box);
     const fl = box.querySelector(".mu-innen"); let stapel = [{ id: null, name: "Musik" }], ladung = 0;
-    const schliessen = () => { box.remove(); removeEventListener("keydown", taste); if (location.hash === "#musik") history.replaceState(null, "", location.pathname + location.search); };
-    const zurueckOderZu = () => { if (stapel.length > 1) { stapel.pop(); laden(); } else schliessen(); };
+    // Zurück-Geste (iPhone, Android), Taste und ←: eine Ebene höher, zuletzt zu (medien.js)
+    const weg = window.RB_MEDIEN.verlauf("#musik", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
+    const zurueckOderZu = () => weg.zuTiefe(stapel.length - 1);
     const taste = (e) => { if (e.key === "Escape") zurueckOderZu(); };
     addEventListener("keydown", taste); box.querySelector("[data-zu]").addEventListener("click", zurueckOderZu);
 
@@ -209,7 +210,7 @@
         ${d.ordner.length ? `<ul class="mu-liste">${d.ordner.map((o) => `<li><button type="button" data-ordner="${escH(o.id)}"><b>${escH(o.name)}</b><small>${o.folder.childCount ?? ""} ›</small></button></li>`).join("")}</ul>` : ""}
         ${d.titel.length ? `<ul class="mu-liste">${d.titel.map((x) => `<li><button type="button" data-titel="${escH(x.id)}"><span class="t">${escH(titel(x))}</span><small>${x.audio?.duration ? zeit(x.audio.duration / 1000) : ""}</small></button></li>`).join("")}</ul>` : ""}
         ${d.fremd ? `<p class="mu-info">${d.fremd} Datei(en) in einem Format, das Handys nicht abspielen (z. B. WMA).</p>` : ""}`;
-      fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push({ id: b.dataset.ordner, name: d.ordner[i].name }); laden(); }));
+      fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push({ id: b.dataset.ordner, name: d.ordner[i].name }); weg.tiefer(); laden(); }));
       fl.querySelectorAll("[data-titel]").forEach((b, i) => b.addEventListener("click", () => starten(d.titel, i)));
       fl.querySelectorAll("[data-alle]").forEach((b) => b.addEventListener("click", async () => {
         const text = b.textContent; b.disabled = true; b.textContent = "Wird geladen …";

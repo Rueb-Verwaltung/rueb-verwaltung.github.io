@@ -267,7 +267,7 @@ function viewHaus() {
   const h = heute(), D = S.daten;
   const fr = [...D.fristen].filter((x) => !x.erledigt).sort((a, b) => (a.datum || "").localeCompare(b.datum || ""));
   const ma = [...D.maengel].sort((a, b) => (a.status === "erledigt") - (b.status === "erledigt") || (b.datum || "").localeCompare(a.datum || ""));
-  const foto = (x) => (x.foto ? `<a class="foto-link" href="${esc(x.foto)}" target="_blank" rel="noopener">${ic("foto")}Foto</a>` : "");
+  const foto = (x) => (x.foto ? `<a class="foto-link" href="${esc(x.foto)}" data-foto target="_blank" rel="noopener">${ic("foto")}Foto</a>` : "");
   return `<div class="karte"><div class="karte-kopf"><h2>Fristen</h2><span class="neben">${fr.length || ""}</span></div>
     ${fr.length ? `<ul class="liste">${fr.map((x) => `<li class="a-zeile"><button type="button" class="haken" data-frist-ok="${esc(x.id)}" aria-label="„${esc(x.titel)}“ erledigt"></button><button class="zeile" data-frist="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span class="${x.datum < h ? "neg" : x.datum <= plusTage(h, 30) ? "bald" : ""}">${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine offenen Fristen (z. B. Nebenkostenabrechnung, Mietanpassung, Wartung).</p>`}</div>
   <div class="karte"><div class="karte-kopf"><h2>Zähler</h2><span class="neben">${D.zaehler.length || ""}</span></div>
@@ -298,7 +298,7 @@ const G_ARTEN = [["Vorsorge", "Vorsorge / Check-up"], ["Impfung", "Impfung"], ["
 function viewGesundheit() {
   const h = heute(), G = S.daten.gesundheit || [];
   const zeile = (x) => `<li><button class="zeile" data-gesundheit="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span>
-    <span class="zeile-sub">${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}${x.datum ? `<span>${datumDe(x.datum)}</span>` : ""}${x.naechste ? `<span class="${x.naechste < h ? "neg" : x.naechste <= plusTage(h, 60) ? "bald" : ""}">nächste ${datumDe(x.naechste)}</span>` : ""}${x.dosis ? `<span>${esc(x.dosis)}</span>` : ""}${x.datei ? `<a class="foto-link" href="${esc(x.datei)}" target="_blank" rel="noopener">${ic("foto")}Dokument</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
+    <span class="zeile-sub">${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}${x.datum ? `<span>${datumDe(x.datum)}</span>` : ""}${x.naechste ? `<span class="${x.naechste < h ? "neg" : x.naechste <= plusTage(h, 60) ? "bald" : ""}">nächste ${datumDe(x.naechste)}</span>` : ""}${x.dosis ? `<span>${esc(x.dosis)}</span>` : ""}${x.datei ? `<a class="foto-link" href="${esc(x.datei)}" data-foto target="_blank" rel="noopener">${ic("foto")}Dokument</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   const faellig = G.filter((x) => x.naechste && x.naechste <= plusTage(h, 60)).sort((a, b) => a.naechste.localeCompare(b.naechste));
   const gruppe = (art, titel) => { const l = G.filter((x) => x.art === art).sort((a, b) => (b.datum || "").localeCompare(a.datum || "")); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${titel}</h2><span class="neben">${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; };
   return `${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
@@ -343,7 +343,7 @@ function feldHtml([k, label, typ = "text", opt], w) {
   if (typ === "textarea") return `<div class="feld block"><label for="f-${k}">${label}</label><textarea id="f-${k}" rows="${opt || 4}">${esc(v)}</textarea></div>`;
   if (typ === "select") return `<div class="feld"><label for="f-${k}">${label}</label><select id="f-${k}">${opt.map(([o, t]) => `<option value="${esc(o)}" ${String(v) === String(o) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
   if (typ === "logo") return `<div class="feld block"><label for="f-${k}">${label}</label>${logoOk(v) ? `<div class="logo-vorschau"><img src="${esc(v)}" alt=""><label class="logo-weg"><input type="checkbox" id="f-${k}-weg"> entfernen</label></div>` : ""}<input type="file" id="f-${k}" accept="image/*"></div>`;
-  if (typ === "foto") return `<div class="feld"><label for="f-${k}">${label}${v ? ` · <a href="${esc(v)}" target="_blank" rel="noopener">ansehen</a>` : ""}</label><input type="file" id="f-${k}" accept="image/*" capture="environment"></div>`;
+  if (typ === "foto") return `<div class="feld"><label for="f-${k}">${label}${v ? ` · <a href="${esc(v)}" data-foto target="_blank" rel="noopener">ansehen</a>` : ""}</label><input type="file" id="f-${k}" accept="image/*" capture="environment"></div>`;
   return `<div class="feld${typ === "text" ? " block" : ""}"><label for="f-${k}">${label}</label><input id="f-${k}" type="${typ === "number" ? "text" : typ}" ${typ === "number" ? 'inputmode="decimal"' : ""} value="${esc(v)}" autocomplete="off"></div>`;
 }
 // Logo: klein (max. 240 px) als Bild direkt in der Karte gespeichert – damit es auch ohne Netz da ist
@@ -355,6 +355,15 @@ async function logoVerkleinern(datei) {
   c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
   return c.toDataURL("image/png");
 }
+// Fotos in der App zeigen statt in OneDrive (C118); weitere Fotos derselben Karte zum Durchwischen
+const fotoName = (url) => { try { return decodeURIComponent(new URL(url).pathname.split("/").pop()); } catch { return ""; } };
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[data-foto]"); if (!a || !window.RB_MEDIEN || e.ctrlKey || e.metaKey) return;
+  if (!RB_MEDIEN.istBild({ name: fotoName(a.href) })) return;   // anderes Format: wie bisher in OneDrive
+  e.preventDefault(); e.stopPropagation();
+  const alle = [...(a.closest(".karte, .feldgruppe") || document).querySelectorAll("a[data-foto]")].filter((x) => RB_MEDIEN.istBild({ name: fotoName(x.href) }));
+  RB_MEDIEN.zeigen(alle.map((x) => { const name = fotoName(x.href); return { name, webUrl: x.href, finden: async () => { const m = await graph(`${pfadUrl(`${CFG.fotos}/${name}`)}?$select=id`); if (!m?.id) throw new Error("Foto nicht gefunden – evtl. verschoben oder gelöscht."); return m.id; } }; }), alle.indexOf(a));
+}, true);
 async function fotoHochladen(datei) {
   // verkleinern auf max. 1600 px, JPEG – passt in einen Schritt (< 4 MB)
   const bild = await createImageBitmap(datei);
@@ -423,7 +432,7 @@ const F = {
 };
 function zaehlerStand(z) {
   const dlg = blattOeffnen(blattHtml(z.name, `<div class="feldgruppe">${feldHtml(["datum", "Datum", "date"], { datum: heute() })}${feldHtml(["wert", `Stand${z.einheit ? " in " + z.einheit : ""}`, "number"], {})}${feldHtml(["foto", "Foto vom Zähler", "foto"], {})}</div>
-    ${(z.staende || []).length ? `<div class="gruppen-titel">Bisherige Stände</div><div class="feldgruppe">${[...z.staende].sort((a, b) => b.datum.localeCompare(a.datum)).map((s) => `<div class="feld"><span class="lbl">${datumDe(s.datum)}</span><span class="wert num">${esc(s.wert)} ${esc(z.einheit || "")}${s.foto ? ` · <a href="${esc(s.foto)}" target="_blank" rel="noopener">Foto</a>` : ""}</span></div>`).join("")}</div>` : ""}`,
+    ${(z.staende || []).length ? `<div class="gruppen-titel">Bisherige Stände</div><div class="feldgruppe">${[...z.staende].sort((a, b) => b.datum.localeCompare(a.datum)).map((s) => `<div class="feld"><span class="lbl">${datumDe(s.datum)}</span><span class="wert num">${esc(s.wert)} ${esc(z.einheit || "")}${s.foto ? ` · <a href="${esc(s.foto)}" data-foto target="_blank" rel="noopener">Foto</a>` : ""}</span></div>`).join("")}</div>` : ""}`,
     `<button type="button" class="knopf" id="z-bearb">Zähler bearbeiten</button><button type="submit" class="knopf primaer">Stand sichern</button>`, "zform"));
   $("#z-bearb", dlg).addEventListener("click", () => F.zaehler(z));
   $("#zform").addEventListener("submit", async (e) => {

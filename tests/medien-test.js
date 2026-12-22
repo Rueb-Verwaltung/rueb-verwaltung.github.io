@@ -81,7 +81,7 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   [w] = await Promise.all([p.waitForEvent('filechooser'), p.click('.med-geraet')]);
   await w.setFiles([{ name: 'Eigenes Lied.wav', mimeType: 'audio/wav', buffer: wav }]);
   pruef('Gerät: Musik im Musikplayer', await bis(() => RB_MUSIK.laeuft() && RB_MUSIK.stand().namen[0] === 'Eigenes Lied.wav'));
-  for (let i = 0; i < 3; i++) await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(250); } await p.waitForTimeout(200);
   pruef('Geschlossen: Musik läuft weiter, Leiste über dem Menü', await p.locator('.med').count() === 0 && await p.locator('#unten .mu-leiste').isVisible() && await p.evaluate(() => RB_MUSIK.laeuft()));
   pruef('PRIVAT nie abgerufen', !geladen.some((u) => /items\/P[VX]/.test(u)));
   pruef('Nur gelesen, nichts geschrieben', schreib.length === 0, schreib); pruef('Keine Fehler', errs.length === 0, errs);
