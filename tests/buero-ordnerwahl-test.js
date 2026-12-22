@@ -1,4 +1,4 @@
-// Büro: Ordner durchklicken statt eintippen (Durchklick-Menü in Prüfen-Blatt)
+// C146 (früher C84): Ordnerbaum aus OneDrive ist sofort offen, Antippen wählt; verschobene und umbenannte Ordner werden über ihre Kennung wiedergefunden
 // (Mocks aus dem Regeln-Test) Büro: Regeln ohne Claude – bekannte Absender (PDF-Text, E-Mail) bekommen sofort Ordner, Name und Handlungsempfehlung;
 // nichts wird bewegt, bevor bestätigt ist; Claudes Vorschlag geht vor; Protokoll merkt den Absender
 const { chromium, devices } = require('playwright');
@@ -62,28 +62,28 @@ function pdf(text) {
   await ctx.addInitScript(() => { localStorage.setItem('se.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('se.konto', JSON.stringify({ name: 'Peter', mail: 'p@x.test' })); localStorage.setItem('se.design', JSON.stringify(window.__hell ? 'hell' : 'dunkel')); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#eingang'); await p.waitForTimeout(4500);
-  await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(800); await p.fill('#p-ordner', '');
-  pruef('Knopf „Ordner durchklicken“ unter Ordner und Kopie', (await p.$$('#dlg .ow-auf')).length === 2);
-  await p.click('#dlg .ow-auf >> nth=0'); await p.waitForTimeout(800);
-  const oben = await p.$$eval('#dlg [data-ow-in]', (l) => l.map((x) => x.dataset.owIn));
-  pruef('Oberste Ebene ohne Sicherungsordner', JSON.stringify(oben) === JSON.stringify(['Rüb, Jana & Peter', 'Rüb, Peter']), oben);
-  await p.click('#dlg [data-ow-in="Rüb, Jana & Peter"]'); await p.waitForTimeout(600);
-  await p.click('#dlg [data-ow-in="Haus"]'); await p.waitForTimeout(600);
-  if (process.env.BILD) { await p.$eval('#dlg .ow-panel', (e) => e.scrollIntoView()); await p.screenshot({ path: process.env.BILD }); }
-  const krume = await p.innerText('#dlg .ow-krume');
-  pruef('Pfadleiste Dokumente › Rüb, Jana & Peter › Haus', /Dokumente\s*›\s*Rüb, Jana & Peter\s*›\s*Haus/.test(krume), krume);
-  const ebene = await p.$$eval('#dlg [data-ow-in]', (l) => l.map((x) => x.dataset.owIn));
-  pruef('Unterordner nur Ordner, keine Dateien', JSON.stringify(ebene) === JSON.stringify(['Gebühren', 'Versicherung']), ebene);
-  await p.click('#dlg [data-ow-in="Gebühren"]'); await p.waitForTimeout(600);
-  pruef('Leerer Ordner: Hinweis', /Keine Unterordner/.test(await p.innerText('#dlg .ow-panel')));
-  await p.click('#dlg [data-ow-ok]'); await p.waitForTimeout(300);
-  pruef('Gewählt: Feld gefüllt, Menü zu', (await p.inputValue('#p-ordner')) === 'Rüb, Jana & Peter/Haus/Gebühren' && await p.isHidden('#dlg .ow-panel >> nth=0'), await p.inputValue('#p-ordner'));
+  const namen = () => p.$$eval('#dlg .ob >> nth=0 >> .ob-name', (l) => l.map((x) => x.innerText.trim()));
+  const klapp = async (pfad) => { await p.click(`#dlg .ob >> nth=0 >> [data-ob-klapp="${pfad}"]`); await p.waitForTimeout(250); };
+  const J = 'Rüb, Jana & Peter';
+  await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(900); await p.fill('#p-ordner', ''); await p.waitForTimeout(800);
+  pruef('Baum sofort offen, zweiter Ordner hinter Knopf', await p.isVisible('#dlg .ob >> nth=0') && (await p.locator('#dlg .ob-auf').count()) === 1 && await p.isHidden('#dlg .ob >> nth=1'));
+  let l = await p.$$eval('#dlg .ordner-wahl:first-of-type .ob-name, #dlg .ob:not([hidden]) .ob-name', (x) => x.map((y) => y.innerText.trim()));
+  pruef('Oberste Ebene ohne Sicherungsordner und ohne Dateien', l.includes(J) && l.includes('Rüb, Peter') && !l.some((x) => /Sicherung|datei/.test(x)), l);
+  await klapp(J); await klapp(J + '/Haus');
+  pruef('Pfeil klappt nur auf, wählt nicht', (await p.inputValue('#p-ordner')) === '' && await p.isVisible(`[data-ob="${J}/Haus/Gebühren"]`));
+  if (process.env.SHOT_DIR) { await p.$eval('#dlg .ob', (e) => e.scrollIntoView({ block: 'center' })); await p.screenshot({ path: process.env.SHOT_DIR + '/c146.png' }); }
+  await p.click(`#dlg [data-ob="${J}/Haus/Gebühren"]`); await p.waitForTimeout(400);
+  pruef('Antippen wählt: Feld gefüllt, Ordner markiert', (await p.inputValue('#p-ordner')) === J + '/Haus/Gebühren' && (await p.innerText('#dlg .ob-zeile.gewaehlt')).includes('Gebühren'));
+  pruef('Leerer Ordner: Hinweis', /Keine Unterordner/.test(await p.innerText('#dlg .ob >> nth=0')));
   pruef('Vorschau nennt den Ordner', /verschoben nach „Rüb, Jana & Peter\/Haus\/Gebühren“/.test(await p.innerText('#p-vorschau')), await p.innerText('#p-vorschau'));
+  const hoehe = await p.$$eval('#dlg .ob:not([hidden]) button', (x) => Math.min(...x.map((y) => y.getBoundingClientRect().height)));
+  pruef('Zeilen gut antippbar (44 px)', hoehe >= 44, hoehe);
   await p.fill('#p-name', '2026-12-01 Angebot Test.pdf');
   pruef('Name im selben Blatt änderbar', /2026-12-01 Angebot Test\.pdf/.test(await p.innerText('#p-vorschau')));
-  // Wieder öffnen: startet im gewählten Ordner
-  await p.click('#dlg .ow-auf >> nth=0'); await p.waitForTimeout(600);
-  pruef('Erneut öffnen startet im gewählten Ordner', /Gebühren/.test(await p.innerText('#dlg .ow-krume')));
+  await p.fill('#p-ordner', J + '/Haus/Fehlt'); await p.waitForTimeout(900);
+  pruef('Eingetippter unbekannter Ordner: klare Meldung', /„Fehlt“ gibt es in „Haus“ nicht/.test(await p.innerText('#dlg .ob-info >> nth=0')));
+  await p.fill('#p-ordner', J + '/Haus/Gebühren'); await p.waitForTimeout(900);
+  pruef('Baum folgt dem Feld', (await p.innerText('#dlg .ob-zeile.gewaehlt')).includes('Gebühren'));
   pruef('Nichts bewegt vor Bestätigung', aenderungen.length === 0, aenderungen);
   await p.click('#p-ok'); await p.waitForTimeout(1800);
   pruef('Nach Bestätigung verschoben mit neuem Namen', aenderungen.some((x) => /PATCH \/items\/P1/.test(x)), aenderungen);

@@ -66,7 +66,7 @@ const { chromium, devices } = require('playwright');
   await p.click('[data-post-ordner="entwuerfe"]'); await p.waitForTimeout(1500);
   pruef('Ordner „Entwürfe“ mit 2 Einträgen', (await p.locator('[data-entwurf]').count()) === 2 && /Falscher Zähler/.test(await p.innerText('main')));
   await p.click('[data-entwurf="D1"]'); await p.waitForTimeout(1000);
-  pruef('Entwurf: Empfänger, Text, Anhang sichtbar', /info@versorger\.test/.test(await p.innerText('#dlg .post-kopf')) && /Text\./.test(await p.innerText('#dlg .post-text')) && /Zaehler\.pdf/.test(await p.innerText('#p-anh')));
+  pruef('Entwurf: Empfänger, Text, Anhang sichtbar', /info@versorger\.test/.test(await p.inputValue('#e-an')) && /Text\./.test(await p.inputValue('#e-text')) && /Zaehler\.pdf/.test(await p.innerText('#p-anh')));
   pruef('Daumenzone: Senden in der Fußleiste', await p.evaluate(() => !!document.querySelector('#dlg .blatt-leiste #e-senden')));
   await p.click('#e-senden'); await p.waitForTimeout(400);
   pruef('Popup „Vor dem Senden“ nennt Betreff und Empfänger', await p.isVisible('#dlg2') && /Vor dem Senden/.test(await p.innerText('#dlg2')) && /info@versorger\.test/.test(await p.innerText('#dlg2')));
