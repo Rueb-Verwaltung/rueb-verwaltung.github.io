@@ -50,13 +50,13 @@
   const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0 };
   const jetzt = () => S.reihe[S.i] || null;
   const mischen = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  const adresse = async (x) => { const u = (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]; if (!u) throw new Error("Datei nicht abrufbar"); return u; };
+  const adresse = async (x) => { if (x.url) return x.url; const u = (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]; if (!u) throw new Error("Datei nicht abrufbar"); return u; };
 
   async function spiele(i) {
     if (i < 0 || i >= S.reihe.length) return;
     const lauf = ++S.lauf; S.i = i; S.meldung = ""; const x = jetzt(); zeigen();
     try {
-      const url = S.vorab?.id === x.id && Date.now() - S.vorab.seit < 20 * 60e3 ? S.vorab.url : (ton.pause(), await adresse(x));
+      const url = S.vorab && S.vorab.id === x.id && Date.now() - S.vorab.seit < 20 * 60e3 ? S.vorab.url : (ton.pause(), await adresse(x));
       if (lauf !== S.lauf) return;
       S.vorab = null; ton.src = url; await ton.play(); S.fehler = 0;
       if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: titel(x), artist: x.audio?.artist || "", album: x.audio?.album || "Musik", artwork: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] });
@@ -151,7 +151,9 @@
     stil();
     const x = jetzt(), laeuft = !ton.paused && !ton.ended;
     // Kleine Leiste über dem Menü
-    const unten = document.getElementById("unten"); let l = document.querySelector(".mu-leiste");
+    // In „Medien“ sitzt die Leiste in dessen Fußzeile, sonst über dem Menü
+    const unten = document.querySelector("[data-mu-leiste]") || document.getElementById("unten"); let l = document.querySelector(".mu-leiste");
+    if (l && l.parentElement !== unten) { l.remove(); l = null; }
     if (!x) l?.remove();
     else if (unten) {
       if (!l) { l = document.createElement("div"); l.className = "mu-leiste"; l.setAttribute("role", "group"); l.setAttribute("aria-label", "Musik"); unten.prepend(l); }
@@ -221,5 +223,5 @@
   }
   const ausAdresse = () => { if (location.hash === "#musik") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
-  window.RB_MUSIK = { oeffnen, laeuft: () => !ton.paused, stand: () => ({ i: S.i, namen: S.reihe.map((x) => x.name), zufall: S.zufall }) };
+  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten: () => ton.pause(), laeuft: () => !ton.paused, stand: () => ({ i: S.i, namen: S.reihe.map((x) => x.name), zufall: S.zufall }) };
 })();

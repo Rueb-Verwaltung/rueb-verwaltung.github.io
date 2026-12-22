@@ -4,7 +4,7 @@
    Bilder und Videos als Vorschau-Raster, Antippen öffnet groß (Wischen/Pfeiltasten blättern).
    Bilder kommen als Vorschaubild von Microsoft (auch HEIC wird so anzeigbar), Videos über einen
    kurzlebigen Download-Link. Nichts wird auf dem Gerät gespeichert, keine Namen oder Inhalte im Code.
-   Abspaltbar: braucht nur AUTH.token(). */
+   Die Großansicht kommt aus medien.js (C118). Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
   const ORDNER = "Erinnerungen";
@@ -63,13 +63,6 @@
       .eri-raster .v { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; }
       .eri-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; font-size: 11px; color: var(--text-2); padding: 4px; overflow-wrap: anywhere; }
       .eri-mehr { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 18px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; cursor: pointer; }
-      .eri-gross { position: fixed; inset: 0; z-index: 61; display: flex; flex-direction: column; background: #000; color: #fff; }
-      .eri-gross .leiste { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
-      .eri-gross .leiste span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
-      .eri-gross button, .eri-gross a { min-width: 44px; min-height: 44px; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; text-decoration: none; display: inline-grid; place-items: center; padding: 0 10px; cursor: pointer; }
-      .eri-gross .buehne { flex: 1; min-height: 0; display: grid; place-items: center; touch-action: pan-y pinch-zoom; }
-      .eri-gross img, .eri-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
-      .eri-gross .hinweis { padding: 20px; text-align: center; opacity: .85; }
     `;
     document.head.appendChild(st);
   }
@@ -83,13 +76,11 @@
     document.body.appendChild(box);
     const pfadEl = box.querySelector(".eri-pfad"), fl = box.querySelector(".eri-flaeche");
     let stapel = [{ id: null, name: ORDNER }];   // Ordnerpfad
-    let medien = [], weiter = null, gross = null;
+    let medien = [], weiter = null;
 
-    const zu = () => { if (gross) return grossZu(); box.remove(); removeEventListener("keydown", taste); if (location.hash === "#erinnerungen") history.replaceState(null, "", location.pathname + location.search); };
+    const zu = () => { box.remove(); removeEventListener("keydown", taste); if (location.hash === "#erinnerungen") history.replaceState(null, "", location.pathname + location.search); };
     const taste = (e) => {
-      if (e.key === "Escape") zu();
-      else if (gross && e.key === "ArrowRight") zeige(gross.i + 1);
-      else if (gross && e.key === "ArrowLeft") zeige(gross.i - 1);
+      if (e.key === "Escape" && !window.RB_MEDIEN.offen()) zu();
     };
     addEventListener("keydown", taste);
     box.querySelector("[data-zu]").addEventListener("click", zu);
@@ -145,45 +136,8 @@
       knopf.disabled = false; knopf.textContent = "Weitere laden"; knopf.hidden = !weiter;
     }
 
-    /* ---------- Großansicht ---------- */
-    async function zeige(i) {
-      if (i < 0 || i >= medien.length) return;
-      if (!gross) {
-        const g = document.createElement("div"); g.className = "eri-gross"; g.setAttribute("role", "dialog"); g.setAttribute("aria-label", "Großansicht");
-        g.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button><a data-od target="_blank" rel="noopener">OneDrive</a></div><div class="buehne"></div>`;
-        document.body.appendChild(g);
-        g.querySelector("[data-zu]").addEventListener("click", grossZu);
-        g.querySelector("[data-vor]").addEventListener("click", () => zeige(gross.i - 1));
-        g.querySelector("[data-nach]").addEventListener("click", () => zeige(gross.i + 1));
-        let x0 = null;
-        g.addEventListener("touchstart", (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-        g.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) zeige(gross.i + (dx < 0 ? 1 : -1)); });
-        gross = { el: g, i };
-      }
-      gross.i = i;
-      const x = medien[i], g = gross.el, b = g.querySelector(".buehne");
-      g.querySelector(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + `  (${i + 1}/${medien.length}${weiter ? "+" : ""})`;
-      const od = g.querySelector("[data-od]"); if (x.webUrl) { od.href = x.webUrl; od.hidden = false; } else od.hidden = true;
-      g.querySelector("[data-vor]").disabled = i === 0; g.querySelector("[data-nach]").disabled = i === medien.length - 1;
-      b.innerHTML = `<p class="hinweis">Wird geladen …</p>`;
-      try {
-        if (istVideo(x)) {
-          const d = await api(`/items/${encodeURIComponent(x.id)}`);
-          if (gross?.i !== i) return;
-          const url = d["@microsoft.graph.downloadUrl"];
-          b.innerHTML = url ? `<video controls playsinline preload="metadata" ${vorschau(x, "large") ? `poster="${escH(vorschau(x, "large"))}"` : ""}><source src="${escH(url)}"></video>` : `<p class="hinweis">Video nicht abrufbar.</p>`;
-          b.querySelector("video")?.addEventListener("error", () => { b.innerHTML = `<p class="hinweis">Dieses Videoformat kann der Browser nicht abspielen. Oben auf „OneDrive“ tippen.</p>`; }, true);
-        } else {
-          let url = "";
-          try { url = (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url; } catch {}
-          if (gross?.i !== i) return;
-          url = url || vorschau(x, "large");
-          b.innerHTML = url ? `<img src="${escH(url)}" alt="${escH(datumText(x) || x.name)}">` : `<p class="hinweis">Keine Vorschau. Oben auf „OneDrive“ tippen.</p>`;
-        }
-      } catch (e) { if (gross?.i === i) b.innerHTML = `<p class="hinweis">${escH(e.offline ? "Keine Verbindung." : e.message)}</p>`; }
-      if (i >= medien.length - 3 && weiter) mehrLaden();
-    }
-    function grossZu() { if (!gross) return; gross.el.querySelector("video")?.pause(); gross.el.remove(); gross = null; }
+    // Großansicht: gemeinsamer Betrachter (medien.js); die Liste wächst beim Nachladen mit
+    const zeige = (i) => window.RB_MEDIEN.zeigen(medien, i, { mehr: () => weiter && mehrLaden() });
 
     laden();
     return box;

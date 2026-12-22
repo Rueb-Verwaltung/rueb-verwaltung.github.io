@@ -360,7 +360,7 @@ const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
-  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["ki", "KI", "#ki"],
+  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["ki", "KI", "#ki"],
 ];
 // Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
 const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
