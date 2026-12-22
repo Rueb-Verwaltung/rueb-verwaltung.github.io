@@ -17,7 +17,7 @@ function pdf(text) {
 (async () => {
   const b = await chromium.launch(); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info).slice(0, 700)); } };
-  let status = { version: 1, testmodus: false, todos: {}, protokoll: [{ zeit: '2026-12-01T10:00:00Z', id: 'x', von: 'a.pdf', nach: 'a.pdf', ordner: 'Haus/Rechnungen', todo: false }], mailOrdner: { '@stadtwerke.test': 'Haus/Stadtwerke' } };
+  let status = { version: 1, testmodus: false, todos: {}, protokoll: [{ zeit: '2026-12-01T10:00:00Z', id: 'x', von: 'a.pdf', nach: 'a.pdf', ordner: 'Haus/Rechnungen', todo: false }], mailOrdner: { '@stadtwerke.test': 'Haus/Stadtwerke', '@outlook.de': 'Falsch', 'eigen@outlook.de': 'Falsch' } };
   const ordner = new Set(['Haus/Stadtwerke', 'Haus/Rechnungen']), dateien = [], mailCalls = [];
   const mail = (id, name, adr, subject, text, anh = false) => ({ id, subject, from: { emailAddress: { name, address: adr } }, receivedDateTime: '2026-12-13T08:12:00Z', hasAttachments: anh, attachments: [], categories: [], isRead: true, body: { content: text } });
   const mails = [
@@ -25,7 +25,9 @@ function pdf(text) {
     mail('M2', 'Shop', 'news@shop.test', 'Nur heute', 'Unser Angebot ist gültig bis 24.12.2026. Jetzt zugreifen!'),
     mail('M3', 'Handwerker', 'info@handwerk.test', 'Rechnung 4711', 'Bitte überweisen Sie den Rechnungsbetrag 250,00 € bis zum 08.01.2027.'),
     mail('M4', 'Bekannter', 'b@privat.test', 'Hallo', 'Bis morgen!\n\nIBAN DE00 0000'),
-    mail('M5', 'Bekannter', 'b@privat.test', 'AW: Treffen', 'Danke, das passt mir gut am Montag.\n\nAm 01.12.2026 schrieb Peter:\n> Mahnung: Rechnungsbetrag 99,00 € zahlbar bis 05.12.2026')];
+    mail('M5', 'Bekannter', 'b@privat.test', 'AW: Treffen', 'Danke, das passt mir gut am Montag.\n\nAm 01.12.2026 schrieb Peter:\n> Mahnung: Rechnungsbetrag 99,00 € zahlbar bis 05.12.2026'),
+    mail('M6', 'Peter', 'eigen@outlook.de', 'WG: Unterlagen', 'Bitte ablegen und danach bezahlen.\n\nVon: Handwerker Muster <info@handwerk.test>\nGesendet: Freitag, 11. Dezember 2026\nBetreff: Unterlagen\n\nBitte überweisen Sie den Rechnungsbetrag 77,00 € bis zum 11.01.2027.'),
+    mail('M7', 'Peter', 'eigen@outlook.de', 'Küche', 'Maße prüfen')];
   const beleg = pdf('Beispiel Energie GmbH\nRechnung vom 10.12.2026\nRechnungsbetrag 1.234,56 EUR\nzahlbar bis 15.01.2027');
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   await ctx.route('https://graph.microsoft.com/**', async (r) => {
@@ -92,6 +94,12 @@ function pdf(text) {
   // 3. Rechnung im Mailtext, über „Als Aufgabe“
   await auf('M3', '#p-aufgabe');
   pruef('Mailtext: Betrag und „bis zum“', await p.inputValue('#a-frist') === '2027-01-08' && /250,00 €/.test(await p.inputValue('#a-titel')), [await p.inputValue('#a-frist'), await p.inputValue('#a-titel')]);
+  // Selbst weitergeleitet: ursprünglicher Absender und Inhalt zählen, eigene Adresse wird nicht gelernt
+  await auf('M6');
+  pruef('WG an sich selbst: Betrag, Frist, echter Absender, kein falscher Ordner', await p.inputValue('#a-frist') === '2027-01-11' && /77,00 €.*Handwerker Muster/.test(await p.inputValue('#a-titel')) && await p.inputValue('#a-ordner') === 'Haus/Rechnungen', [await p.inputValue('#a-titel'), await p.inputValue('#a-ordner')]);
+  await p.click('#a-ok'); await p.waitForTimeout(1500);
+  pruef('Gelernt wird der echte Absender', status.mailOrdner['info@handwerk.test'] === 'Haus/Rechnungen' && status.mailOrdner['eigen@outlook.de'] === 'Falsch', status.mailOrdner);
+  await auf('M7'); pruef('Notiz an sich selbst: kein gelernter Ordner', await p.inputValue('#a-ordner') === '', await p.inputValue('#a-ordner'));
   // 4. Handeingaben gewinnen gegen die spätere Auswertung
   await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-mail="M1"]');
   await p.evaluate(() => { const alt = OUTLOOK.anhang.bind(OUTLOOK); OUTLOOK.anhang = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return alt(...a); }; });
