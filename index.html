@@ -64,6 +64,15 @@
     .gruppe h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     .gruppe h2 span { margin-left: 6px; font-weight: 500; }
     .g-ueber h2 { color: var(--marke); }
+    .tag-gruppe > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; }
+    .tag-gruppe > summary::-webkit-details-marker { display: none; }
+    .tag-gruppe > summary h2 { margin: 0; }
+    .tag-gruppe > summary small { display: none; margin-left: 10px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+    .tag-gruppe:not([open]) > summary small { display: inline; }
+    .tag-gruppe > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 6px 0 auto; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .tag-gruppe[open] > summary::after { transform: rotate(-135deg); }
+    .tag-gruppe:not([open]) { margin-bottom: 0; border-bottom: 1px solid var(--linie); }
+    .tag-gruppe > summary:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 8px; }
     a.eintrag { position: relative; display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 11px 14px; margin: 0 0 6px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; color: inherit; text-decoration: none; }
     .e-symbol { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--bs); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

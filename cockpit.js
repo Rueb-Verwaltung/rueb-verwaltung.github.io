@@ -158,6 +158,9 @@ function zeileLink(e) {
    „Heute“ zeigt nur fällige Wiedervorlagen, „KI“ den ganzen Plan. Alles ist klappbar und startet zugeklappt;
    was offen war, merkt sich das Gerät (C140). */
 const klapp = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] ? " open" : ""}`;
+// Tagesliste (C151): startet offen, damit nichts Fälliges übersehen wird; die Anzahl steht auch zugeklappt da
+const klappOffen = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] === false ? "" : " open"}`;
+const tagGruppe = (k, titel, anzahl, inhalt, zusatz = "") => `<details class="gruppe tag-gruppe g-${k}" ${klappOffen("tag-" + k)}><summary><h2>${titel} <span>${anzahl}</span>${zusatz ? `<small>${zusatz}</small>` : ""}</h2></summary>${inhalt}</details>`;
 document.addEventListener("toggle", (e) => {
   const k = e.target.dataset?.klapp; if (!k) return;
   LS.set("klapp", { ...LS.get("klapp", {}), [k]: e.target.open });
@@ -567,14 +570,15 @@ function render(module) {
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
   let html = ausbauHtml(ausbau, true);
-  if (zurufe.length) html += `<section class="gruppe g-pinnwand"><h2>Zurufe an dich <span>${zurufe.length}</span></h2>${zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join("")}</section>`;
+  if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
   let leer = true;
   for (const k of ["ueber", "heute", "morgen"]) {
     if (!g[k].length) continue;
     leer = false;
     const kurz = k === "ueber" && !alleUeber && g[k].length > 6;
     const liste = kurz ? g[k].slice(0, 5) : g[k];
-    html += `<section class="gruppe g-${k}"><h2>${titel[k]} <span>${g[k].length}</span></h2>${liste.map(zeile).join("")}${kurz ? `<button class="mehr" id="alle-ueber">Alle ${g[k].length} überfälligen zeigen</button>` : ""}</section>`;
+    const termine = g[k].filter((e) => e.art === "termin").length;   // zugeklappt sichtbar, damit kein Termin untergeht
+    html += tagGruppe(k, titel[k], g[k].length, `${liste.map(zeile).join("")}${kurz ? `<button class="mehr" id="alle-ueber">Alle ${g[k].length} überfälligen zeigen</button>` : ""}`, termine ? `davon ${termine} ${termine === 1 ? "Termin" : "Termine"}` : "");
   }
   if (leer) html += `<p class="leise">${module.length ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const danach = g.woche.length + g.spaeter.length;
