@@ -42,7 +42,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   pruef('Senkrechte Bewegung (Scrollen) hakt nicht ab', !kal.aufgaben.find((a) => a.id === 'a1').erledigt);
   pruef('Kein Blatt geöffnet', !(await p.isVisible('#dlg[open]')));
   await wisch('li.a-zeile:has([data-erledigt="a1"])', 40, 220); await p.waitForTimeout(1500);
-  pruef('Wisch nach rechts (180 px) hakt ab', !!kal.aufgaben.find((a) => a.id === 'a1').erledigt, kal.aufgaben);
+  pruef('Wisch nach rechts (180 px) hakt ab', !kal.aufgaben.find((a) => a.id === 'a1') && (kal.archiv || []).some((e) => e.grund === 'erledigt' && e.eintrag?.id === 'a1' && e.wer === 'Jana'), kal.archiv);
   pruef('Nach dem Wischen kein Blatt geöffnet', !(await p.isVisible('#dlg[open]')));
   await p.click('[data-aufgabe="a2"]'); await p.waitForTimeout(500);
   pruef('Normales Tippen öffnet weiterhin', await p.isVisible('#dlg[open]'));

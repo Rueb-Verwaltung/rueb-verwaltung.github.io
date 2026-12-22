@@ -59,7 +59,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.goto('http://localhost:8780/kalender/#aufgaben'); await p.waitForTimeout(1200);
   await p.click(`[data-erledigt="${r.id}"]`); await p.waitForTimeout(1500);
   const v = (kal.verlauf || []).find((x) => x.id === r.id);
-  pruef('Abgehakt mit Namen im Verlauf', kal.aufgaben.find((a) => a.id === r.id).erledigt && v && v.wer === 'Peter', v);
+  pruef('Abgehakt mit Namen im Verlauf', !kal.aufgaben.find((a) => a.id === r.id) && (kal.archiv || []).some((e) => e.grund === 'erledigt' && e.eintrag?.id === r.id && e.wer === 'Peter') && v && v.wer === 'Peter', v);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nC11: BESTANDEN' : '\nC11: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();

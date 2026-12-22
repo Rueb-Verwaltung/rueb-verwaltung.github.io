@@ -24,7 +24,7 @@ function pdf(text) {
   const eingang = [datei('P1', 'scan_001.pdf'), datei('E1', 'mail.eml'), datei('U1', 'scan_002.pdf'), datei('C1', 'c1.pdf')];
   const inhalte = {
     P1: pdf('Abfallwirtschaft Beispielkreis\nGebuehrenbescheid vom 05.12.2026\nBetrag 120,00 EUR'),
-    U1: pdf('Unbekannte Firma GmbH\nAngebot vom 01.12.2026'),
+    U1: pdf('Unbekannte Firma GmbH\nHerzliche Gruesse vom 01.12.2026'),
     E1: Buffer.from('From: Stadtwerke <rechnung@stadtwerke.test>\r\nSubject: Abschlag 2027\r\nDate: Wed, 09 Dec 2026 10:00:00 +0100\r\n\r\nIhr neuer Abschlag.'),
   };
   const aenderungen = [];
@@ -61,15 +61,17 @@ function pdf(text) {
   pruef('PDF und E-Mail per Regel in „Bitte prüfen“', pruefenIds.includes('P1') && pruefenIds.includes('E1'), pruefenIds);
   pruef('Unbekannter Absender wartet auf Claude', !pruefenIds.includes('U1') && /Wartet auf Claude/.test(text), text);
   pruef('Chip „Regel“ und Empfehlung in der Liste', /Regel/i.test(text) && /Ablegen in „Haus › Gebuehren“ – wie zuletzt bei Abfallwirtschaft Beispielkreis/.test(text), text);
-  pruef('E-Mail-Regel nach Domain', /Ablegen in „Haus › Stadtwerke“/.test(text), text);
-  pruef('Claude-Vorschlag ohne Empfehlung bekommt eine gebildete', /Bescheid prüfen bis 05\.01\.2027 – danach ablegen in „Steuer › 2025“/.test(text), text);
+  await p.click('[data-pruefen="E1"]'); await p.waitForTimeout(800);
+  pruef('E-Mail-Regel nach Domain', await p.inputValue('#p-ordner') === 'Haus/Stadtwerke' && /Ablegen in „Haus › Stadtwerke“/.test(await p.innerText('.empfehlung')), await p.innerText('.empfehlung'));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  pruef('Claude-Vorschlag ohne Empfehlung bekommt eine gebildete', /Bescheid prüfen bis 05\.01\.2027 – Aufgabe in den Kalender, Datei nach „Steuer › 2025“/.test(text), text);
   pruef('Hinweis nennt stündlichen Lauf', /stündlich/.test(text), text);
-  await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/regeln-liste.png' });
+  await p.screenshot({ path: (process.env.BILDER || '/tmp') + '/regeln-liste.png' });
   pruef('Nichts bewegt vor Bestätigung', aenderungen.length === 0, aenderungen);
   await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(800);
   pruef('Empfehlung oben im Prüfen-Blatt', /Empfehlung \(Regel, ohne Claude\)/i.test(await p.innerText('.empfehlung')) && /nichts, bis du unten bestätigst/.test(await p.innerText('.empfehlung')));
   pruef('Ordner und Name vorbelegt', await p.inputValue('#p-ordner') === 'Haus/Gebuehren' && await p.inputValue('#p-name') === '2026-12-05 R Abfallgebuehr - Rüb, Peter.pdf', [await p.inputValue('#p-ordner'), await p.inputValue('#p-name')]);
-  await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/regeln-pruefen.png' });
+  await p.screenshot({ path: (process.env.BILDER || '/tmp') + '/regeln-pruefen.png' });
   pruef('Immer noch nichts bewegt', aenderungen.length === 0, aenderungen);
   await p.click('#p-ok'); await p.waitForTimeout(1800);
   pruef('Nach Bestätigung verschoben', aenderungen.some((x) => /PATCH \/items\/P1/.test(x)), aenderungen);

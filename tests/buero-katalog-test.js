@@ -17,6 +17,10 @@ const pruef = (name, text, erwart) => {
 };
 pruef("rechnung", "Muster Elektro GmbH\nRechnung Nr. 4711 vom 10.12.2026\nRechnungsbetrag 1.234,56 €\nZahlbar bis 24.12.2026 ohne Abzug. IBAN DE00",
   { typ: "rechnung", art: "R", zielordner: "Finanzen/Rechnungen", todo: /Rechnung bezahlen \(1\.234,56 €\)/, frist: "2026-12-24", betrag: 1234.56, absender: /Muster Elektro GmbH/ });
+pruef("bis-zum", "Muster GmbH Rechnung vom 03.12.2026 Rechnungsbetrag 1.234,56 € Bitte überweisen Sie den Betrag von 1.234,56 € bis zum 24.12.2026 auf unser Konto.", { frist: "2026-12-24", datum: "2026-12-03" });
+pruef("bis-zum-zuerst", "Muster GmbH Rechnung Bitte überweisen Sie bis zum 24.12.2026. Leistung am 03.12.2026", { frist: "2026-12-24", datum: "2026-12-03" });
+pruef("bis-monat", "Rechnung vom 03.12.2026 Bitte begleichen Sie die Rechnung bis spätestens 5. Januar 2027", { frist: "2027-01-05" });
+pruef("zeitraum", "Rechnung vom 03.12.2026 Betrag für die Zeit vom 01.01.2026 bis zum 30.11.2026: 80,00 €", { frist: "2026-12-17" });
 pruef("rechnung-tage", "Rechnung vom 01.12.2026 Gesamtbetrag 89,90 EUR zahlbar innerhalb von 14 Tagen", { frist: "2026-12-15" });
 pruef("lastschrift", "Rechnung 05.12.2026 Betrag 45,00 € wird per SEPA-Lastschrift am 20.12.2026 eingezogen. Mandatsreferenz", { todo: /Abbuchung kontrollieren/ });
 pruef("mahnung", "Zahlungserinnerung vom 15.12.2026 offener Betrag 120,00 €", { typ: "mahnung", todo: /sofort/, dringend: true });
