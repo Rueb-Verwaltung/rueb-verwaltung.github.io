@@ -324,6 +324,8 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       .chat-wahl img, .chat-wahl video { width: 100%; height: 100%; object-fit: cover; }
       .chat-wahl button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; padding: 0 0 12px 12px; border: 0; background: none; }
       .chat-wahl button span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; }
+      .chat-unten .chat-feld { overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
+      .chat-feld.leer::before { content: attr(data-platz); float: left; height: 0; color: var(--text-2); pointer-events: none; }
       .chat-unten button:disabled { opacity: .5; }
       .chat-zeit { display: block; margin-top: 2px; font-size: 12px; color: var(--text-2); text-align: right; }
       .chat-info { margin: auto; color: var(--text-2); text-align: center; line-height: 1.5; }
@@ -337,11 +339,11 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       .chat-meldung.fehler { color: var(--marke); }
       .chat-unten { border-top: 1px solid var(--linie); background: var(--flaeche); padding: 8px 10px max(10px, env(safe-area-inset-bottom)); }
       .chat-unten form { display: flex; align-items: flex-end; gap: 8px; max-width: 720px; margin: 0 auto; }
-      .chat-unten textarea, .chat-unten input { flex: 1; min-width: 0; min-height: 48px; max-height: 40dvh; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 14px; background: var(--grund); color: var(--text); font: inherit; font-size: 16px; line-height: 22px; resize: none; }
+      .chat-unten .chat-feld, .chat-unten input { flex: 1; min-width: 0; min-height: 48px; max-height: 40dvh; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 14px; background: var(--grund); color: var(--text); font: inherit; font-size: 16px; line-height: 22px; resize: none; }
       .chat-unten button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--linie); border-radius: 14px; background: var(--flaeche-2); }
       .chat-unten button[type="submit"] { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }
       .chat-unten svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-      .chat button:focus-visible, .chat textarea:focus-visible, .chat input:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+      .chat button:focus-visible, .chat .chat-feld:focus-visible, .chat input:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
     `;
     document.head.appendChild(st);
   }
@@ -365,15 +367,18 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
     box.innerHTML = `<div class="chat-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Chat</h2><span class="chat-stand"></span></div>
       <div class="chat-flaeche"><div class="chat-innen" aria-live="polite"></div></div><div class="chat-meldung" role="status"></div>
       <div class="chat-wahl" aria-label="Ausgewählte Medien" hidden></div><input type="file" accept="image/*,video/*,audio/*" multiple data-datei hidden>
-      <div class="chat-unten"><form data-schreiben><button type="button" data-suche aria-label="Im Chat suchen">${bild(LUPE)}</button><textarea rows="1" maxlength="${MAX}" placeholder="Nachricht" aria-label="Nachricht"></textarea><button type="button" data-anhang aria-label="Fotos, Videos, GIFs oder Ton anhängen">${bild(KLAMMER)}</button><button type="submit" aria-label="Senden">${bild(SENDEN)}</button></form>
+      <div class="chat-unten"><form data-schreiben><button type="button" data-suche aria-label="Im Chat suchen">${bild(LUPE)}</button><div class="chat-feld" contenteditable="true" role="textbox" aria-multiline="true" autocapitalize="sentences" spellcheck="true" data-platz="Nachricht" aria-label="Nachricht"></div><button type="button" data-anhang aria-label="Fotos, Videos, GIFs oder Ton anhängen">${bild(KLAMMER)}</button><button type="submit" aria-label="Senden">${bild(SENDEN)}</button></form>
       <form data-suchen hidden><button type="button" data-suche-zu aria-label="Suche schließen">${bild(KREUZ)}</button><input type="search" placeholder="Im ganzen Chat suchen" aria-label="Im ganzen Chat suchen" autocomplete="off" enterkeyhint="search"></form></div>`;
     document.body.appendChild(box);
-    const q = (s) => box.querySelector(s), fl = q(".chat-flaeche"), innen = q(".chat-innen"), feld = q("textarea"), such = q("input[type=search]");
+    const q = (s) => box.querySelector(s), fl = q(".chat-flaeche"), innen = q(".chat-innen"), feld = q(".chat-feld"), such = q("input[type=search]");
     let anzahl = SEITE, suche = false, ziel = zielId || "", zuletzt = "", ersterZug = true, wahl = [], sendet = false;
-    feld.value = LS.get("chatEntwurf", "");
+    // Kein textarea: Android-Tastaturen geben GIFs und Sticker nur an ein Feld weiter, das auch Bilder annimmt
+    const feldText = () => feld.innerText.replace(/\u00a0/g, " ").replace(/\n$/, "");
+    const platzhalter = () => feld.classList.toggle("leer", !feldText());
+    const feldSetzen = (t) => { feld.textContent = t; platzhalter(); };
+    feldSetzen(LS.get("chatEntwurf", ""));
     const meldung = (t, fehler, auto) => { const m = q(".chat-meldung"); m.textContent = t || ""; m.classList.toggle("fehler", !!fehler); m.dataset.eigen = fehler && !auto ? "1" : ""; };   // Fehler aus eigener Eingabe bleiben stehen, bis etwas Neues passiert
     const amEnde = () => fl.scrollHeight - fl.scrollTop - fl.clientHeight < 80;
-    const hoehe = () => { feld.style.height = "auto"; feld.style.height = feld.scrollHeight + 2 + "px"; };
 
     function malen(erzwingen) {
       if (!person()) {
@@ -429,7 +434,7 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       const w = q(".chat-wahl"); w.hidden = !wahl.length;
       w.innerHTML = wahl.map((m, i) => `<div>${m.art === "ton" || !m.lesbar ? escH(m.datei.name) : m.art === "video" ? `<video src="${m.vorschau}" muted playsinline preload="metadata"></video>` : `<img src="${m.vorschau}" alt="${escH(m.datei.name)}">`}<button type="button" data-weg="${i}" aria-label="${escH(m.datei.name)} entfernen"><span>✕</span></button></div>`).join("");
       w.querySelectorAll("[data-weg]").forEach((b) => b.addEventListener("click", () => { if (sendet) return; URL.revokeObjectURL(wahl[+b.dataset.weg].vorschau); wahl.splice(+b.dataset.weg, 1); meldung(""); wahlZeigen(); }));
-      feld.placeholder = wahl.length ? "Text dazu (hilft beim Suchen)" : "Nachricht";
+      feld.dataset.platz = wahl.length ? "Text dazu (hilft beim Suchen)" : "Nachricht";
     }
     const wahlLeeren = () => { wahl.forEach((m) => URL.revokeObjectURL(m.vorschau)); wahl = []; wahlZeigen(); };
     async function waehlen(dateien) {
@@ -473,12 +478,13 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       if (LS.get("chatArchiv", []).length) archivieren().catch((e) => console.warn("Chat-Archiv", e));
     }
     async function absenden() {
-      const text = feld.value.trim();
+      const text = feldText().trim();
+      if (text.length > MAX) { meldung(`Der Text ist zu lang (${text.length} Zeichen, höchstens ${MAX}).`, true); return; }
       if ((!text && !wahl.length) || sendet) return;
       if (!person()) { malen(); return; }
       const medien = [];
       if (wahl.length) {   // erst die Dateien, dann die Nachricht: so zeigt nie eine Nachricht auf eine fehlende Datei
-        const sperren = (an) => { sendet = an; feld.readOnly = an; box.querySelectorAll(".chat-unten button, .chat-wahl button").forEach((b) => { b.disabled = an; }); };
+        const sperren = (an) => { sendet = an; feld.contentEditable = String(!an); box.querySelectorAll(".chat-unten button, .chat-wahl button").forEach((b) => { b.disabled = an; }); };
         sperren(true);
         try {
           for (const [i, w] of wahl.entries()) {
@@ -492,18 +498,27 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       try { schreibe(text, medien); } catch (e) { meldung(e.message, true); return; }
       if (!OFFEN) { versenden().catch((e) => console.warn("Chat", e)); LS.del("chatEntwurf"); return; }   // Chat während des Hochladens geschlossen
       wahlLeeren(); meldung("");
-      feld.value = ""; LS.del("chatEntwurf"); hoehe(); ersterZug = true; malen(true); feld.focus();
+      feldSetzen(""); LS.del("chatEntwurf"); ersterZug = true; malen(true); feld.focus();
       abgleich();
     }
     q("[data-schreiben]").addEventListener("submit", (e) => { e.preventDefault(); absenden(); });
     // Am PC sendet Enter, Umschalt+Enter macht eine neue Zeile; am Handy ist Enter eine neue Zeile
     feld.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); absenden(); } });
-    feld.addEventListener("input", () => { LS.set("chatEntwurf", feld.value); hoehe(); });
+    feld.addEventListener("input", () => {
+      // Manche Tastaturen setzen das Bild direkt in den Text: herausnehmen und als Anhang behandeln
+      const bilder = [...feld.querySelectorAll("img")].map((b) => { b.remove(); return b.src; }).filter((a) => /^(data:image|blob):?/.test(a));
+      if (bilder.length) Promise.all(bilder.map(async (a) => { const d = await (await fetch(a)).blob(); return new File([d], "", { type: d.type }); })).then(waehlen, () => meldung("Das Bild von der Tastatur kam nicht an. Bitte über das Kamerasymbol wählen.", true));
+      platzhalter(); LS.set("chatEntwurf", feldText());
+    });
     const dateiFeld = q("[data-datei]");
     q("[data-anhang]").addEventListener("click", () => dateiFeld.click());
     dateiFeld.addEventListener("change", () => { waehlen([...dateiFeld.files]); dateiFeld.value = ""; });
     const abgelegt = (e, d) => { const l = [...(d?.files || [])]; if (l.length) { e.preventDefault(); waehlen(l); } };
-    feld.addEventListener("paste", (e) => abgelegt(e, e.clipboardData));
+    feld.addEventListener("paste", (e) => {
+      abgelegt(e, e.clipboardData); if (e.defaultPrevented) return;
+      const t = e.clipboardData?.getData("text/plain"); if (!t) return;   // nur reinen Text übernehmen, keine fremde Formatierung
+      e.preventDefault(); document.execCommand("insertText", false, t);
+    });
     box.addEventListener("dragover", (e) => e.preventDefault()); box.addEventListener("drop", (e) => { e.preventDefault(); abgelegt(e, e.dataTransfer); });
     q("[data-suche]").addEventListener("click", () => sucheZeigen(true));
     q("[data-suche-zu]").addEventListener("click", () => sucheZeigen(false));
@@ -525,7 +540,7 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
     q("[data-zu]").addEventListener("click", () => weg.zuTiefe(0));
     q("[data-suchen]").style.display = "none";
     OFFEN = { springen };
-    malen(true); hoehe(); abgleich();
+    malen(true); abgleich();
   }
 
   /* ---------- Startseite: neue Nachrichten anzeigen, wartende nachtragen ---------- */

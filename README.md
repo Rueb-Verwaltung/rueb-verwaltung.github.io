@@ -125,5 +125,6 @@ Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: 
 - Ohne Netz warten Nachrichten auf dem Gerät (`rb.chatAusgang`) und werden genau einmal nachgetragen.
 - Abgleich alle 10 Sekunden, solange der Chat offen ist, sonst jede Minute auf der Startseite.
 - Mitteilungen laufen über Rüb Push oder den Flow „Rüb Mitteilungen“, höchstens eine in 2 Minuten.
+- Das Eingabefeld ist bewusst `contenteditable`, kein `textarea`: Android-Tastaturen geben GIFs und Sticker nur so weiter. Eingefügter Text wird ohne Formatierung übernommen.
 - Medien: bis 10 je Nachricht, je höchstens 250 MB, nur mit Netz. Über 4 MB in Teilstücken von 5 MB. Die Nachricht trägt `medien[]` (`art` bild/gif/video/ton, `datei`, `breite`, `hoehe`); ohne Text steht z. B. „2 Fotos“ und `ohneText`. Großansicht über `RB_MEDIEN`. Im Archiv steht der Verweis auf die Datei.
 - Tests: `tests/chat-c96-test.js`, `tests/chat-medien-c168-test.js`.

@@ -55,7 +55,7 @@
   // „Ruhig“: kein Blatt offen, kein Eingabefeld aktiv – dann stört ein Neuladen nichts
   function ruhig() {
     var a = document.activeElement;
-    return !(window.RB_MUSIK && window.RB_MUSIK.laeuft()) && !document.querySelector("dialog[open]") && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest(".nav"));
+    return !(window.RB_MUSIK && window.RB_MUSIK.laeuft()) && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
   }
   var wartet = false;
   function neuLadenWennRuhig() {

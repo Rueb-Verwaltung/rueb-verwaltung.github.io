@@ -78,7 +78,7 @@ await ctx.route('https://hoch.test/**', stueck);
   const D = (name, buffer, mimeType) => ({ name, buffer, mimeType });
   const waehlen = (p, ...d) => p.setInputFiles('[data-datei]', d), senden = (p) => p.click('.chat [type=submit]');
   const wahl = (p, n) => bis(async () => await p.locator('.chat-wahl > div').count() === n), meld = (p, re) => bis(async () => re.test(await p.innerText('.chat-meldung')));
-  pr('Eingabefeld bleibt breit genug', (await A.p.locator('.chat textarea').boundingBox()).width >= 180);
+  pr('Eingabefeld bleibt breit genug', (await A.p.locator('.chat .chat-feld').boundingBox()).width >= 180);
   await waehlen(A.p, D('Rechnung.pdf', Buffer.from('%PDF'), 'application/pdf'));
   pr('Dokument wird abgelehnt, Hinweis auf Büro', await meld(A.p, /gehören ins Büro/) && await A.p.locator('.chat-wahl > div').count() === 0);
   await waehlen(A.p, D('x.svg', Buffer.from('<svg/>'), 'image/svg+xml')); pr('SVG wird abgelehnt', await meld(A.p, /x\.svg.*kein Foto/));
@@ -87,7 +87,7 @@ await ctx.route('https://hoch.test/**', stueck);
   // Mehrere Medien mit Text
   await waehlen(A.p, D('Strand & Meer.jpg', FOTO, 'image/jpeg'), D('party.gif', GIF, 'image/gif'), D('weg.jpg', FOTO, 'image/jpeg')); pr('Drei Vorschaubilder', await wahl(A.p, 3));
   await A.p.click('[data-weg="2"]'); pr('Eines entfernt', await wahl(A.p, 2));
-  await A.p.fill('.chat textarea', 'Endlich Urlaub'); if (process.env.BILD) await A.p.screenshot({ path: process.env.BILD + '/medien-wahl.png' });
+  await A.p.fill('.chat .chat-feld', 'Endlich Urlaub'); if (process.env.BILD) await A.p.screenshot({ path: process.env.BILD + '/medien-wahl.png' });
   await senden(A.p); pr('Nachricht mit zwei Medien gespeichert', await bis(() => nr_(0).medien?.length === 2), monat());
   const [m1, m2] = nr_(0).medien || [{}, {}], pf = (m) => OBEN + '/Chat/Medien/' + m.datei;
   pr('Dateien unverändert im OneDrive', Buffer.compare(dateien.get(pf(m1))?.body || Buffer.alloc(0), FOTO) === 0 && Buffer.compare(dateien.get(pf(m2))?.body || Buffer.alloc(0), GIF) === 0, [...dateien.keys()]);
@@ -118,15 +118,28 @@ await ctx.route('https://hoch.test/**', stueck);
   await A.p.click('.chat-medien .ton'); pr('Ton öffnet den Abspieler', await bis(async () => await A.p.locator('.med-gross audio').count() === 1)); await A.p.click('.med-gross [data-zu]');
   await bis(async () => await A.p.locator('.med-gross').count() === 0); if (process.env.BILD) await A.p.screenshot({ path: process.env.BILD + '/medien-peter.png' });
 
+  // Tastatur-GIF (Android) direkt im Text, Formatierung, Zeilen, Länge
+  const feld = '.chat .chat-feld', ftext = (p) => p.evaluate(() => document.querySelector('.chat-feld').innerText);
+  await A.p.fill(feld, ''); pr('Platzhalter im leeren Feld', await A.p.locator('.chat-feld.leer').count() === 1);
+  await A.p.click(feld); await A.p.evaluate((b64) => document.execCommand('insertHTML', false, 'Haha <img src="data:image/gif;base64,' + b64 + '">'), GIF.toString('base64'));
+  pr('GIF im Text wird zum Anhang', await wahl(A.p, 1) && await A.p.locator('.chat-feld img').count() === 0 && /^Haha/.test(await ftext(A.p)));
+  await senden(A.p); pr('… und kommt als GIF an', await bis(() => { const n = monat().nachrichten.at(-1); return n.text === 'Haha' && n.medien?.[0].art === 'gif' && Buffer.compare(dateien.get(pf(n.medien[0])).body, GIF) === 0; }), monat().nachrichten.at(-1));
+  pr('Feld danach leer', await bis(async () => await A.p.locator('.chat-feld.leer').count() === 1));
+  await A.p.click(feld); await A.p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Zeile fett'); d.setData('text/html', '<b>Zeile</b> <i>fett</i><img src="https://boese.test/x.png">'); document.querySelector('.chat-feld').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  pr('Einfügen übernimmt nur reinen Text', await ftext(A.p) === 'Zeile fett' && await A.p.locator('.chat-feld *').count() === 0, await ftext(A.p));
+  await A.p.keyboard.press('Shift+Enter'); await A.p.keyboard.type('zwei'); await senden(A.p);
+  pr('Zeilenumbruch bleibt genau einer', await bis(() => monat().nachrichten.at(-1).text === 'Zeile fett\nzwei'), monat().nachrichten.at(-1));
+  await A.p.fill(feld, 'x'.repeat(4001)); await senden(A.p); pr('Zu langer Text wird gemeldet, nicht gekürzt', await meld(A.p, /zu lang/) && (await ftext(A.p)).length === 4001); await A.p.fill(feld, '');
+
   // Einfügen, Funkloch
-  await A.p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'x.gif', { type: 'image/gif' })); document.querySelector('.chat textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, GIF.toString('base64'));
+  await A.p.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'x.gif', { type: 'image/gif' })); document.querySelector('.chat .chat-feld').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, GIF.toString('base64'));
   pr('Einfügen aus der Zwischenablage', await wahl(A.p, 1)); const vor = monat().nachrichten.length;
   await A.ctx.unroute('https://graph.microsoft.com/**'); await A.ctx.route('https://graph.microsoft.com/**', (r) => r.abort()); await senden(A.p);
   pr('Ohne Netz: Auswahl bleibt, nichts halb gesendet', await meld(A.p, /Auswahl bleibt/) && await wahl(A.p, 1) && monat().nachrichten.length === vor);
   await A.ctx.unroute('https://graph.microsoft.com/**'); await A.ctx.route('https://graph.microsoft.com/**', graph); await senden(A.p);
   pr('Mit Netz: geht genau einmal raus', await bis(() => monat().nachrichten.length === vor + 1) && await wahl(A.p, 0) && await bis(async () => !/Auswahl bleibt/.test(await A.p.innerText('.chat-meldung'))));
 
-  await A.p.fill('.chat textarea', 'Nur Text'); await senden(A.p); pr('Textnachricht ohne Medien-Feld', await bis(() => monat().nachrichten.some((x) => x.text === 'Nur Text' && !('medien' in x) && !('ohneText' in x))));
+  await A.p.fill('.chat .chat-feld', 'Nur Text'); await senden(A.p); pr('Textnachricht ohne Medien-Feld', await bis(() => monat().nachrichten.some((x) => x.text === 'Nur Text' && !('medien' in x) && !('ohneText' in x))));
   const d = monat(); d.nachrichten.push({ id: 'boese', zeit: new Date().toISOString(), gespeichert: new Date().toISOString(), von: 'Jana', text: 'Falscher Verweis', medien: [{ art: 'bild', datei: '../../geheim.jpg' }, { art: 'x"><b>', datei: MONAT + '/a.jpg' }, null] }); legen(DATEN + MONAT + '.json', JSON.stringify(d));
   pr('Falscher Verweis: nur Text, kein Bild', await bis(async () => /Falscher Verweis/.test(await A.p.innerText('.chat')), 14000) && await A.p.locator('[data-id="boese"] [data-pfad]').count() === 0);
   await A.p.click('[data-suche]'); await A.p.fill('.chat input[type=search]', 'fotos'); pr('Suche „fotos“ findet die Nachricht ohne Text', await bis(async () => /1 Treffer/.test(await A.p.innerText('.chat-innen'))));

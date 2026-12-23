@@ -45,7 +45,7 @@ const MONAT = berlin(new Date()).slice(0, 7);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('Dialog ' + d.message()); d.dismiss(); });
     return { ctx, p };
   }
-  const senden = async (p, t) => { await p.fill('.chat textarea', t); await p.click('.chat [type=submit]'); };
+  const senden = async (p, t) => { await p.fill('.chat .chat-feld', t); await p.click('.chat [type=submit]'); };
   const monat = () => JSON.parse(dateien.get(DATEN + MONAT + '.json')?.body || '{"nachrichten":[]}');
   const bis = async (f, ms = 8000) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
 
@@ -124,7 +124,7 @@ const MONAT = berlin(new Date()).slice(0, 7);
   await O.p.click('[data-ich="Jana"]'); pr('Wahl gilt für das Gerät', (await O.p.evaluate(() => localStorage.getItem('rb.person'))) === '"Jana"');
   // App-Ordner nicht auffindbar: nichts anlegen
   const vorher = dateien.size, ord = new Set(ordner); ordner.clear(); ordner.add('Rüb');
-  const X = await geraet('Peter', 'Pixel 7'); await X.p.goto('http://localhost:8780/#chat'); await X.p.waitForSelector('.chat textarea'); await senden(X.p, 'Wohin?'); await X.p.waitForTimeout(1500);
+  const X = await geraet('Peter', 'Pixel 7'); await X.p.goto('http://localhost:8780/#chat'); await X.p.waitForSelector('.chat .chat-feld'); await senden(X.p, 'Wohin?'); await X.p.waitForTimeout(1500);
   pr('App-Ordner fehlt: nichts angelegt, Nachricht wartet', ordner.size === 1 && dateien.size === vorher && /nicht gefunden/.test(await X.p.innerText('.chat-meldung')), await X.p.innerText('.chat-meldung'));
   ord.forEach((o) => ordner.add(o));
   pr('Seite nicht breiter als das Display', await A.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
