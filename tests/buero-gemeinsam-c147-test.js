@@ -85,9 +85,9 @@ function pdf(text) {
   pruef('Ein Menüpunkt „Post“ statt Eingang und Post', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Post,Steuer,EÜR,Mehr' && await p.innerText('#titel') === 'Post' && p.url().endsWith('#post'), p.url()); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
   await p.goto(url + '#eingang'); await p.waitForSelector('[data-mail="M1"]');
   pruef('Nach „Gesendet“ zeigt der Eingang wieder den Posteingang', (await ids()).length === 6, await ids());
-  await p.click('[data-mail="M1"]'); await p.waitForSelector('#p-ablage'); pruef('Mail lässt sich aus der gemeinsamen Liste öffnen', await p.isVisible('#p-text')); await p.click('.knopf-zu');
+  await p.click('[data-mail="M1"]'); await p.waitForSelector('#p-aktion'); pruef('Mail lässt sich aus der gemeinsamen Liste öffnen', await p.isVisible('#p-nachricht')); await p.click('.l-zurueck'); await p.waitForTimeout(400);
   // Antworten aus dem Scan
-  await p.click('[data-pruefen="C1"]'); await p.click('#p-mail'); await p.waitForFunction(() => document.querySelector('#s-an')?.value);
+  await p.click('[data-pruefen="C1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.click('#p-mail'); await p.waitForFunction(() => document.querySelector('#s-an')?.value);
   pruef('Empfänger aus dem Dokument, mit Hinweis', await p.inputValue('#s-an') === 'mandate@versicherung.test' && /bitte prüfen/.test(await p.innerText('#s-hinweis')), [await p.inputValue('#s-an'), await p.innerText('#s-hinweis')]);
   pruef('Betreff, Gruß, nur dieses Dokument angehakt', await p.inputValue('#s-betreff') === 'Lastschriftmandat' && /Gruß\nPeter Muster/.test(await p.inputValue('#s-text')) && (await p.$$eval('[data-s-datei]:checked', (l) => l.map((x) => x.dataset.sDatei))).join() === 'C1');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'antworten.png') });

@@ -49,7 +49,7 @@ const { chromium, devices } = require('playwright');
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(2500);
   const ziel = () => p.innerText('#a-ziel'), namen = () => p.$$eval('#a-ziel [data-ziel] b', (l) => l.map((x) => x.textContent));
-  const oeffnen = async (id) => { await p.goto('http://localhost:8780/scan-eingang/?' + id + '#post'); await p.waitForSelector(`[data-mail="${id}"]`); await p.click(`[data-mail="${id}"]`); await p.click('#p-ablage'); await p.waitForSelector('#a-ok'); };
+  const oeffnen = async (id) => { await p.goto('http://localhost:8780/scan-eingang/?' + id + '#post'); await p.waitForSelector(`[data-mail="${id}"]`); await p.click(`[data-mail="${id}"]`); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ok'); };
   // 1. Eine E-Mail ohne Anhang
   await oeffnen('M3'); await p.waitForTimeout(900);
   pruef('Name steht über dem OK-Knopf, ohne Ordner steht das dabei', (await namen()).join() === '2026-12-11 Vertrag neu.eml' && /Ordner fehlt noch/.test(await ziel()), await ziel());

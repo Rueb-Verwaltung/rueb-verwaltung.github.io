@@ -80,39 +80,39 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const farbe = (sel) => p.$eval(sel, (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let rot = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 80) rot++; return rot; });
   await neu('#eingang'); await p.waitForSelector('[data-pruefen="C1"]'); await p.waitForTimeout(700); abrufeDatei.C1 = 0;
   // Scan: Vorschau statt „PDF ansehen“, Antippen = Vollbild
-  await p.click('[data-pruefen="C1"]'); await p.waitForSelector('#p-vorschaubild canvas');
-  if (process.env.PDF_DATEI) { await bild('real-vorschau.png'); await p.click('#p-vorschaubild'); await p.waitForSelector('.az-blatt canvas'); await p.waitForTimeout(1500); await bild('real-voll.png'); console.log(await p.innerText('.az-seite')); await b.close(); return; }
+  await p.click('[data-pruefen="C1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForSelector('#p-vorschaubild canvas');
+  if (process.env.PDF_DATEI) { await bild('real-vorschau.png'); await p.click('#p-vorschaubild'); await p.waitForSelector('.anzeige:not(.mit-aktion) .az-blatt canvas'); await p.waitForTimeout(1500); await bild('real-voll.png'); console.log(await p.innerText('.anzeige:not(.mit-aktion) .az-seite')); await b.close(); return; }
   await bild('c148-vorschau.png');
   pruef('Vorschau zeigt die erste Seite und die Seitenzahl', await farbe('#p-vorschaubild canvas') > 100 && /12 Seiten/.test(await p.innerText('#p-vorschaubild')), await p.innerText('#p-vorschaubild'));
   pruef('„PDF ansehen“ ist entfallen', !/PDF ansehen/.test(await p.innerText('#dlg')) && !(await p.$('#dlg a[target=_blank]')));
-  await p.click('#p-vorschaubild'); await p.waitForSelector('dialog.anzeige .az-blatt canvas');
-  const gr = await p.$eval('dialog.anzeige', (d) => { const r = d.getBoundingClientRect(); return [r.width === innerWidth, Math.abs(r.height - innerHeight) < 2]; });
-  pruef('Vollbild füllt den Bildschirm, Seite 1 von 12', gr.every(Boolean) && await p.innerText('.az-seite') === 'Seite 1 von 12', [gr, await p.innerText('.az-seite')]);
+  await p.click('#p-vorschaubild'); await p.waitForSelector('dialog.anzeige:not(.mit-aktion) .az-blatt canvas');
+  const gr = await p.$eval('dialog.anzeige:not(.mit-aktion)', (d) => { const r = d.getBoundingClientRect(); return [r.width === innerWidth, Math.abs(r.height - innerHeight) < 2]; });
+  pruef('Vollbild füllt den Bildschirm, Seite 1 von 12', gr.every(Boolean) && await p.innerText('.anzeige:not(.mit-aktion) .az-seite') === 'Seite 1 von 12', [gr, await p.innerText('.anzeige:not(.mit-aktion) .az-seite')]);
   pruef('Datei nur einmal geladen', abrufeDatei.C1 === 1, abrufeDatei);
-  await p.waitForTimeout(400); const breit = () => p.$eval('.az-blatt', (x) => x.getBoundingClientRect().width); const w1 = await breit(); await bild('c148-vollbild.png');
-  await p.click('[data-az=groesser]'); await p.click('[data-az=groesser]'); await p.waitForTimeout(600);
-  pruef('Vergrößern: doppelte Breite, scharf neu gezeichnet', Math.abs(await breit() / w1 - 2) < .05 && await p.$eval('.az-blatt canvas', (c) => c.width) >= w1 * 3, [w1, await breit()]);
-  await p.click('[data-az=kleiner]'); await p.click('[data-az=kleiner]');
-  await p.$eval('.az-flaeche', (f) => { f.scrollTop = f.scrollHeight; }); await p.waitForSelector('.az-blatt[data-n="12"] canvas'); await p.waitForTimeout(300);
-  pruef('Letzte Seite da, ferne Seiten wieder freigegeben', await p.innerText('.az-seite') === 'Seite 12 von 12' && !(await p.$('.az-blatt[data-n="1"] canvas')) && (await p.$$('.az-blatt canvas')).length <= 6, [await p.innerText('.az-seite'), (await p.$$('.az-blatt canvas')).length]);
+  await p.waitForTimeout(400); const breit = () => p.$eval('.anzeige:not(.mit-aktion) .az-blatt', (x) => x.getBoundingClientRect().width); const w1 = await breit(); await bild('c148-vollbild.png');
+  await p.click('.anzeige:not(.mit-aktion) [data-az=groesser]'); await p.click('.anzeige:not(.mit-aktion) [data-az=groesser]'); await p.waitForTimeout(600);
+  pruef('Vergrößern: doppelte Breite, scharf neu gezeichnet', Math.abs(await breit() / w1 - 2) < .05 && await p.$eval('.anzeige:not(.mit-aktion) .az-blatt canvas', (c) => c.width) >= w1 * 3, [w1, await breit()]);
+  await p.click('.anzeige:not(.mit-aktion) [data-az=kleiner]'); await p.click('.anzeige:not(.mit-aktion) [data-az=kleiner]');
+  await p.$eval('.anzeige:not(.mit-aktion) .az-flaeche', (f) => { f.scrollTop = f.scrollHeight; }); await p.waitForSelector('.anzeige:not(.mit-aktion) .az-blatt[data-n="12"] canvas'); await p.waitForTimeout(300);
+  pruef('Letzte Seite da, ferne Seiten wieder freigegeben', await p.innerText('.anzeige:not(.mit-aktion) .az-seite') === 'Seite 12 von 12' && !(await p.$('.anzeige:not(.mit-aktion) .az-blatt[data-n="1"] canvas')) && (await p.$$('.anzeige:not(.mit-aktion) .az-blatt canvas')).length <= 6, [await p.innerText('.anzeige:not(.mit-aktion) .az-seite'), (await p.$$('.anzeige:not(.mit-aktion) .az-blatt canvas')).length]);
   await p.goBack(); await p.waitForTimeout(400);
-  pruef('Zurück schließt nur das Vollbild', !(await p.$('dialog.anzeige')) && await p.isVisible('#p-ordner'));
-  await p.click('#p-vorschaubild'); await p.waitForSelector('dialog.anzeige'); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
-  pruef('„Schließen“ führt zurück zum Scan', !(await p.$('dialog.anzeige')) && await p.isVisible('#p-ordner') && await p.inputValue('#p-ordner') === 'Haus/Versicherung');
+  pruef('Zurück schließt nur das Vollbild', !(await p.$('dialog.anzeige:not(.mit-aktion)')) && await p.isVisible('#p-ordner'));
+  await p.click('#p-vorschaubild'); await p.waitForSelector('dialog.anzeige:not(.mit-aktion)'); await p.click('.anzeige:not(.mit-aktion) [data-az=zu]'); await p.waitForTimeout(400);
+  pruef('„Schließen“ führt zurück zum Scan', !(await p.$('dialog.anzeige:not(.mit-aktion)')) && await p.isVisible('#p-ordner') && await p.inputValue('#p-ordner') === 'Haus/Versicherung');
   // Defekte Datei und E-Mail-Datei
-  const oeffne = async (id) => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.click(`:is([data-pruefen="${id}"],[data-wartet="${id}"])`); await p.waitForFunction(() => !/geladen …/.test(document.querySelector('#p-vorschaubild .dv-text')?.textContent || 'geladen …')); };
-  await oeffne('H1'); const def = await p.innerText('#p-vorschaubild'); await p.click('#p-vorschaubild'); await p.waitForSelector('.az-flaeche a');
-  pruef('Defektes PDF: Hinweis und Ausweg zu OneDrive', /nicht möglich/.test(def) && await p.getAttribute('.az-flaeche a', 'href') === 'https://x.test/H1', def);
-  await p.click('[data-az=zu]'); await p.waitForTimeout(400);
+  const oeffne = async (id) => { for (let i = 0; i < 2; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(400); } await p.click(`:is([data-pruefen="${id}"],[data-wartet="${id}"])`); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForSelector('#dlg[open] #p-vorschaubild'); await p.waitForFunction(() => !/geladen …/.test(document.querySelector('#p-vorschaubild .dv-text')?.textContent || 'geladen …')); };
+  await oeffne('H1'); const def = await p.innerText('#p-vorschaubild'); await p.click('#p-vorschaubild'); await p.waitForSelector('.anzeige:not(.mit-aktion) .az-flaeche a');
+  pruef('Defektes PDF: Hinweis und Ausweg zu OneDrive', /nicht möglich/.test(def) && await p.getAttribute('.anzeige:not(.mit-aktion) .az-flaeche a', 'href') === 'https://x.test/H1', def);
+  await p.click('.anzeige:not(.mit-aktion) [data-az=zu]'); await p.waitForTimeout(400);
   await oeffne('E1'); pruef('E-Mail-Datei als Textvorschau', /Brieftext/.test(await p.innerText('#p-vorschaubild')));
   // Mail: Anhänge als Symbole, Antippen = Vollbild
-  await p.keyboard.press('Escape'); await p.waitForTimeout(400); let fenster = 0; ctx.on('page', () => fenster++);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(400); let fenster = 0; ctx.on('page', () => fenster++);
   await p.click('[data-mail="M2"]'); await p.waitForSelector('[data-anh="0"]'); await p.waitForTimeout(400); await bild('c148-mail.png');
   pruef('Anhänge der Mail als Symbole', await p.isVisible('[data-anh="0"] .anh-pdf') && (await p.$$('[data-anh]')).length === 3);
-  await p.click('[data-anh="0"]'); await p.waitForSelector('.az-blatt canvas'); pruef('PDF-Anhang im Vollbild (auch bei falschem Dateityp)', await p.innerText('.az-seite') === 'Seite 1 von 2'); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
+  await p.click('[data-anh="0"]'); await p.waitForSelector('.anzeige:not(.mit-aktion) .az-blatt canvas'); pruef('PDF-Anhang im Vollbild (auch bei falschem Dateityp)', await p.innerText('.anzeige:not(.mit-aktion) .az-seite') === 'Seite 1 von 2'); await p.click('.anzeige:not(.mit-aktion) [data-az=zu]'); await p.waitForTimeout(400);
   await p.click('[data-anh="1"]'); await p.waitForSelector('.med-gross img'); pruef('Bild-Anhang im Medien-Player (C118)', true); await p.click('.med-gross [data-zu]'); await p.waitForTimeout(400);
-  await p.click('[data-anh="2"]'); await p.waitForSelector('.az-flaeche a[download="Brief.docx"]'); pruef('Word-Anhang: Download angeboten', true); await p.click('[data-az=zu]'); await p.waitForTimeout(400);
-  pruef('Mail bleibt offen, kein neues Fenster', await p.isVisible('#p-text') && !fenster);
+  await p.click('[data-anh="2"]'); await p.waitForSelector('.anzeige:not(.mit-aktion) .az-flaeche a[download="Brief.docx"]'); pruef('Word-Anhang: Download angeboten', true); await p.click('.anzeige:not(.mit-aktion) [data-az=zu]'); await p.waitForTimeout(400);
+  pruef('Mail bleibt offen, kein neues Fenster', await p.isVisible('#p-aktion') && !fenster);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nANZEIGE: BESTANDEN' : '\nANZEIGE: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -57,7 +57,7 @@ const { chromium, devices } = require('playwright');
   // 1. Antwort: Wahl erst beim Senden als Popup – ohne Entscheidung kein Senden (C130)
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(800);
   pruef('Antwort: keine Wahl im Blatt, altes Häkchen weg', (await p.locator('#dlg [data-aw]').count()) === 0 && (await p.locator('#p-nach').count()) === 0);
-  await p.fill('#p-text', 'Danke'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(500);
+  await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Danke'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(500);
   pruef('Senden öffnet Popup mit beiden Fragen, nichts vorgewählt', await p.isVisible('#dlg2') && (await p.locator('#dlg2 [data-aw]').count()) === 5 && (await p.locator('#dlg2 [data-ab]').count()) === 2 && (await p.locator('#dlg2 [aria-pressed=true]').count()) === 0);
   await p.click('#sf-senden'); await p.waitForTimeout(300);
   pruef('Ohne Wahl: nicht gesendet, Aufgabe markiert', !calls.some((c) => /reply/.test(c)) && await p.locator('#dlg2 #aw.fehlt').count() === 1, calls);

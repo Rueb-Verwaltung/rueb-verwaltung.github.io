@@ -79,7 +79,7 @@ function pdf(text) {
   await p.click('#a-ok'); await p.waitForTimeout(1200);
   pruef('Abgelegt und gemerkt', dateien.join() === 'Firma/Belege/2027-01-07 R 13,34€ Microsoft.pdf' && status.gewohnheiten?.['microsoft|beleg']?.vorlage?.rest === 'Microsoft' && status.gewohnheiten['microsoft|beleg'].letzte[0].teile === 'anhang', [dateien, status.gewohnheiten]);
   // Anthropic: einmal selbst ablegen, danach Vorschlag
-  await p.click('[data-mail="M2"]'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
+  await p.click('[data-mail="M2"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
   pruef('Neuer Anbieter: gewohntes Namensformat, englischer Betrag und Datum, Zahlungsbeleg getrennt', (await namen()).slice(1).join('|') === '2026-12-11 R 1.119,00€ Anthropic.pdf|2026-12-11 R 1.119,00€ Anthropic Zahlungsbeleg.pdf', await namen());
   await p.uncheck('[data-teil="0"]'); await p.fill('#a-ordner', 'Firma/Belege'); await p.fill('[data-tn="1"]', '2026-12-11 R 1.119,00€ Anthropic Team.pdf'); await p.waitForTimeout(700);
   if (await p.isChecked('#a-auf')) await p.uncheck('#a-auf');
@@ -104,7 +104,7 @@ function pdf(text) {
   await p.locator('dialog[open] button', { hasText: /^Löschen$/ }).last().click(); await p.waitForTimeout(700);
   pruef('Danach gelöscht', calls.some((c) => /M5\/move/.test(c[1]) && /deleteditems/.test(c[2])));
   // Weiterleiten
-  await p.click('[data-mail="M6"]'); await p.click('#p-weiter'); await p.waitForSelector('#e-an'); await p.waitForTimeout(400);
+  await p.click('[data-mail="M6"]'); await p.click('#p-aktion'); await p.click('#p-weiter'); await p.waitForSelector('#e-an'); await p.waitForTimeout(400);
   pruef('Weiterleiten öffnet einen Entwurf, sendet nichts', calls.some((c) => c[1].endsWith('M6/createForward')) && !calls.some((c) => /W1\/send$/.test(c[1])));
   await p.fill('#e-an', 'jana@x.test'); await p.click('#e-senden'); await p.waitForTimeout(500);
   await p.click('[data-aw="keine"]'); await p.click('[data-ab="nein"]'); await p.locator('dialog[open] button[type=submit]').last().click(); await p.waitForTimeout(4500);

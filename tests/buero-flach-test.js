@@ -65,7 +65,7 @@ function pdf(text) {
   const txt = await p.innerText('main');
   pruef('Eingang zeigt „Noch abzulegen“ mit Hinweis Kalender', /Noch abzulegen/.test(txt) && /Aufgabe im Kalender/.test(txt), txt.slice(0, 600));
   pruef('Kein To-Dos-Reiter mehr', !(await p.$('.nav a[data-b="todos"]')), null);
-  await p.click('[data-pruefen="C1"]'); await p.waitForTimeout(800);
+  await p.click('[data-pruefen="C1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(800);
   const dt = await p.innerText('#dlg');
   pruef('Prüfen: Aufgabe kommt in den Kalender', /Aufgabe kommt in den Kalender/.test(dt) && /Ablegen \+ Aufgabe/.test(dt), dt);
   await p.click('#p-ok'); await p.waitForTimeout(2000);

@@ -65,7 +65,7 @@ function pdf(text) {
   const namen = () => p.$$eval('#dlg .ob >> nth=0 >> .ob-name', (l) => l.map((x) => x.innerText.trim()));
   const klapp = async (pfad) => { await p.click(`#dlg .ob >> nth=0 >> [data-ob-klapp="${pfad}"]`); await p.waitForTimeout(250); };
   const J = 'Rüb, Jana & Peter';
-  await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(900); await p.fill('#p-ordner', ''); await p.waitForTimeout(800);
+  await p.click('[data-pruefen="P1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(900); await p.fill('#p-ordner', ''); await p.waitForTimeout(800);
   pruef('Baum sofort offen, zweiter Ordner hinter Knopf', await p.isVisible('#dlg .ob >> nth=0') && (await p.locator('#dlg .ob-auf').count()) === 1 && await p.isHidden('#dlg .ob >> nth=1'));
   let l = await p.$$eval('#dlg .ordner-wahl:first-of-type .ob-name, #dlg .ob:not([hidden]) .ob-name', (x) => x.map((y) => y.innerText.trim()));
   pruef('Oberste Ebene ohne Sicherungsordner und ohne Dateien', l.includes(J) && l.includes('Rüb, Peter') && !l.some((x) => /Sicherung|datei/.test(x)), l);

@@ -55,8 +55,8 @@ const { chromium, devices } = require('playwright');
 
   // 1. Mail mit Anhängen: Hinweis, Frage im Popup, nichts vorgewählt
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(1000);
-  pruef('Hinweis unter „Antworten“', /fragt die App, ob die Anhänge/.test(await p.innerText('#dlg')));
-  await p.fill('#p-text', 'Danke, passt.'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(500);
+  pruef('Hinweis unter „Antworten“', /fragt die App, ob die Anhänge/.test(await p.textContent('#dlg .l-antwort')));
+  await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Danke, passt.'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(500);
   pruef('Popup: Frage „Anhänge mitschicken?“ mit 2 Anhängen (eingebettetes Bild nicht), nichts vorgewählt',
     await p.isVisible('#dlg2 #an') && /2 Anhänge/.test(await p.innerText('#dlg2 #an')) && (await p.locator('#dlg2 [data-an]').count()) === 2 && (await p.locator('#dlg2 [aria-pressed=true]').count()) === 0 && !/logo\.png/.test(await p.innerText('#dlg2')));
   pruef('Anhang-Frage steht vor Aufgabe und Ablage', await p.evaluate(() => { const f = [...document.querySelectorAll('#dlg2 .aw')].map((x) => x.id); return f.join(',') === 'an,aw,ab'; }));
@@ -81,21 +81,21 @@ const { chromium, devices } = require('playwright');
   // 2. „Nicht mitschicken“: einfaches Antworten wie bisher
   calls.length = 0;
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(800);
-  await p.fill('#p-text', 'Kurz'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
+  await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Kurz'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
   await p.click('#dlg2 [data-an="nein"]'); await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="nein"]'); await p.click('#sf-senden'); await p.waitForTimeout(900);
   pruef('„Nicht mitschicken“: normale Antwort, keine Anhänge kopiert', calls.some((c) => /POST \/messages\/M1\/reply /.test(c)) && !calls.some((c) => /attachments/.test(c)), calls);
 
   // 3. Mail ohne Anhang: keine Frage
   await p.click('[data-mail="M2"]'); await p.waitForTimeout(800);
-  pruef('Ohne Anhang: kein Hinweis', !/fragt die App, ob die Anhänge/.test(await p.innerText('#dlg')));
-  await p.fill('#p-text', 'Ok'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
+  pruef('Ohne Anhang: kein Hinweis', !/fragt die App, ob die Anhänge/.test(await p.textContent('#dlg .l-antwort')));
+  await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Ok'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
   pruef('Ohne Anhang: Popup ohne Anhang-Frage', (await p.locator('#dlg2 #an').count()) === 0 && (await p.locator('#dlg2 [data-aw]').count()) === 5);
-  await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(300); await p.click('#dlg [data-zu]'); await p.waitForTimeout(300);
+  await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(300); await p.click('#dlg .l-zurueck'); await p.waitForTimeout(300);
 
   // 4. Als Entwurf: nur die Anhang-Frage, dann Entwurf mit Anhang
   calls.length = 0;
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(800);
-  await p.fill('#p-text', 'Entwurf'); await p.click('#p-entwurf'); await p.waitForTimeout(400);
+  await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Entwurf'); await p.click('#p-entwurf'); await p.waitForTimeout(400);
   pruef('Entwurf: Popup nur mit Anhang-Frage', await p.isVisible('#dlg2 #an') && (await p.locator('#dlg2 [data-aw]').count()) === 0 && /Entwurf speichern/.test(await p.innerText('#dlg2')));
   await p.click('#sf-senden'); await p.waitForTimeout(300);
   pruef('Entwurf ohne Wahl: nicht gespeichert', !calls.some((c) => /createReply/.test(c)));

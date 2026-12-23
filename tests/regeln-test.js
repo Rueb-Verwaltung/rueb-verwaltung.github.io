@@ -61,14 +61,14 @@ function pdf(text) {
   pruef('PDF und E-Mail per Regel in „Bitte prüfen“', pruefenIds.includes('P1') && pruefenIds.includes('E1'), pruefenIds);
   pruef('Unbekannter Absender wartet auf Claude', !pruefenIds.includes('U1') && /Wartet auf Claude/.test(text), text);
   pruef('Chip „Regel“ und Empfehlung in der Liste', /Regel/i.test(text) && /Ablegen in „Haus › Gebuehren“ – wie zuletzt bei Abfallwirtschaft Beispielkreis/.test(text), text);
-  await p.click('[data-pruefen="E1"]'); await p.waitForTimeout(800);
+  await p.click('[data-pruefen="E1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(800);
   pruef('E-Mail-Regel nach Domain', await p.inputValue('#p-ordner') === 'Haus/Stadtwerke' && /Ablegen in „Haus › Stadtwerke“/.test(await p.innerText('.empfehlung')), await p.innerText('.empfehlung'));
-  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   pruef('Claude-Vorschlag ohne Empfehlung bekommt eine gebildete', /Bescheid prüfen bis 05\.01\.2027 – Aufgabe in den Kalender, Datei nach „Steuer › 2025“/.test(text), text);
   pruef('Hinweis nennt stündlichen Lauf', /stündlich/.test(text), text);
   await p.screenshot({ path: (process.env.BILDER || '/tmp') + '/regeln-liste.png' });
   pruef('Nichts bewegt vor Bestätigung', aenderungen.length === 0, aenderungen);
-  await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(800);
+  await p.click('[data-pruefen="P1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(800);
   pruef('Empfehlung oben im Prüfen-Blatt', /Empfehlung \(Regel, ohne Claude\)/i.test(await p.innerText('.empfehlung')) && /nichts, bis du unten bestätigst/.test(await p.innerText('.empfehlung')));
   pruef('Ordner und Name vorbelegt', await p.inputValue('#p-ordner') === 'Haus/Gebuehren' && await p.inputValue('#p-name') === '2026-12-05 R Abfallgebuehr - Rüb, Peter.pdf', [await p.inputValue('#p-ordner'), await p.inputValue('#p-name')]);
   await p.screenshot({ path: (process.env.BILDER || '/tmp') + '/regeln-pruefen.png' });

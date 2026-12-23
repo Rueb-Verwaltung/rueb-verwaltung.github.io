@@ -69,7 +69,7 @@ function pdf(text) {
       abort() {} stop() {} };
     for (const n of ['webkitSpeechRecognition', 'SpeechRecognition']) Object.defineProperty(window, n, { configurable: true, writable: true, value: SRmock }); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => { if (p.url() !== 'about:blank' && !/localStorage/.test(e.message)) errs.push(e.message); });
-  const auf = async (id, knopf = '#p-ablage') => { await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.click(`[data-mail="${id}"]`); await p.click(knopf); await p.waitForFunction(() => { const e = document.querySelector('#a-empf p'); return e && !/werden gelesen/.test(e.textContent); }); await p.waitForTimeout(700); };
+  const auf = async (id, knopf = '#p-ablage') => { await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.click(`[data-mail="${id}"]`); await p.click('#p-aktion'); await p.click(knopf); await p.waitForFunction(() => { const e = document.querySelector('#a-empf p'); return e && !/werden gelesen/.test(e.textContent); }); await p.waitForTimeout(700); };
   // 1. Rechnung nur im PDF-Anhang
   await auf('M1');
   const e1 = await p.innerText('#a-empf');
@@ -103,7 +103,7 @@ function pdf(text) {
   // 4. Handeingaben gewinnen gegen die spätere Auswertung
   await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-mail="M1"]');
   await p.evaluate(() => { const alt = OUTLOOK.anhang.bind(OUTLOOK); OUTLOOK.anhang = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return alt(...a); }; });
-  await p.click('[data-mail="M1"]'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner');
+  await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner');
   await p.fill('#a-ordner', 'Haus/Stadtwerke'); await p.check('#a-auf'); await p.fill('#a-titel', 'Mein Titel');
   await p.waitForFunction(() => /Erkannt/.test(document.querySelector('#a-empf').textContent)); await p.waitForTimeout(300);
   pruef('Handeingaben bleiben, Leeres wird ergänzt', await p.inputValue('#a-ordner') === 'Haus/Stadtwerke' && await p.inputValue('#a-titel') === 'Mein Titel' && await p.inputValue('#a-frist') === '2027-01-15');

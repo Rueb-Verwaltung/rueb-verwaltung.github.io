@@ -105,7 +105,7 @@ const path = require('path');
   const e0 = M[j].Tabelle_Einnahmen.z[0];
   pruef('Einnahme in der ersten Zeile, Betrag 1234,5, Formeln da, Text nie als Formel', M[j].Tabelle_Einnahmen.z.length === 1 && e0[6] === 1234.5 && e0[9] === '=BE' && e0[4] === "'=böse()" && e0[0] === "'0042" && e0[2] === serial(tag), e0);
   // 5. Mail Business: Felder erscheinen, ein Schritt
-  const mail = async (id) => { await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(1500); await p.click(`[data-mail="${id}"]`); await p.waitForTimeout(900); await p.click('#p-ablage'); await p.waitForTimeout(1500); };
+  const mail = async (id) => { await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(1500); await p.click(`[data-mail="${id}"]`); await p.waitForTimeout(900); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForTimeout(1500); };
   await mail('M2');
   pruef('Private Mail: keine EÜR-Felder', !(await p.isVisible('#dlg2 [data-eu-block]')) && (await p.inputValue('#a-ordner')) === 'Haus/Strom');
   await p.fill('#a-ordner', 'Haus/Businesshaus'); await p.dispatchEvent('#a-ordner', 'change');
@@ -131,7 +131,7 @@ const path = require('path');
   await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-lern="M1"]'); await p.click('[data-lern="M1"]'); await p.waitForTimeout(2000);
   pruef('Gelernter Vorschlag: Business-Ordner und EÜR-Felder vorbelegt', await p.inputValue('#a-ordner') === 'Test/Business/Belege' && await p.isVisible('#dlg2 [data-eu-block]') && await p.isChecked('#dlg2 [data-eu-an]') && await p.inputValue('#ae-betrag') === '12,50', [await p.inputValue('#a-ordner'), await p.inputValue('#ae-betrag')]);
   // 7. Scan: Kostenstelle und Kostenart wie zuletzt beim selben Lieferanten
-  await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(1500); await p.click('[data-pruefen="S1"]'); await p.waitForTimeout(1500);
+  await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(1500); await p.click('[data-pruefen="S1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(1500);
   pruef('Scan: Vorschlag wie zuletzt', await p.inputValue('#pe-kst') === 'IT & Verwaltung' && await p.inputValue('#pe-art') === 'Software & Cloud', [await p.inputValue('#pe-kst'), await p.inputValue('#pe-art')]);
   await p.fill('#pe-betrag', '-5,00'); await p.click('#p-ok'); await p.waitForTimeout(2300);
   const g = A()[2] || [];

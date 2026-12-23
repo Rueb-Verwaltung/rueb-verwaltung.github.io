@@ -56,12 +56,12 @@ const { chromium, devices } = require('playwright');
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(1200);
   const reihen = await p.evaluate(() => { const a = document.querySelector('#p-anh'), t = document.querySelector('.post-text'); return a && t ? !!(a.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) : null; });
   pruef('Anhänge mit Bildchen stehen unter dem Text', reihen === false && (await p.innerText('#p-anh .anh-bild b')) === 'PDF', reihen);
-  pruef('Unten: Ablegen/Archivieren + Als Aufgabe in der Fußleiste; kein „Nur archivieren“, kein Outlook-Link', (await p.locator('.blatt-leiste .post-fuss').count()) === 2 && (await p.locator('#p-archiv').count()) === 0 && !/In Outlook öffnen/.test(await p.innerText('#dlg')) && await p.isVisible('#p-loeschen'));
+  pruef('Unten: Papierkorb und Aktion (C163); kein „Nur archivieren“, kein Outlook-Link', await p.isVisible('#p-aktion') && (await p.locator('#p-archiv').count()) === 0 && !/In Outlook öffnen/.test(await p.innerText('#dlg')) && await p.isVisible('#p-loeschen'));
   pruef('„Von Outlook für Android gesendet“ ausgeblendet', !/Outlook für Android/.test(await p.innerText('.post-text')), await p.innerText('.post-text'));
   const vorAntwort = await p.evaluate(() => { const a = document.querySelector('#p-anh'), t = document.querySelector('#p-text'); return !!(a.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); });
-  pruef('Anhänge direkt über dem Antwortfeld', vorAntwort);
+  pruef('Antwortfeld steht über Nachricht und Anhängen (C163)', !vorAntwort);
   // 2. Ablegen: E-Mail nicht, Anhang in einen anderen (neuen) Ordner
-  await p.click('#p-ablage'); await p.waitForTimeout(1000);
+  await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForTimeout(1000);
   pruef('Ordner vorgeschlagen (Domain)', await p.inputValue('#a-ordner') === 'Haus/Stadtwerke' && /Vorschlag zuletzt für stadtwerke\.test/.test(await p.innerText('#a-pruef')), await p.innerText('#a-pruef'));
   pruef('Teile: E-Mail und Anhang, beide angehakt; Archivieren an', (await p.locator('[data-teil]').count()) === 2 && await p.isChecked('[data-teil="0"]') && await p.isChecked('[data-teil="1"]') && await p.isChecked('#a-archiv') && !(await p.isChecked('#a-auf')));
   pruef('Knopf nennt alles', /2 Teile ablegen \+ archivieren/i.test(await p.innerText('#a-ok')), await p.innerText('#a-ok'));
@@ -84,7 +84,7 @@ const { chromium, devices } = require('playwright');
   pruef('Protokoll mit Teilen', status.protokoll.some((x) => x.mail && x.teile && x.teile[0].ordner === 'Versicherungen/Hausrat'), status.protokoll.slice(-1));
   // 3. „Nur archivieren“ – auch hier lässt sich eine Aufgabe machen; die E-Mail hängt als .eml an
   await p.click('[data-mail="M3"]'); await p.waitForTimeout(1000);
-  await p.click('#p-ablage'); await p.waitForTimeout(900);
+  await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForTimeout(900);
   await p.uncheck('[data-teil="0"]'); await p.waitForTimeout(100);
   pruef('Nichts abhaken = nur archivieren, Aufgabe wählbar', /^Archivieren$/i.test(await p.innerText('#a-ok')) && await p.isVisible('#a-auf'), await p.innerText('#a-ok'));
   await p.check('#a-auf'); await p.waitForTimeout(200);

@@ -38,7 +38,7 @@ const { chromium, devices } = require('playwright');
   await ctx.addInitScript(() => { localStorage.setItem('se.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('se.konto', JSON.stringify({ name: 'Peter', mail: 'p@x.test' })); });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const laden = async (frisch = true) => { if (frisch) await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('se.ordnerMerk') || '{}'); m.stand = 0; localStorage.setItem('se.ordnerMerk', JSON.stringify(m)); }).catch(() => {}); await p.goto('http://localhost:8780/scan-eingang/?' + Math.random() + '#post'); await p.waitForSelector('[data-mail="M1"]'); await p.waitForTimeout(900); };
-  const ablegen = async () => { await p.click('[data-mail="M1"]'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(900); };
+  const ablegen = async () => { await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(900); };
   await laden(false);
   pruef('Kennungen einmal gemerkt', status.ordnerIds?.['haus/stadtwerke'] === 'B' && status.ordnerIds.belege === 'C' && status.ordnerIds['haus/versicherung'] === 'F' && schreib === 1, [status.ordnerIds, schreib]);
   const s1 = stapel; await laden(false);
@@ -50,7 +50,7 @@ const { chromium, devices } = require('playwright');
   pruef('Baum zeigt ihn an der neuen Stelle', (await p.innerText('#dlg2 .ob-zeile.gewaehlt')).includes('Strom & Wasser'));
   pruef('Neuer Ort dauerhaft gemerkt', status.mailOrdner['@stadtwerke.test'] === 'Archiv/Strom & Wasser 100%', status.mailOrdner);
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
-  await p.click('[data-pruefen="P1"]'); await p.waitForTimeout(700);
+  await p.click('[data-pruefen="P1"]'); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForTimeout(700);
   pruef('Auch Claudes Vorschlag folgt', await p.inputValue('#p-ordner') === 'Archiv/Versicherung', await p.inputValue('#p-ordner'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   // Übergeordneter Ordner umbenannt
