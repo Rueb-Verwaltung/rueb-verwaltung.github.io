@@ -80,7 +80,7 @@ const path = require('path');
   // 1. Übersicht
   await p.goto('http://localhost:8780/scan-eingang/#euer'); await p.waitForTimeout(2500);
   let t = await p.innerText('#inhalt');
-  pruef('Vier Menüpunkte, EÜR aktiv', (await p.locator('.nav a').count()) === 4 && (await p.innerText('.nav a[aria-current]')) === 'EÜR');
+  pruef('Fünf Menüpunkte, EÜR aktiv', (await p.locator('.nav a').count()) === 5 && (await p.innerText('.nav a[aria-current]')) === 'EÜR');
   pruef('Buchung, offener Anteil und Kostenstellen sichtbar', /Musterwolke/.test(t) && /ohne betrieblichen Anteil/.test(t) && /Anteil offen/.test(t) && /YouTube/.test(t), t);
   await bild(p, '1-euer');
   // 2. Anteil der Kostenstelle festlegen wirkt auf vorhandene Buchungen

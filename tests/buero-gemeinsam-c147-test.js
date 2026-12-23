@@ -82,7 +82,7 @@ function pdf(text) {
   pruef('Suche über beide Arten', (await ids()).join() === 'M2,A1', await ids());
   await p.fill('#post-suche', '');
   // Wechsel des Ordners mischt keine gesendeten Mails in den Eingang
-  pruef('Ein Menüpunkt „Post“ statt Eingang und Post', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Post,Steuer,EÜR,Mehr' && await p.innerText('#titel') === 'Post' && p.url().endsWith('#post'), p.url()); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
+  pruef('Ein Menüpunkt „Post“ statt Eingang und Post', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Post,Steuer,EÜR,Verträge,Mehr' && await p.innerText('#titel') === 'Post' && p.url().endsWith('#post'), p.url()); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
   await p.goto(url + '#eingang'); await p.waitForSelector('[data-mail="M1"]');
   pruef('Nach „Gesendet“ zeigt der Eingang wieder den Posteingang', (await ids()).length === 6, await ids());
   await p.click('[data-mail="M1"]'); await p.waitForSelector('#p-aktion'); pruef('Mail lässt sich aus der gemeinsamen Liste öffnen', await p.isVisible('#p-nachricht')); await p.click('.l-zurueck'); await p.waitForTimeout(400);
