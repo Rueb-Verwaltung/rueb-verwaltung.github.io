@@ -7,7 +7,7 @@ const HTML = `<html><head><style>.k{background:#0067b8;color:#fff!important;padd
 <table width="640" cellpadding="0"><tr><td><img src="https://bilder.test/logo.png" width="160" height="40" alt="Logo"><img src="https://zaehler.test/p.gif" width="1" height="1">
 <h1>Ihre Rechnung ist bereit</h1><p>Bitte <a id="l1" href="https://anbieter.test/rechnung">Rechnung einsehen</a> oder <a href="javascript:top.BOESE=3" id="l2">hier</a>.</p>
 <a class="k" id="l3" href="http://anbieter.test/konto" onclick="top.BOESE=4">Konto öffnen</a><p><img id="c1" src="cid:foto1@x" width="300" height="120"></p>${'<p>Langer Absatz mit Text zum Scrollen. '.repeat(1)}${'<p>Zeile im Text der Nachricht</p>'.repeat(40)}<p id="ende">Ende der Nachricht</p><p>Von Outlook für Android gesendet</p>
-<form action="https://boese.test"><input name="passwort"></form><iframe src="https://boese.test"></iframe></td></tr></table></body></html>`;
+<p class="hinw" style="background:#f3f3f3;color:#333">Hinweis</p><form action="https://boese.test"><input name="passwort"></form><iframe src="https://boese.test"></iframe></td></tr></table></body></html>`;
 (async () => {
   const b = await chromium.launch(); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info).slice(0, 700)); } };
@@ -111,10 +111,16 @@ const HTML = `<html><head><style>.k{background:#0067b8;color:#fff!important;padd
   status.testmodus = true; calls.length = 0; await auf('[data-wartet="C2"]'); await p.click('#az-loeschen'); await p.waitForTimeout(500);
   pruef('Testmodus: nichts gelöscht', !calls.some((c) => /DELETE/.test(c))); status.testmodus = false;
 
+  // Dunkles Design wie Outlook
+  await p.evaluate(() => localStorage.setItem('rb.design', '"dunkel"')); await auf('[data-mail="M1"]'); await p.screenshot({ path: bild('c163-mail-dunkel') });
+  const du = await p.evaluate(() => { const d = document.querySelector('iframe.nachricht').contentDocument, g = (s, k) => d.defaultView.getComputedStyle(d.querySelector(s))[k]; return [g('html', 'backgroundColor'), g('h1', 'color'), g('#l1', 'color'), g('#l3', 'backgroundColor'), g('#l3', 'color'), g('.hinw', 'backgroundColor'), g('.hinw', 'color')]; });
+  const L = (c) => c.match(/\d+/g).slice(0, 3).reduce((x, y) => x + +y, 0) / 3, bl = du[2].match(/\d+/g).map(Number);
+  pruef('Dunkel: Fläche dunkel, Schrift hell, Link blau, Knopf unverändert', L(du[0]) < 30 && L(du[1]) > 200 && bl[2] > bl[0] + 60 && du[3] === 'rgb(0, 103, 184)' && L(du[4]) > 200 && L(du[5]) < 80 && L(du[6]) > 150, du);
+
   // 5. Mail löschen, Gesendet, Hell
-  await p.evaluate(() => localStorage.setItem('se.design', '"hell"'));
+  await p.evaluate(() => localStorage.setItem('rb.design', '"hell"'));
   await auf('[data-mail="M1"]'); await p.screenshot({ path: bild('c163-mail-hell') });
-  await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); }); await p.screenshot({ path: bild('c163-mail-dunkel') });
+
   await p.click('#p-loeschen'); await p.waitForTimeout(300); await p.locator('#dlg2 button[type=submit]').click(); await p.waitForTimeout(900);
   pruef('Mail löschen verschiebt nach Gelöschte Elemente', calls.some((c) => /M1\/move.*deleteditems/.test(c)) && await p.locator('dialog[open]').count() === 0, calls);
   pruef('Keine Skriptfehler', errs.length === 0, errs);
