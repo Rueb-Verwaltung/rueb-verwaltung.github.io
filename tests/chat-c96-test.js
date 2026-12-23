@@ -91,7 +91,7 @@ const MONAT = berlin(new Date()).slice(0, 7);
   pr('Ausgang leer', await bis(async () => (await A.p.evaluate(() => localStorage.getItem('rb.chatAusgang'))) === '[]'));
 
   // Suche im Chat über alle Monate
-  await A.p.click('[data-suche]'); await A.p.fill('.chat input', 'schlüssel nachbar');
+  await A.p.click('[data-suche]'); await A.p.fill('.chat input[type=search]', 'schlüssel nachbar');
   pr('Chat-Suche findet alten Monat', await bis(async () => /1 Treffer/.test(await A.p.innerText('.chat-innen')) && /04\.03\.2026/.test(await A.p.innerText('.chat-innen'))), await A.p.innerText('.chat-innen'));
   if (process.env.BILD) await A.p.screenshot({ path: process.env.BILD + '/chat-suche.png' });
   await A.p.click('.chat-treffer');

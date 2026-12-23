@@ -110,11 +110,12 @@ Haus → „Angebote“: Angebote je Gewerk erfassen (+ → Angebot). Die App re
 
 ## Chat (C96)
 
-Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: Peter und Jana, nur Text.
+Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: Peter und Jana, Text, Fotos, Videos, GIFs und Ton.
 
 | Was | Wo im OneDrive |
 |---|---|
 | Nachrichten (führend, Format `rueb-chat` 1) | `Rüb-Verwaltung App/Chat/Nachrichten/JJJJ-MM.json` |
+| Medien (C168), unverändert | `Rüb-Verwaltung App/Chat/Medien/JJJJ-MM/JJJJ-MM-TT HH-MM Name Datei.jpg` |
 | Tagessicherung | `Rüb-Verwaltung App/Chat/Sicherung/` |
 | Archiv als lesbarer Text, je Monat eine Datei | `KI-Gedächtnis/Familien-Chat/JJJJ-MM - Familien-Chat.md` |
 
@@ -124,4 +125,5 @@ Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: 
 - Ohne Netz warten Nachrichten auf dem Gerät (`rb.chatAusgang`) und werden genau einmal nachgetragen.
 - Abgleich alle 10 Sekunden, solange der Chat offen ist, sonst jede Minute auf der Startseite.
 - Mitteilungen laufen über Rüb Push oder den Flow „Rüb Mitteilungen“, höchstens eine in 2 Minuten.
-- Test: `tests/chat-c96-test.js`.
+- Medien: bis 10 je Nachricht, je höchstens 250 MB, nur mit Netz. Über 4 MB in Teilstücken von 5 MB. Die Nachricht trägt `medien[]` (`art` bild/gif/video/ton, `datei`, `breite`, `hoehe`); ohne Text steht z. B. „2 Fotos“ und `ohneText`. Großansicht über `RB_MEDIEN`. Im Archiv steht der Verweis auf die Datei.
+- Tests: `tests/chat-c96-test.js`, `tests/chat-medien-c168-test.js`.
