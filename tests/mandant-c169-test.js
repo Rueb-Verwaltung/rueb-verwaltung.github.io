@@ -68,7 +68,7 @@ const path = require('path');
   await p.selectOption('#vt-mandant', '11 Haushalt B'); t = await text();
   pruef('Filter: nur dieser Mandant, Summe und Termine passen', (await sicht()) === 1 && /120,00/.test(t) && !/250,00/.test(t) && !/Haftpflicht/.test(t) && /in 200 Tagen/.test(t), t);
   await bild(p, '2-filter');
-  await zeile(1); pruef('Richtiger Vertrag öffnet sich', /Handy/.test(await p.innerText('#dlg')) && /11 Haushalt B/.test(await p.innerText('#dlg'))); await p.click('#dlg [data-zu]');
+  await zeile(1); pruef('Richtiger Vertrag öffnet sich', /Handy/.test(await p.innerText('#dlg')) && /11 Haushalt B/.test(await p.innerText('#dlg'))); await p.click('#dlg [data-zu]'); await p.waitForTimeout(400);   // Schließen löst history.back() aus, erst danach neu laden
   await auf(); pruef('Auswahl bleibt nach Neustart', (await p.inputValue('#vt-mandant')) === '11 Haushalt B' && (await sicht()) === 1);
   await p.click('[data-vt-art="kredite"]'); pruef('Kredite: Filter gilt weiter, leer ist erkennbar', (await sicht()) === 0 && /Noch kein Eintrag/.test(await text()));
   await p.click('[data-vt-art="klaeren"]'); pruef('Klären ohne Spalte: ungefiltert', !(await p.$('#vt-mandant')) && (await sicht()) === 1);
