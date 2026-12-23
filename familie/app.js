@@ -1,4 +1,4 @@
-/* Familie – Oberfläche. Bereiche: Listen · Routinen · Verträge (mit Darlehen) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
+/* Familie – Oberfläche. Bereiche: Listen · Routinen · Darlehen (Verträge stehen seit C102 im Büro) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
    Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
@@ -8,7 +8,7 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Verträge"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
+const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Darlehen"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
 const aktuellerBereich = () => { const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 // C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
 const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
@@ -256,8 +256,10 @@ function viewGeld() {
   };
   const d = S.daten.darlehen;
   const saldo = {}; for (const x of d) { const k = `${x.richtung === "verliehen" ? "Verliehen an" : "Geliehen von"} ${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
-  return `<div class="karte"><div class="karte-kopf"><h2>Verträge & Mitgliedschaften</h2><span class="neben">${euro(summe)} / Monat</span></div>
-    ${v.length ? `<ul class="liste">${v.map(vz).join("")}</ul>` : `<p class="leer">Noch keine Verträge. Mit + anlegen: Versicherung, Strom, Handy, Abos. Die App rechnet aus, bis wann gekündigt werden muss.</p>`}</div>
+  // C102: Verträge führt das Büro (Excel). Die alte Liste erscheint nur noch, wenn darin Einträge stehen – nichts geht still verloren.
+  return `${v.length ? `<div class="karte"><div class="karte-kopf"><h2>Alte Vertragsliste</h2><span class="neben">${euro(summe)} / Monat</span></div>
+    <p class="hinweis-klein">Neue Verträge bitte im Büro eintragen.</p>
+    <ul class="liste">${v.map(vz).join("")}</ul></div>` : ""}
   <div class="karte"><div class="karte-kopf"><h2>Darlehen und Leihgaben</h2><span class="neben">${d.length || ""}</span></div>
     ${Object.keys(saldo).length ? `<div class="feldgruppe" style="margin-bottom:10px">${Object.entries(saldo).map(([k, s]) => `<div class="feld"><span class="lbl">${esc(k)}</span><span class="wert num">${euro(s)}</span></div>`).join("")}</div>` : ""}
     ${d.length ? `<ul class="liste">${[...d].sort((a, b) => (b.datum || "").localeCompare(a.datum || "")).map((x) => `<li><button class="zeile" data-darlehen="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.bemerkung || "–")}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span><span class="num">${euro(zahl(x.betrag))}</span><span>${esc(x.richtung === "verliehen" ? "an" : "von")} ${esc(x.person || "")}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch nichts eingetragen.</p>`}</div>`;
@@ -451,7 +453,8 @@ function neuWahl() {
   if (b === "wiki") return F.wiki();
   if (b === "gesundheit") return F.gesundheit();
   if (b === "karten") return F.karte();
-  const wahl = b === "geld" ? [["vertrag", "Vertrag"], ["darlehen", "Darlehen / Leihgabe"]] : [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"], ["angebot", "Angebot"]];
+  if (b === "geld") return F.darlehen();
+  const wahl = [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"], ["angebot", "Angebot"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
 }
@@ -560,7 +563,8 @@ function auftragAusfuehren() {
   }
   // C95: Sprachbefehl → Formular vorausgefüllt, gespeichert wird erst mit „Sichern“ / „Hinzufügen“
   if (a.art === "frist") { F.frist({ titel: a.titel || "", datum: a.datum || heute(), notiz: "per Sprache" }); status("Frist vorbereitet – bitte prüfen und sichern"); }
-  if (a.art === "vertrag") { F.vertrag({ name: a.name || "", betrag: a.betrag || "", intervall: a.intervall || "monat", notiz: "per Sprache – Laufzeit und Kündigungsfrist ergänzen" }); status("Vertrag vorbereitet – bitte prüfen und sichern"); }
+  // C102: Verträge stehen im Büro; ein Auftrag aus einer älteren Fassung wird dorthin weitergereicht
+  if (a.art === "vertrag") { sessionStorage.setItem("rb.auftrag", JSON.stringify({ ...a, modul: "buero" })); location.href = "/scan-eingang/#vertraege"; return; }
   if (a.art === "liste") listeVorschlag(a.liste || "Einkauf", (a.punkte || []).filter(Boolean));
 }
 function listeVorschlag(name, punkte) {

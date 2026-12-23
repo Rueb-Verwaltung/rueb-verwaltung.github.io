@@ -359,7 +359,7 @@ document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeou
 /* ---------- Favoriten und Mehr ---------- */
 const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
-  ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
+  ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
 ];
@@ -530,9 +530,9 @@ function starthilfeRender() {
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
-    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Verträge, Haus, Gesundheit, Wiki.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Darlehen, Haus, Gesundheit, Wiki.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
-    <li><b>Büro</b>: Post und Scans ablegen. Aufgaben daraus landen im Kalender.</li>
+    <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
     <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>

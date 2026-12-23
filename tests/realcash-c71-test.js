@@ -13,7 +13,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
   const bankAufrufe = []; const echtFetch = globalThis.fetch; const logs = [];
   const origLog = console.log; const origErr = console.error;
   globalThis.fetch = async (u, o) => { bankAufrufe.push({ u, o }); return new Response('SE5CSz', { status: 200 }); };
-  const anfrage = (ziel, { origin = 'https://rueb-verwaltung.github.io', method = 'POST', body = 'SE5IQks6MTozKzAw' } = {}) =>
+  const anfrage = (ziel, { origin = 'https://rueb-verwaltung.github.io', method = 'POST', body = Buffer.from("HNHBK:1:3+000000000060+300+0+1'HKIDN:2:2+280:50010517+N+0+1'HNHBS:3:1+1'", 'latin1').toString('base64') } = {}) =>
     new Request('https://bruecke.test/' + (ziel ? '?ziel=' + encodeURIComponent(ziel) : ''), { method, headers: { Origin: origin, Cookie: 'x=1', 'Content-Type': 'text/plain' }, body: method === 'POST' ? body : undefined });
   console.log = (...a) => logs.push(a); console.error = (...a) => logs.push(a);
   const r1 = await W.default.fetch(anfrage('https://fints.ing.de/fints/'), env);
@@ -34,6 +34,21 @@ const fs = require('fs'), path = require('path'), os = require('os');
   pruef('Brücke: protokolliert nichts', logs.length === 0, logs);
   const toml = fs.readFileSync(path.join(__dirname, '../../realcash/bruecke/wrangler.toml'), 'utf8');
   pruef('wrangler.toml ohne Geheimnisse, Protokolle aus', !/pin|secret|token|produkt/i.test(toml.replace(/^#.*$/gm, '')) && /\[observability\]\s*enabled = false/.test(toml));
+  // Nur lesen: alles außer Abfragen wird abgewiesen, auch verschachtelt, entwertet oder unlesbar
+  const huelle = (innen, nr = 998) => { const i = `HNSHK:2:4+PIN:1+942'${innen}HNSHA:9:2+1++nut?'zer?@x:12345'`; return `HNHBK:1:3+000000000200+300+0+1'HNVSK:998:3+PIN:1+${nr}+1+1::0+1+2:2:13:@8@00000000:5:1+280:50010517:n:V:0:0+0'HNVSD:999:1+@${i.length}@${i}'HNHBS:10:1+1'`; };
+  const schick = async (t, roh) => { const n = bankAufrufe.length, r = await W.default.fetch(anfrage('https://fints.ing.de/fints/', { body: roh ? t : Buffer.from(t, 'latin1').toString('base64') }), env); return { s: r.status, bank: bankAufrufe.length - n }; };
+  const frei = [], zu = [];
+  for (const k of ['HKSAL', 'HKKAZ', 'HKCAZ', 'HKKKU', 'HKEKA', 'HKWPD', 'HKSPA', 'HKEND']) frei.push(await schick(huelle(`${k}:3:7+DE00:X::280:50010517+N'HKTAN:4:7+4+${k}'`)));
+  pruef('Brücke: Lesen geht durch', frei.every((x) => x.s === 200 && x.bank === 1), frei);
+  for (const k of ['HKCCS', 'HKIPZ', 'HKCCM', 'HKCSE', 'HKCDE', 'HKDSE', 'HKUEB', 'HKPAE', 'HKXYZ', 'DKPAE']) zu.push(await schick(huelle(`${k}:3:1+DE00'HKTAN:4:7+4+${k}'`)));
+  zu.push(await schick(huelle("HKSAL:3:7+x'HKCCS:4:1+DE00'")));                                  // hinter einer Abfrage versteckt
+  zu.push(await schick("HNHBK:1:3+1+300+0+1'HKCCS:2:1+DE00'HNHBS:3:1+1'"));                      // ohne Hülle
+  zu.push(await schick(huelle("HKSAL:3:7+a??'HKCCS:4:1+DE00'")));                                // „??“ ist ein Fragezeichen, das ' trennt also
+  zu.push(await schick(huelle("HKSAL:3:7+x'").replace(/@\d+@HNSHK/, '@5@HNSHK')));               // falsche Längenangabe
+  zu.push(await schick(huelle("HKSAL:3:7+x'").replace("'HNHBS", "'HNVSD:999:1+HKCCS'HNHBS")));   // zweiter Datenblock ohne Binärfeld
+  zu.push(await schick(huelle("hkccs:3:1+DE00'"))); zu.push(await schick('kein base64 !!', true)); zu.push(await schick('', true));
+  pruef('Brücke: Überweisung und Unbekanntes 403, nie an die Bank', zu.every((x) => x.s === 403 && x.bank === 0), zu);
+  pruef('Brücke: Text mit entwertetem Auftrag bleibt eine Abfrage', (await schick(huelle("HKSAL:3:7+a?'HKCCS?:4?:1'"))).s === 200);
   globalThis.fetch = echtFetch;
 
   /* ---------- B: echte Bibliothek im Browser gegen Schein-Bank ---------- */
@@ -42,10 +57,11 @@ const fs = require('fs'), path = require('path'), os = require('os');
   const initAnswer = withLength("HIRMG:2:2+0020::Dialoginitialisierung erfolgreich.'HIRMS:3:2:4+3920::Zugelassene Verfahren:942'HIBPA:4:3:4+1+280:12345678+Example Bank+1+1+300'HIPINS:6:1:4+1+1+1+5:20:6:User:Customer:HKTAN:N'HNHBS:7:1+1'");
   const endAnswer = withLength("HIRMG:2:2+0010::ok'HIRMS:3:2:3+0100::Dialog beendet.'HNHBS:4:1+2'");
   const ctxL = await b.newContext();
-  const bankL = [];
+  const bankL = [], gesperrt = [];
   await ctxL.route('https://bruecke.test/**', async (r) => {
     const req = Buffer.from(r.request().postData(), 'base64').toString('latin1');
     bankL.push({ url: r.request().url(), req });
+    if (!W.nurLesend(r.request().postData())) gesperrt.push(req.slice(0, 200));   // echte Nachrichten der Bibliothek müssen durch die Sperre passen
     const a = req.includes("'HKEND:") ? endAnswer : initAnswer;
     r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: Buffer.from(a, 'latin1').toString('base64') });
   });
@@ -58,6 +74,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
     const r = await c.synchronize();
     return { success: r.success, bank: r.bankingInformation && r.bankingInformation.bpd && r.bankingInformation.bpd.bankName };
   });
+  pruef('Echte Bibliothek: ihre Nachrichten passen durch die Lesesperre', bankL.length > 0 && !gesperrt.length, gesperrt);
   pruef('lib-fints läuft im Browser (Buffer-Ersatz, Synchronisierung)', sync.success === true && sync.bank === 'Example Bank', sync);
   pruef('Nachricht geht über die Brücke, Bank-URL im Parameter ziel', bankL.length >= 1 && bankL[0].url.startsWith('https://bruecke.test/?ziel=https%3A%2F%2Ffints.example.org%2Ffints'), bankL.map((x) => x.url));
   pruef('PIN nicht in der URL, nur im FinTS-Text', !bankL.some((x) => x.url.includes('GEHEIM99')) && bankL[0].req.startsWith('HNHBK') && bankL[0].req.includes('HKIDN'));

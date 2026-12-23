@@ -48,7 +48,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
       unklar: f('Blumen für Oma'),
     };
   });
-  pruef('Öffnen: 6 Ziele', v.oe.map((x) => x.ziel).join('|') === 'realcash/#heute|familie/#listen|familie/#geld|scan-eingang/#eingang|kalender/#aufgaben|scan-eingang/#steuer', v.oe);
+  pruef('Öffnen: 6 Ziele', v.oe.map((x) => x.ziel).join('|') === 'realcash/#heute|familie/#listen|scan-eingang/#vertraege|scan-eingang/#eingang|kalender/#aufgaben|scan-eingang/#steuer', v.oe);
   pruef('Fragen erkannt', v.fr.map((x) => x.art + ':' + (x.was || x.wann || '')).join('|') === 'frage:realcash|frage:realcash|frage:buero|frage:liste|vorlesen:morgen|vorlesen:woche|hilfe:', v.fr);
   const [e1, e2, e3, k1] = v.ez;
   pruef('Einmalzahlung ohne Termin', e1.art === 'einmalzahlung' && e1.bez === 'Einbehalt Küche' && e1.betrag === 500 && e1.richtung === 'Abgang' && !e1.datum, e1);

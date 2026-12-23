@@ -79,7 +79,8 @@
     [/^(?:die\s+)?(?:aufgaben|to-?dos?)$/, "kalender/#aufgaben", "Aufgaben"],
     [/^(?:die\s+)?(?:einkaufsliste|einkauf|listen?)$/, "familie/#listen", "Listen"],
     [/^(?:die\s+)?(?:routinen?)$/, "familie/#routinen", "Routinen"],
-    [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "familie/#geld", "Verträge"],
+    [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "scan-eingang/#vertraege", "Verträge"],
+    [/^(?:die\s+|das\s+)?(?:darlehen|leihgaben)$/, "familie/#geld", "Darlehen"],
     [/^(?:die\s+|das\s+)?(?:zählern?|zählerständen?|fristen|haus)$/, "familie/#haus", "Haus"],
     [/^(?:die\s+)?(?:gesundheit)$/, "familie/#gesundheit", "Gesundheit"],
     [/^(?:das\s+)?(?:wiki)$/, "familie/#wiki", "Wiki"],
@@ -194,7 +195,7 @@
       var rest = m[1], betrag = betragAus(rest);
       var iv = /vierteljährlich|im quartal|pro quartal/i.test(rest) ? "quartal" : /halbjährlich/i.test(rest) ? "halbjahr" : /jährlich|im jahr|pro jahr/i.test(rest) ? "jahr" : "monat";
       var name = gross(rest.replace(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)/i, "").replace(/\b(?:monatlich|im monat|pro monat|vierteljährlich|im quartal|pro quartal|halbjährlich|jährlich|im jahr|pro jahr)\b/gi, "").replace(/\s+/g, " ").trim());
-      if (name) return { art: "vertrag", name: name, betrag: betrag, intervall: iv, text: "Vertrag „" + name + "“" + (betrag != null ? ", " + betrag.toLocaleString("de-DE") + " € " + { monat: "monatlich", quartal: "vierteljährlich", halbjahr: "halbjährlich", jahr: "jährlich" }[iv] : "") + " (Familie → Geld; Laufzeit und Frist dort ergänzen)" };
+      if (name) return { art: "vertrag", name: name, betrag: betrag, intervall: iv, text: "Vertrag „" + name + "“" + (betrag != null ? ", " + betrag.toLocaleString("de-DE") + " € " + { monat: "monatlich", quartal: "vierteljährlich", halbjahr: "halbjährlich", jahr: "jährlich" }[iv] : "") + " (Büro → Verträge; Bereich und Frist dort ergänzen)" };
     }
     // Zählerstand (C38): „Zählerstand Strom 12345“ · „Zählerstand Wasser 345,6 Kubikmeter“
     m = /^z(?:ä|ae)hlerstand(?:\s+(?:für|vom|von))?\s+(.+?)[:,]?\s+(\d[\d.]*(?:,\d+)?)\s*(?:kwh|kilowattstunden|m³|kubikmeter|liter)?$/i.exec(t);
@@ -393,7 +394,7 @@
     // C95: Einträge öffnen das passende Formular vorausgefüllt – gespeichert wird erst mit „Sichern“
     if (b.art === "unklar" || b.art === "eintrag") return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
     if (b.art === "frist") return auftrag({ modul: "familie", art: "frist", titel: b.titel, datum: b.datum || "" }, "familie/#haus");
-    if (b.art === "vertrag") return auftrag({ modul: "familie", art: "vertrag", name: b.name, betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall }, "familie/#geld");
+    if (b.art === "vertrag") return auftrag({ modul: "buero", art: "vertrag", name: b.name, betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall }, "scan-eingang/#vertraege");
     if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
     if (b.art === "liste") return auftrag({ modul: "familie", art: "liste", liste: b.liste, punkte: b.punkte }, "familie/#listen");
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }

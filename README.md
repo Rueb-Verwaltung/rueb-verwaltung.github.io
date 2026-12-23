@@ -48,7 +48,7 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 
 ## Familie (`/familie/`)
 
-Listen, Routinen je Person (täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Verträge mit errechnetem Kündigungstermin, Darlehen, Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+Listen, Routinen je Person (täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
 
 ### Kundenkarten (ab Familie 0.7)
 - `familie/#karten` zeigt alle Kundenkarten an einem Ort. Ein Tipp zeigt den Code groß auf weißem Grund, und der Bildschirm bleibt an.
@@ -83,7 +83,7 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 |---|---|
 | „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus `kalender.json`/`familie.json` (Rüb Cockpit) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
 | „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Familie → Haus → Fristen (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
-| „Vertrag Handy Telekom 25 Euro monatlich“ | Familie → Geld → Verträge (Laufzeit und Kündigungsfrist dort ergänzen) |
+| „Vertrag Handy Telekom 25 Euro monatlich“ | Büro → Verträge (Formular vorausgefüllt; Bereich und Frist dort ergänzen) |
 | „Zählerstand Strom 12.345“ | Stand mit heutigem Datum beim passenden Zähler; gibt es keinen eindeutigen, wird ein neuer Zähler angelegt (Sammlung `staende` im Familie-Eingang) |
 | „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Haus, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
 | „Was steht morgen an?“ · „… diese Woche“ | liest Kalender, Familie und Real-Cash-Zahlungen für den Zeitraum vor |
