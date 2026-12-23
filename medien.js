@@ -58,7 +58,7 @@
   /* ---------- Zurück-Geste und Zurück-Taste in Ordneransichten (Medien, Musik, Erinnerungen) ----------
      Jede Ordnerebene ist ein Eintrag im Verlauf. Zurück (Wischen vom Rand auf iPhone und Android, Taste, ←)
      geht eine Ebene höher und schließt zuletzt die Ansicht. ansicht: { tiefe(), auf(n), zu() } */
-  const ANSICHTEN = ["#medien", "#musik", "#erinnerungen"], gestapelt = [];   // offene Ansichten, unterste zuerst
+  const ANSICHTEN = ["#medien", "#musik", "#erinnerungen", "#chat"], gestapelt = [];   // offene Ansichten, unterste zuerst
   function verlauf(hash, ansicht) {
     let geschoben = !history.state?.rbEbene, wartet = 0;   // false: direkt mit dieser Adresse gestartet
     if (location.hash !== hash) { history.pushState(null, "", hash); geschoben = true; }

@@ -107,3 +107,21 @@ Haus → „Briefe an Mieter“: Neue Staffel (Erinnerung bei Staffelmiete, § 5
 ## Familie: Angebotsvergleich Handwerker (C28)
 
 Haus → „Angebote“: Angebote je Gewerk erfassen (+ → Angebot). Die App rechnet einen Wertungspreis (brutto nach Nachlass und Skonto plus Eventual- und Stundenlohnposten), rechnet die Positionen nach, zeigt Lücken quer über alle Angebote und markiert Risiken: Gewährleistung unter 5 Jahren (§ 634a BGB, VOB/B 4 Jahre), Vorauszahlung, abgelaufene Bindefrist, weniger als drei Angebote. Die Empfehlung nimmt das günstigste Angebot ohne rote Punkte. Bindefristen offener Angebote erscheinen auf der Startseite. Daten liegen in der Familien-Datei im OneDrive (`angebote`).
+
+## Chat (C96)
+
+Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: Peter und Jana, nur Text.
+
+| Was | Wo im OneDrive |
+|---|---|
+| Nachrichten (führend, Format `rueb-chat` 1) | `Rüb-Verwaltung App/Chat/Nachrichten/JJJJ-MM.json` |
+| Tagessicherung | `Rüb-Verwaltung App/Chat/Sicherung/` |
+| Archiv als lesbarer Text, je Monat eine Datei | `KI-Gedächtnis/Familien-Chat/JJJJ-MM - Familien-Chat.md` |
+
+- Es wird nur angehängt. Bearbeiten und Löschen gibt es nicht, damit das Archiv vollständig bleibt.
+- Das Archiv entsteht nach jedem Senden neu aus den Nachrichten. Von Hand geändert wird dort nichts.
+- Suche: im Chat (alle Monate), auf der Startseite (Gruppe „Chat“), über OneDrive und durch Claude.
+- Ohne Netz warten Nachrichten auf dem Gerät (`rb.chatAusgang`) und werden genau einmal nachgetragen.
+- Abgleich alle 10 Sekunden, solange der Chat offen ist, sonst jede Minute auf der Startseite.
+- Mitteilungen laufen über Rüb Push oder den Flow „Rüb Mitteilungen“, höchstens eine in 2 Minuten.
+- Test: `tests/chat-c96-test.js`.

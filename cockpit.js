@@ -282,6 +282,7 @@ async function suchdatenLaden() {
   const eu = (n) => Number(n || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
   for (const x of rc?.posten || []) z.push({ g: "Real Cash", t: x.bezeichnung || "Zahlung", s: [`${x.richtung === "Zugang" ? "+" : "−"}${eu(x.betrag)}`, x.rhythmus, x.konto, x.verursacher, x.notiz].filter(Boolean).join(" · "), u: "realcash/#plan" });
   for (const x of rc?.vermoegen || []) z.push({ g: "Real Cash", t: x.name || "Vermögen", s: [{ kredit: "Kredit", bauspar: "Bausparvertrag", immobilie: "Immobilie", depot: "Depot" }[x.typ] || x.typ, x.notiz].filter(Boolean).join(" · "), u: "realcash/#vermoegen" });
+  if (window.RB_CHAT) z.push(...(await RB_CHAT.suchdaten().catch((e) => { console.warn("Chat-Suche", e); return []; })));   // alle Monate (C96)
   for (const p of AUSBAU?.punkte || []) z.push({ g: "Ausbauplan", t: p.titel, s: [p.id, p.status, p.modul].filter(Boolean).join(" · "), u: "#ki" });
   SUCHDATEN = z; SUCHE_ZEIT = Date.now();
   return z;
@@ -335,7 +336,7 @@ async function suchen(q) {
   if (q.length < 2) { ziel.innerHTML = ""; return; }
   const woerter = q.toLowerCase().split(/\s+/).filter(Boolean);
   const passt = (x) => { const h = `${x.t} ${x.s} ${x.voll || ""}`.toLowerCase(); return woerter.every((w) => h.includes(w)); };
-  const ORDNUNG = ["Aufgaben", "Termine", "Mails", "Real Cash", "Listen", "Kundenkarten", "Verträge", "Fristen"];
+  const ORDNUNG = ["Aufgaben", "Termine", "Chat", "Mails", "Real Cash", "Listen", "Kundenkarten", "Verträge", "Fristen"];
   const rang = (g) => { const i = ORDNUNG.indexOf(g); return i < 0 ? 99 : i; };
   const zeigen = (liste, laeuft) => {
     const gruppen = {};
@@ -360,7 +361,7 @@ const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "familie/#geld"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
-  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["ki", "KI", "#ki"],
+  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
 ];
 // Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
 const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
