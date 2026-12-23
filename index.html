@@ -46,8 +46,8 @@
     .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
       -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-    .module { display: grid; gap: 10px; }
-    a.modul { display: flex; align-items: center; gap: 14px; padding: 16px; min-height: 76px;
+    .module { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }  /* C171: zwei Spalten, nur Symbol und Name */
+    a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
       color: inherit; text-decoration: none; }
     a.modul:active { background: var(--flaeche-2); }
@@ -57,6 +57,13 @@
     .symbol svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.7;
       stroke-linecap: round; stroke-linejoin: round; }
     .text { flex: 1; min-width: 0; }
+    .module .symbol { width: 36px; height: 36px; border-radius: 10px; }
+    .module .symbol svg { width: 21px; height: 21px; }
+    .module .name { font-size: 16px; overflow-wrap: anywhere; }
+    @media (max-width: 374px) { a.modul { flex-direction: column; align-items: flex-start; } .module .text { flex: none; width: 100%; } }
+    /* Untertitel bleibt für Vorleseprogramme erhalten, ist aber nicht sichtbar */
+    .module .zweck { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .module .pfeil { display: none; }
     .name { display: block; font-size: 17px; font-weight: 600; }
     .zweck { display: block; color: var(--text-2); font-size: 14px; }
     #tag { margin: 0 0 22px; }
@@ -251,11 +258,6 @@
 
     <h2 class="titel-module">Module</h2>
     <nav class="module" aria-label="Apps">
-      <a class="modul" href="realcash/">
-        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
-        <span class="text"><span class="name">Real Cash</span><span class="zweck">Liquidität und Kontenkalender</span></span>
-        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
       <a class="modul" href="scan-eingang/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20M4 13.5 6.5 5h11l2.5 8.5V19H4z"/></svg></span>
         <span class="text"><span class="name">Büro</span><span class="zweck">Post, Scans, Ablage</span></span>
@@ -264,6 +266,11 @@
       <a class="modul" href="kalender/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8 14.5l2 2 4-4"/></svg></span>
         <span class="text"><span class="name">Kalender</span><span class="zweck">Termine und Aufgaben</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <a class="modul" href="realcash/">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
+        <span class="text"><span class="name">Real Cash</span><span class="zweck">Liquidität und Kontenkalender</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="familie/">
