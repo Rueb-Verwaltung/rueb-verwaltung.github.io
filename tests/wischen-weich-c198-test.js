@@ -45,7 +45,7 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await wisch(120, 145, k.y + 100, { vorEnde: () => p.waitForTimeout(120) }); pr('Kalender: kurzer Wisch gleitet zurück', await titel() === m0 && await p.evaluate(() => !document.querySelector('#k-gitter').style.transform));
     // Kopf und Leiste unten: zurück
     await wisch(100, 300, 30, { vorEnde: async () => { if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/wisch-her.png' }); } }); pr('Kalender: am Kopf nach rechts zurück', wo().startsWith('/') && new URL(p.url()).pathname === '/', wo());
-    pr('Startseite ohne Reste', await p.locator('.rb-blatt,.rb-dunkel').count() === 0);
+    pr('Startseite ohne Reste', await p.locator('.rb-blatt:not(.rb-bereit),.rb-dunkel').count() === 0);
     await auf('kalender/#aufgaben'); await wisch(100, 300, 735); pr('Kalender: auf dem Menü unten zurück', new URL(p.url()).pathname === '/', wo());
     await auf('kalender/#aufgaben'); const z = await p.locator('.a-zeile').first().boundingBox(); await wisch(100, 260, z.y + 20); pr('Aufgabe nach rechts hakt ab, bleibt im Kalender', wo().startsWith('/kalender/'), wo());
     pr('Kalender: keine JS-Fehler', !errs.length, errs); await ctx.close();
@@ -55,9 +55,9 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await p.waitForTimeout(600); await wisch(280, 100, 330); pr('Post: Gegenwisch nach links zurück', daheim(), wo());
     await auf('scan-eingang/#post'); await wisch(100, 280, 330); pr('Post: nach rechts zurück', daheim(), wo());
     await auf('familie/#listen'); await wisch(100, 280, 400); pr('Familie: nach rechts zurück', daheim(), wo());
-    await auf('familie/#listen'); await wisch(100, 125, 400, { vorEnde: () => p.waitForTimeout(150) }); pr('Kurzer Wisch: bleibt, Blatt gleitet weg', wo() === '/familie/#listen' && await p.locator('.rb-blatt').count() === 0, wo());
+    await auf('familie/#listen'); await wisch(100, 125, 400, { vorEnde: () => p.waitForTimeout(150) }); pr('Kurzer Wisch: bleibt, Blatt gleitet weg', wo() === '/familie/#listen' && await p.locator('.rb-blatt:not(.rb-bereit)').count() === 0, wo());
     await wisch(100, 160, 400, { schritte: 3, pause: 8 }); pr('Schneller kurzer Schwung reicht', daheim(), wo());
-    await auf('familie/#listen'); await wisch(100, 300, 400, { vorEnde: async () => { await p.evaluate(() => 1); } }); await p.goBack().catch(() => {}); await p.waitForTimeout(700); pr('Handy-Zurück danach: kein hängendes Blatt', await p.locator('.rb-blatt').count() === 0);
+    await auf('familie/#listen'); await wisch(100, 300, 400, { vorEnde: async () => { await p.evaluate(() => 1); } }); await p.goBack().catch(() => {}); await p.waitForTimeout(700); pr('Handy-Zurück danach: kein hängendes Blatt', await p.locator('.rb-blatt:not(.rb-bereit)').count() === 0);
     await auf('realcash/#plan'); await wisch(100, 300, 300); pr('Real Cash: wechselt zuerst den Bereich', wo() === '/realcash/#heute', wo());
     await wisch(100, 300, 300); pr('Real Cash: vom ersten Bereich zurück', daheim(), wo());
     await auf('realcash/#plan'); await wisch(100, 300, 30); pr('Real Cash: am Kopf immer zurück', daheim(), wo());

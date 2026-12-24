@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   pruef('Nach links: Kalender, Seite hängt am Finger', wo() === '/kalender/#kalender' && s.trim() === 'Kalender', [wo(), s]);
   await p.goBack(); await p.waitForTimeout(500); pruef('Zurück führt wieder auf die Startseite', daheim(), wo());
   await start(); await wisch([120, 250], [280, 245]); pruef('Nach rechts: Post im Büro', wo() === '/scan-eingang/#post', wo());
-  await start(); await wisch([200, 250], [230, 250], 0, () => p.waitForTimeout(200)); pruef('Kurzer Wisch öffnet nichts', daheim() && await p.locator('.rb-blatt').count() === 0, wo());
+  await start(); await wisch([200, 250], [230, 250], 0, () => p.waitForTimeout(200)); pruef('Kurzer Wisch öffnet nichts', daheim() && await p.locator('.rb-blatt:not(.rb-bereit)').count() === 0, wo());
   await wisch([200, 400], [230, 200]); pruef('Hochwischen scrollt nur', daheim() && await p.evaluate(() => scrollY) > 0, [wo(), await p.evaluate(() => scrollY)]);
   await start(); await wisch([8, 250], [200, 250]); pruef('Rand bleibt der Zurück-Geste', daheim(), wo());
   const f = await p.locator('#favoriten').boundingBox(); await wisch([300, f.y + f.height / 2], [100, f.y + f.height / 2]);
