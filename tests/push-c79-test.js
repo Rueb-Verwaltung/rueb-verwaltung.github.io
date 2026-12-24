@@ -5,7 +5,8 @@ const fs = require('fs');
   const b = await chromium.launch(); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info).slice(0, 700)); } };
   const pushJs = fs.readFileSync(__dirname + '/../push.js', 'utf8');
-  const konfiguriert = pushJs.replace('url: "",', 'url: "https://push.worker.test",').replace('vapid: "",', 'vapid: "BAAA",');
+  const konfiguriert = pushJs.replace(/url: "[^"]*",/, 'url: "https://push.worker.test",').replace(/vapid: "[^"]*",/, 'vapid: "BAAA",');
+  const leer = pushJs.replace(/url: "[^"]*",/, 'url: "",').replace(/vapid: "[^"]*",/, 'vapid: "",');
 
   async function kontext(geraet, { eingerichtet = true, standalone = false } = {}) {
     const ctx = await b.newContext({ ...devices[geraet], locale: 'de-DE' });
@@ -18,7 +19,7 @@ const fs = require('fs');
       if (u.includes('/children') || u.includes('search(')) return json({ value: [] });
       return json({ error: { code: 'itemNotFound' } }, 404);
     });
-    if (eingerichtet) await ctx.route('**/push.js*', (r) => r.fulfill({ contentType: 'application/javascript', body: konfiguriert }));
+    await ctx.route('**/push.js*', (r) => r.fulfill({ contentType: 'application/javascript', body: eingerichtet ? konfiguriert : leer }));
     await ctx.route('https://push.worker.test/**', (r) => {
       anfragen.push({ pfad: new URL(r.request().url()).pathname, body: JSON.parse(r.request().postData() || 'null'), auth: r.request().headers().authorization });
       const pfad = new URL(r.request().url()).pathname;

@@ -6,11 +6,11 @@ compatibility_date = "2026-12-01"
 [triggers]
 crons = ["*/5 * * * *"]
 
-# Nach „wrangler kv namespace create PUSH“ die ausgegebene id hier eintragen
+# Kennung des KV-Speichers „PUSH“ (kein Geheimnis)
 [[kv_namespaces]]
 binding = "PUSH"
-id = "HIER_KV_ID_EINTRAGEN"
+id = "d25f109200e542e0882b7c3870b7d354"
 
 [vars]
 # öffentlicher Schlüssel aus „node schluessel.mjs“ (darf öffentlich sein)
-VAPID_PUBLIC = ""
+VAPID_PUBLIC = "BFc2rYJU-UXa1DnUKf_C81ZCd_jYrQTnNKRRlQXxZocDZcnEZyfOunLgd4Az_mYXfxoYI8hBgdEqLh9McPz0OpI"

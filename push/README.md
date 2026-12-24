@@ -12,6 +12,9 @@ Ist Kanal 2 an, legt der Kalender keine Meldungsdatei mehr an; die Flows „Rüb
 
 ## Einrichtung (einmal, am PC, ca. 20 Minuten)
 
+Stand 24.12.2026: Schritte 1 bis 7 erledigt, der Worker läuft unter `https://rueb-push.rueb-verwaltung.workers.dev`. Offen ist nur Schritt 8 je Handy.
+Ein neues Schlüsselpaar (Schritt 4) macht alle angemeldeten Geräte ungültig; dann Schritte 4, 6 und 7 wiederholen und auf jedem Handy neu einschalten.
+
 1. Kostenloses Cloudflare-Konto anlegen (S29), Node.js installiert.
 2. In diesem Ordner: `npx wrangler login`
 3. `npx wrangler kv namespace create PUSH` → ausgegebene `id` in `wrangler.toml` eintragen.

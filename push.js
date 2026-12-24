@@ -5,8 +5,8 @@
 (function () {
   "use strict";
   var KONF = {
-    url: "",      // Adresse des Workers, z. B. https://rueb-push.<konto>.workers.dev – nach S29 eintragen
-    vapid: "",    // öffentlicher VAPID-Schlüssel (darf öffentlich sein) – nach S29 eintragen
+    url: "https://rueb-push.rueb-verwaltung.workers.dev",   // Adresse des Workers (S29, 24.12.2026)
+    vapid: "BFc2rYJU-UXa1DnUKf_C81ZCd_jYrQTnNKRRlQXxZocDZcnEZyfOunLgd4Az_mYXfxoYI8hBgdEqLh9McPz0OpI",   // öffentlicher VAPID-Schlüssel (darf öffentlich sein)
   };
   var istIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var installiert = function () { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; };

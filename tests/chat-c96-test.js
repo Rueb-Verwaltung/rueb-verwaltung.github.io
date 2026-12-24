@@ -40,6 +40,8 @@ const MONAT = berlin(new Date()).slice(0, 7);
   async function geraet(wer, geraetName) {
     const ctx = await b.newContext({ ...devices[geraetName], locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'block' });
     await ctx.route('https://graph.microsoft.com/**', graph);
+    // Push-Dienst erreichbar, aber kein Gerät angemeldet: dann muss die Meldungsdatei für Power Automate kommen
+    await ctx.route('https://rueb-push.*.workers.dev/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify({ ok: 0, geraete: 0 }) }));
     await ctx.route('https://login.microsoftonline.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ access_token: /Files\.ReadWrite/.test(decodeURIComponent(r.request().postData())) ? 'SCHREIB' : 'LESEN', refresh_token: 'NEU', expires_in: 3600 }) }));
     await ctx.addInitScript((w) => { if (localStorage.getItem('rb.token')) return; localStorage.setItem('rb.starthilfeFertig', 'true'); if (w) localStorage.setItem('rb.person', JSON.stringify(w)); localStorage.setItem('rb.token', JSON.stringify({ access: 'LESEN', refresh: 'ALT', ablauf: Date.now() + 3600e3 })); }, wer);
     const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('Dialog ' + d.message()); d.dismiss(); });
@@ -63,6 +65,7 @@ const MONAT = berlin(new Date()).slice(0, 7);
   pr('Archivtext im KI-Gedächtnis', await bis(() => /\*\*Peter:\*\* Zahnarzt ist am 14\. um 9:30\n  Bitte Karte/.test(dateien.get(md)?.body || '')), dateien.get(md));
   pr('Archivtext nach Tagen gegliedert', new RegExp(`^## .+ \\(${berlin(new Date())}\\)$`, 'm').test(dateien.get(md)?.body || ''));
   pr('Index für Claude angelegt', /nur die Monatsdatei öffnen/.test(dateien.get(ARCHIV + '00 Index.md')?.body || ''));
+  await bis(() => [...dateien.keys()].some((k) => k.includes('/Meldungen/')));
   const meld = [...dateien].filter(([k]) => k.includes('/Meldungen/'));
   pr('Mitteilung nur für Jana', meld.length === 1 && JSON.parse(meld[0][1].body).an === 'Jana', meld);
 
