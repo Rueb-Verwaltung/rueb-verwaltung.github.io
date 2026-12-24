@@ -59,7 +59,8 @@
   feld.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; e.preventDefault(); if (!eigene) ueberall(); feld.blur(); });
   knopf.addEventListener("click", ueberall);
   if (wz) {
-    wz.addEventListener("input", function (e) { if (e.target === eigene && feld.value !== eigene.value) { feld.value = eigene.value; knopfZeigen(); } });   // z. B. per Sprachbefehl gesetzt
+    // Modul setzt den Begriff selbst (z. B. per Sprachbefehl), auch direkt nach dem Neuzeichnen, bevor abgleichen() lief
+    wz.addEventListener("input", function (e) { if (e.target.type !== "search") return; eigene = e.target; if (feld.value !== eigene.value) { feld.value = eigene.value; knopfZeigen(); } });
     new MutationObserver(abgleichen).observe(wz, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   }
   addEventListener("hashchange", function () { setTimeout(abgleichen, 0); });
