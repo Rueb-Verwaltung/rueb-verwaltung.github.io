@@ -367,7 +367,7 @@ const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
-  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
+  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
 ];
 // Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
 const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
@@ -700,7 +700,7 @@ function render(module) {
    Ohne Pflege von Hand: Version = Summe aller ?v= auf der Startseite und den Modulseiten (steigt mit jeder Änderung,
    LIVEBETRIEB.md Regel 4), Stand = jüngste Veröffentlichung davon. Die Startseite zählt so, wie sie gerade läuft.
    Ohne Netz bleibt der zuletzt ermittelte Wert stehen. */
-const APP_SEITEN = ["kalender/", "scan-eingang/", "realcash/", "familie/"];
+const APP_SEITEN = ["kalender/", "scan-eingang/", "realcash/", "familie/", "passwoerter/"];
 const versionSumme = (doc) => [...doc.querySelectorAll("script[src], link[rel=stylesheet][href]")]
   .reduce((n, e) => n + Number((e.getAttribute("src") || e.getAttribute("href")).match(/[?&]v=(\d+)/)?.[1] || 0), 0);
 function appStandZeigen() {

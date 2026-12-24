@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Strenge Regeln für diese Seite: nur eigener Code, Daten nur zu Microsoft. Keine weiteren Skripte einbinden (LIVEBETRIEB.md). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Passwörter</title>
+  <script src="/thema.js?v=1"></script>
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+  <svg class="vorrat" aria-hidden="true">
+    <symbol id="i-kopie" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+    <symbol id="i-auge" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"/></symbol>
+    <symbol id="i-offen" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></symbol>
+    <symbol id="i-pruefen" viewBox="0 0 24 24"><path d="M12 3.500 5 6v6c0 4.500 3 7.300 7 8.500 4-1.200 7-4 7-8.500V6zM9 12l2.200 2.200L15 10.300"/></symbol>
+    <symbol id="i-mehr" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+    <symbol id="i-schloss" viewBox="0 0 24 24"><path d="M6 10.500h12V20H6zM8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500M12 14v2.500"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+  <header class="kopf">
+    <a class="logo-link" href="/" aria-label="Zur Startseite"><span class="logo"></span></a>
+    <h1>Passwörter</h1>
+    <span id="stand" class="stand"></span>
+  </header>
+  <main id="inhalt" tabindex="-1"><p class="leise">Laden …</p></main>
+  <div class="unten" id="unten" hidden></div>
+  <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
+  <dialog id="dlg" class="blatt" aria-labelledby="dlg-titel"></dialog>
+  <section id="druck" aria-hidden="true"></section>
+  <div id="vorhang" hidden><svg aria-hidden="true"><use href="#i-schloss"/></svg></div>
+
+  <script src="/ordner.js?v=3"></script>
+  <script src="lib/kdbxweb.min.js?v=1" integrity="sha384-0Y3bHDd08H+t0Rqvpg4kiFHWoibOiIbza8kSLcuGD96EUk5bq6tR6lpw1tHmxX3C"></script>
+  <script src="lib/argon2.umd.min.js?v=1" integrity="sha384-ucC4sxuigvSaLeyhcJawckwyUdeGYHVtI5thKde7BmbSVGOVAfMvEilREY/G+pHi"></script>
+  <script src="tabelle.js?v=1"></script>
+  <script src="tresor.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
