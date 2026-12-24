@@ -1,8 +1,15 @@
-// Startseite: Teilen-Menü (Dateien → Scan-Eingang) und Push-Nachrichten (C79). Keine Zwischenspeicherung.
+// Startseite: Teilen-Menü (Dateien → Scan-Eingang) und Push-Nachrichten (C79). Eigene App-Dateien mit ?v= sofort aus dem Speicher (sw-schnell.js, C196).
 importScripts("scan-eingang/teilen-sw.js");
+importScripts("/sw-schnell.js");
+const CACHE = "start-v2";
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", (e) => { if (TEILEN.passt(e.request)) e.respondWith(TEILEN.annehmen(e.request)); });
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("start-") && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", (e) => { 
+  if (TEILEN.passt(e.request)) { e.respondWith(TEILEN.annehmen(e.request)); return; }
+  const u = new URL(e.request.url);
+  if (u.pathname.startsWith("/passwoerter/")) return;   // Passwörter: strenge Seite, immer direkt aus dem Netz
+  if (e.request.method === "GET" && u.origin === self.location.origin) SCHNELL.antworten(e, CACHE);
+});
 
 // Push: Nachricht vom Rüb-Push-Worker anzeigen (iPhone verlangt, dass jede Push-Nachricht sichtbar wird)
 self.addEventListener("push", (e) => {

@@ -48,12 +48,12 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   pruef('Normales Tippen öffnet weiterhin', await p.isVisible('#dlg[open]'));
   await p.keyboard.press('Escape');
   await p.goto('http://localhost:8780/kalender/#kalender'); await p.waitForTimeout(1200);
-  await p.fill('#f-suche', 'zahn'); await p.waitForTimeout(800);
+  await p.fill('#rb-suche', 'zahn'); await p.waitForTimeout(800);
   const txt = (await p.innerText('main')).replace(/\s+/g, ' ');
   pruef('Suche im Kalender: Termine und Aufgaben', /Termine 2/.test(txt) && /Zahnarzt Kontrolle.*Zahnarzt alt/.test(txt) && /Zahnbürsten kaufen/.test(txt), txt.slice(0, 300));
-  pruef('Suchfeld behält Fokus', await p.evaluate(() => document.activeElement?.id === 'f-suche'));
+  pruef('Suchfeld behält Fokus', await p.evaluate(() => document.activeElement?.id === 'rb-suche'));
   await p.screenshot({ path: '/tmp/wisch-suche.png' });
-  await p.fill('#f-suche', ''); await p.waitForTimeout(800);
+  await p.fill('#rb-suche', ''); await p.waitForTimeout(800);
   pruef('Ohne Suchbegriff wieder Monat', await p.isVisible('.kt'));
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nWISCHEN/SUCHE: BESTANDEN' : '\nWISCHEN/SUCHE: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);

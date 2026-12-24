@@ -110,7 +110,7 @@ const naechster = (wt) => { const d = new Date(); d.setDate(d.getDate() + ((wt -
   pruef('Büro: nach Ja archiviert', r1.calls.some((u) => u.includes('M1/move')), r1.calls);
   pruef('Büro ohne Fehler', !errs.length, errs); await ctx.close();
   r1 = await buero('Telekom');
-  pruef('Büro: mehrere Treffer → Liste gefiltert, nichts archiviert', await p.inputValue('#post-suche') === 'Telekom' && (await p.$$eval('.post-liste li[data-such]:not([hidden])', (l) => l.length)) === 2 && !r1.calls.length);
+  pruef('Büro: mehrere Treffer → Liste gefiltert, nichts archiviert', await p.inputValue('#rb-suche') === 'Telekom' && (await p.$$eval('.post-liste li[data-such]:not([hidden])', (l) => l.length)) === 2 && !r1.calls.length);
   await ctx.close();
   await b.close(); console.log(ok ? '\nC60: BESTANDEN' : '\nC60: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();
