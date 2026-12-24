@@ -249,6 +249,13 @@
     .einrichtung li { margin: 6px 0; }
     .einrichtung a { color: var(--text); }
     .einrichtung code { font-size: 13px; overflow-wrap: anywhere; }
+    /* C187: seitlich wischen öffnet ein Modul; hoch, runter und Zoom bleiben beim Browser */
+    main { touch-action: pan-y pinch-zoom; }
+    .wisch-schild { position: fixed; top: 42%; z-index: 30; padding: 14px 20px; border-radius: 999px; background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text-2); font-weight: 600; pointer-events: none; }
+    .wisch-schild.rechts { left: 16px; } .wisch-schild.links { right: 16px; }
+    .wisch-schild.an { background: var(--akzent); color: var(--grund); }
+    .wisch-wahl label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 15px; }
+    .wisch-wahl select { min-height: 44px; max-width: 55%; padding: 0 12px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-size: 16px; }
     /* C180: Festhalten verschiebt – kein Markieren, kein Link-Menü des Handys */
     a.modul, .favoriten a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
     .gezogen { z-index: 5; position: relative; box-shadow: 0 8px 24px rgba(0,0,0,.45); outline: 2px solid var(--akzent); }
@@ -366,7 +373,7 @@
   <script src="medien.js?v=4"></script>
   <script src="erinnerungen.js?v=4"></script>
   <script src="musik.js?v=3"></script>
-  <script src="cockpit.js?v=41"></script>
+  <script src="cockpit.js?v=42"></script>
   <script src="familie/nachholen.js?v=2"></script>
   <script src="chat.js?v=4"></script>
   <script src="gemeinsam.js?v=10" defer></script>
