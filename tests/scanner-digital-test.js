@@ -1,4 +1,4 @@
-// Scanner: Ergebnis sieht immer digital aus, auch angeschnitten oder bei wenig Licht; „Farbfoto“ wird nicht für den nächsten Scan gemerkt.
+// Scanner: Ergebnis sieht immer digital aus, auch angeschnitten oder bei wenig Licht; nur Farbe (Standard) und S/W, die Wahl wird nicht für den nächsten Scan gemerkt.
 const { chromium } = require("playwright"), path = require("path");
 (async () => {
   const b = await chromium.launch(), p = await b.newPage(); let fehler = 0;
@@ -17,6 +17,13 @@ const { chromium } = require("playwright"), path = require("path");
     pruefe(`${name}: nicht auf einen Streifen beschnitten`, r.hoch > 1.1, r.hoch.toFixed(2));
     if (ganz) pruefe(`${name}: Warnung „Kanten prüfen“`, r.sicher === false);
   }
+  // Farbe behält Logo, Stempel und Unterschrift, S/W hat keine Farbe; beide mit weißem Papier
+  const f = await p.evaluate(async () => { const o = {}; for (const modus of [undefined, "dokument"]) { const c = KAMERA.leinwand(900, 1200), g = c.getContext("2d"); g.fillStyle = "#d8d2c4"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#222"; for (let y = 300; y < 1000; y += 40) g.fillRect(100, y, 600, 8); g.fillStyle = "#b02020"; g.fillRect(100, 100, 200, 90); g.fillStyle = "#2040a0"; g.fillRect(500, 1050, 200, 10);
+    const e = await SCANSEITE({ blob: new Blob([await KAMERA.jpegVon(c, 0.95)], { type: "image/jpeg" }), ecken: [[0, 0], [1, 0], [1, 1], [0, 1]], glatt: false, ...(modus && { modus }) }), k = await KAMERA.bildLaden(new Blob([e.jpeg])), at = (x, y) => [...k.getContext("2d").getImageData(Math.round(x * k.width), Math.round(y * k.height), 1, 1).data].slice(0, 3);
+    o[modus || "standard"] = { rot: at(200 / 900, 145 / 1200), blau: at(600 / 900, 1055 / 1200), papier: at(0.9, 0.5) }; } return o; });
+  const bunt = (q) => Math.max(...q) - Math.min(...q);
+  pruefe("Standard ist Farbe: Rot und Blau bleiben", bunt(f.standard.rot) > 80 && bunt(f.standard.blau) > 60, JSON.stringify(f.standard)); pruefe("S/W: keine Farbe", bunt(f.dokument.rot) < 12 && bunt(f.dokument.blau) < 12, JSON.stringify(f.dokument));
+  pruefe("Papier in beiden weiß", Math.min(...f.standard.papier, ...f.dokument.papier) > 250);
   const m = await p.evaluate(() => { localStorage.setItem("scan-eingang:scanModus", "farbe"); return fetch("scan-live.js").then((r) => r.text()).then((t) => !/scanModus/.test(t)); });
   pruefe("Darstellung wird nicht dauerhaft gemerkt", m);
   await b.close(); if (fehler) process.exit(1);
