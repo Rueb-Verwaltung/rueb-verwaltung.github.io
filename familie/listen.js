@@ -109,7 +109,7 @@ function punktBlatt(lid, pid) {
   $("#pkform", dlg).addEventListener("submit", async (e) => {
     e.preventDefault();
     const w = {}; for (const [k] of felder) w[k] = $(`#f-${k}`, dlg).value.trim();
-    if (!w.text) { status("Bitte einen Namen eingeben", true); return; }
+    if (!w.text) { $("#f-text", dlg)?.focus(); status("Bitte einen Namen eingeben", true); return; }
     try { await speichern((d) => { const y = imDaten(d).punkte.find((x) => x.id === pid); for (const k in w) if (w[k] || y[k]) y[k] = w[k]; }); dlg.close(); status("Gesichert"); render(); } catch (err) { fehler(err); }
   });
 }

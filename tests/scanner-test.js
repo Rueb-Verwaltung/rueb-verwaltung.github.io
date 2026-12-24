@@ -1,4 +1,4 @@
-// Büro: Scanner mit Live-Kamera (C133/C108) – ganzer Weg mit nachgestellter Kamera: Blatt 1 → automatisch aufgenommen → Blatt 2 → automatisch,
+// Büro: Scanner mit Live-Kamera (C133/C108) – ganzer Weg mit nachgestellter Kamera: Blatt 1 → keine Aufnahme ohne Knopf → Knopf → Blatt 2 → Knopf,
 // Seitenübersicht, Ordnervorschlag, NICHTS im OneDrive vor der Bestätigung, danach genau eine Datei im bestätigten Ordner, nichts im Gerätespeicher.
 // Braucht den Testserver auf Port 8780. Bilder landen in $BILDER (Standard: /tmp/scanner-bilder).
 const { chromium, devices } = require("playwright"); const fs = require("fs"), path = require("path");
@@ -10,7 +10,7 @@ let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL 
   const bilder = await p.evaluate(async () => { const jp = (c) => c.toDataURL("image/jpeg", 0.8).split(",")[1], g = { W: 1440, H: 1920, tisch: "dunkel" };
     const a = SZENEN.foto({ ...g, kipp: 20, dreh: 3, welle: 0.1 }).canvas, z = SZENEN.foto({ ...g, kipp: 14, dreh: -6, voll: 0.5, saat: 3 }).canvas, l = document.createElement("canvas"); l.width = 1440; l.height = 1920; const x = l.getContext("2d"); x.fillStyle = "#34363c"; x.fillRect(0, 0, 1440, 1920); return [jp(l), jp(a), jp(z)]; });
   await b.close(); const [leer, eins, zwei] = bilder.map((s) => Buffer.from(s, "base64")), film = path.join(AUS, "kamera.mjpeg");
-  fs.writeFileSync(film, Buffer.concat([...Array(20).fill(leer), ...Array(150).fill(eins), ...Array(20).fill(leer), ...Array(500).fill(zwei)]));
+  fs.writeFileSync(film, Buffer.concat([...Array(20).fill(leer), ...Array(300).fill(eins), ...Array(60).fill(leer), ...Array(500).fill(zwei)]));
 
   b = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
   let status = { version: 1, testmodus: true, todos: {}, protokoll: [{ zeit: "2026-11-03T10:00:00Z", id: "alt1", von: "s.pdf", nach: "2026-11-02 R Wartung.pdf", ordner: "Haus/Heizung", absender: "Beispiel Haustechnik GmbH", todo: false }] };
@@ -34,14 +34,25 @@ let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL 
   const vorher = await p.evaluate(() => Object.keys(localStorage).sort());
   await p.click("#kamera-scan"); await p.waitForSelector("#scanner[open] video");
   await p.waitForSelector(".sc-rahmen polygon:not([hidden])", { state: "attached", timeout: 20000 }).catch(async (e) => { await p.screenshot({ path: AUS + "/0-fehler.png" }); console.log(await p.evaluate(() => { const v = document.querySelector("video"); return [v?.videoWidth, v?.videoHeight, v?.readyState, v?.currentTime, document.querySelector(".sc-hinweis")?.textContent].join(" "); }), fehler); throw e; }); await p.waitForTimeout(250); await p.screenshot({ path: AUS + "/1-kamera.png" });
-  await p.waitForFunction(() => /· 2$/.test(document.querySelector(".sc-stapel b")?.textContent || ""), null, { timeout: 45000 }).catch(() => {});
-  await p.waitForTimeout(3500);
-  const anzahl = await p.textContent(".sc-stapel b"); pruef("zwei Blätter automatisch aufgenommen, keins doppelt", /· 2$/.test(anzahl), anzahl); await p.screenshot({ path: AUS + "/2-serie.png" });
+  const stapel = () => p.evaluate(() => { const b = document.querySelector(".sc-stapel"); return b.hidden ? 0 : +/(\d+)$/.exec(b.textContent)[1]; });
+  await p.waitForTimeout(2500); pruef("ruhiges Blatt: keine Aufnahme ohne Knopf, kein Schalter „Automatisch“", await stapel() === 0 && !(await p.$('[data-k="auto"]')), await stapel());
+  await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 1$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 });
+  await p.waitForSelector(".sc-rahmen polygon[hidden]", { state: "attached", timeout: 30000 }); await p.waitForSelector(".sc-rahmen polygon:not([hidden])", { state: "attached", timeout: 20000 });
+  await p.waitForTimeout(2500); pruef("nächstes Blatt: weiter keine Aufnahme ohne Knopf", await stapel() === 1, await stapel());
+  await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 2$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 }).catch(() => {});
+  pruef("zwei Blätter per Knopf aufgenommen", await stapel() === 2, await stapel()); await p.screenshot({ path: AUS + "/2-serie.png" });
   await p.click('[data-k="fertig"]'); await p.waitForFunction(() => document.querySelectorAll(".sc-kachel img").length >= 2 && !document.querySelector(".sc-dreh"), null, { timeout: 60000 }); await p.screenshot({ path: AUS + "/3-seiten.png" });
   pruef("keine Warnung an den Seiten", (await p.$$(".sc-kachel em")).length === 0, await p.$$eval(".sc-kachel em", (l) => l.map((e) => e.textContent)));
   await p.click(".sc-kachel"); await p.waitForSelector(".sc-gross img"); await p.screenshot({ path: AUS + "/4-seite.png" });
   await p.click('[data-a="ecken"]'); await p.waitForSelector(".ks-ecke"); const e = await (await p.$(".ks-ecke")).boundingBox(); await p.mouse.move(e.x + 22, e.y + 22); await p.mouse.down(); await p.mouse.move(e.x + 24, e.y + 25); await p.screenshot({ path: AUS + "/5-ecken.png" }); await p.mouse.up();
   await p.click('[data-k="ok"]'); await p.waitForFunction(() => !document.querySelector(".sc-dreh"), null, { timeout: 60000 });
+  // Mülleimer in der Übersicht: dritte Seite aufnehmen und nur diese löschen
+  await p.click('[data-k="mehr"]'); await p.waitForSelector(".sc-ausloeser"); await p.waitForTimeout(1500); await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 3$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 }); await p.click('[data-k="fertig"]');
+  await p.waitForFunction(() => document.querySelectorAll(".sc-kachel img").length === 3 && !document.querySelector(".sc-dreh"), null, { timeout: 60000 }); const bilderDa = () => p.$$eval(".sc-kachel img", (l) => l.map((x) => x.src)), alle3 = await bilderDa(); await p.screenshot({ path: AUS + "/3b-muelleimer.png" });
+  await p.click('[data-weg="2"]'); await p.waitForSelector("#dlg2[open]"); await p.click("#dlg2 [data-zu]"); await p.waitForTimeout(300); pruef("Mülleimer, abgebrochen: alle Seiten noch da", (await bilderDa()).length === 3);
+  await p.click('[data-weg="2"]'); await p.click("#dlg2 button[type=submit]"); await p.waitForTimeout(400); pruef("Mülleimer löscht nur die gewählte Seite", JSON.stringify(await bilderDa()) === JSON.stringify(alle3.slice(0, 2)), [alle3.length, (await bilderDa()).length]);
+  await p.click('[data-k="mehr"]'); await p.waitForSelector(".sc-ausloeser"); await p.waitForTimeout(1500); pruef("„+ Seite“ öffnet die Kamera, nimmt aber nichts auf", await stapel() === 2, await stapel()); await p.click('[data-k="fertig"]'); await p.waitForSelector(".sc-kachel");
+  await p.click(".sc-kachel"); await p.click('[data-k="neu"]'); await p.waitForSelector(".sc-ausloeser"); await p.waitForTimeout(1500); pruef("„Neu aufnehmen“ öffnet die Kamera, nimmt aber nichts auf", await stapel() === 2, await stapel()); await p.click('[data-k="zu"]'); await p.waitForSelector(".sc-kachel");
   await p.goBack(); await p.waitForTimeout(400); pruef("Zurück-Geste verwirft nichts ohne Rückfrage", await p.isVisible("#dlg2[open]"), await p.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.id)));
   await p.click("#dlg2 [data-zu]"); await p.waitForTimeout(300); pruef("Seiten nach Abbrechen noch da", (await p.$$(".sc-kachel")).length === 2);
   await p.click('[data-k="weiter"]'); await p.waitForSelector("#pform", { timeout: 90000 }); await p.waitForTimeout(400); await p.screenshot({ path: AUS + "/6-bestaetigen.png" });

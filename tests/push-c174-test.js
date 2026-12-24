@@ -75,12 +75,15 @@ const http = 'http://localhost:8780/';
 
   // 2. Kalender: Kennungen, kein Ersatz über Power Automate, Hinweis beim Zuruf
   await p.goto(http + 'kalender/#aufgaben'); await p.waitForSelector('#zuruf-neu', { timeout: 10000 });
+  // alle Hinweise mitschreiben: Beim ersten Öffnen im Monat ersetzt „Monatliche Sicherung“ sonst zufällig den geprüften Text
+  await p.evaluate(() => { window.__hinweise = []; new MutationObserver(() => __hinweise.push(document.querySelector('#meldung').textContent)).observe(document.querySelector('#meldung'), { childList: true, characterData: true, subtree: true }); });
+  const hinweise = () => p.evaluate(() => __hinweise.join(' | '));
   const meldungsdateien = () => k.dateien.filter((u) => /Meldungen\//.test(u)).length;
-  const zuruf = async (text) => { k.anfragen.length = 0; await p.click('#zuruf-neu'); await p.fill('#z-text', text); await p.click('#zform button[type=submit]'); await k.warte(() => k.anfragen.some((a) => a.pfad === '/senden')); await p.waitForTimeout(300); return k.anfragen.find((a) => a.pfad === '/senden')?.body; };
+  const zuruf = async (text) => { k.anfragen.length = 0; await p.evaluate(() => { __hinweise.length = 0; }); await p.click('#zuruf-neu'); await p.fill('#z-text', text); await p.click('#zform button[type=submit]'); await k.warte(() => k.anfragen.some((a) => a.pfad === '/senden')); await p.waitForTimeout(300); return k.anfragen.find((a) => a.pfad === '/senden')?.body; };
   let z = await zuruf('Paket abholen');
-  pruef('Zuruf trägt die Kennung, normaler Hinweis', z?.art === 'meldung.zuruf' && z.an.join() === 'Jana' && /Zuruf an Jana gesendet/.test(await p.textContent('#meldung')), z);
+  pruef('Zuruf trägt die Kennung, normaler Hinweis', z?.art === 'meldung.zuruf' && z.an.join() === 'Jana' && /Zuruf an Jana gesendet/.test(await hinweise()), { z, m: await hinweise() });
   k.sendeAntwort = { ok: 0, geraete: 0, stumm: ['Jana'] }; await zuruf('Brot mitbringen');
-  pruef('Jana hat Zurufe abgeschaltet: Absender sieht es, keine Datei für Power Automate', /Jana hat Zuruf-Mitteilungen/.test(await p.textContent('#meldung')) && !meldungsdateien(), await p.textContent('#meldung'));
+  pruef('Jana hat Zurufe abgeschaltet: Absender sieht es, keine Datei für Power Automate', /Jana hat Zuruf-Mitteilungen/.test(await hinweise()) && !meldungsdateien(), await hinweise());
   k.sendeAntwort = { ok: 0, geraete: 0, stumm: [] }; await zuruf('Ohne Gerät'); await k.warte(meldungsdateien, 2000);
   pruef('Kein Gerät angemeldet: weiter über Power Automate', meldungsdateien() === 1, k.dateien.slice(-3));
   const arten = await p.evaluate(() => {

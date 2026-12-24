@@ -3,6 +3,7 @@
    2. Zurück-Geste (Android): Ebene höher statt letzte Maske – offenes Blatt schließen, im Modul zur Startseite.
    3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
    4. Tastatur: Eingaben in der unteren Leiste rücken über die Bildschirmtastatur (C122).
+   5. Hinweisfeld: Fehlt eine Pflichtangabe, steht der Grund im offenen Blatt direkt über den Knöpfen.
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
 (function () {
   "use strict";
@@ -260,6 +261,48 @@
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
   }
   window.RB_DIKTAT = { ausstatten: ausstatten };
+
+  /* ---------- 5. Hinweisfeld bei fehlenden Pflichtangaben ----------
+     Die Meldungszeile der Module (#meldung) liegt hinter einem offenen Blatt und ist dort nicht zu sehen. Jede
+     Fehlermeldung bei offenem Blatt erscheint deshalb zusätzlich im Blatt, fest über den Knöpfen, und bleibt stehen,
+     bis etwas geändert wird. Setzt das Modul dabei den Cursor in ein Feld, wird dieses Feld rot umrandet.
+     Direkt aufrufbar: RB_HINWEIS("Text", feld). */
+  (function () {
+    var stil = document.createElement("style");
+    stil.textContent = ".rb-pflicht{flex:none;display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 16px;background:#b3261e;color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:left;overflow-wrap:anywhere}" +
+      ".rb-pflicht::before{content:'!';flex:none;width:20px;height:20px;border-radius:50%;background:#fff;color:#b3261e;font-weight:800;line-height:20px;text-align:center}" +
+      ".rb-pflicht.lose{border-radius:12px;margin:10px 0}" +
+      ".rb-fehlt{outline:2px solid #d93025!important;outline-offset:2px;border-radius:6px}" +
+      "dialog:has(.rb-pflicht) .blatt-meldung{display:none}";
+    document.head.appendChild(stil);
+    var fokus = null, fokusZeit = 0;
+    document.addEventListener("focusin", function (e) { fokus = e.target; fokusZeit = performance.now(); });
+    function oberstes() { var d = document.querySelectorAll("dialog[open]"); return d[d.length - 1] || null; }
+    function weg(dlg) {
+      Array.prototype.forEach.call(dlg.querySelectorAll(".rb-pflicht"), function (x) { x.remove(); });
+      Array.prototype.forEach.call(dlg.querySelectorAll(".rb-fehlt"), function (x) { x.classList.remove("rb-fehlt"); x.removeAttribute("aria-invalid"); });
+    }
+    function zeigen(text, feld) {
+      var dlg = oberstes(); if (!dlg || !text) return false;
+      weg(dlg);
+      var h = document.createElement("p"); h.className = "rb-pflicht"; h.setAttribute("role", "alert"); h.textContent = text;
+      var leiste = dlg.querySelector(".blatt-leiste, .sc-unten, .rb-leiste");
+      if (leiste) { if (!leiste.classList.contains("blatt-leiste")) h.classList.add("lose"); leiste.parentNode.insertBefore(h, leiste); } else { h.classList.add("lose"); dlg.appendChild(h); }
+      if (feld && dlg.contains(feld)) { feld.classList.add("rb-fehlt"); if (/^(INPUT|TEXTAREA|SELECT)$/.test(feld.tagName)) feld.setAttribute("aria-invalid", "true"); feld.scrollIntoView({ block: "center" }); }
+      return true;
+    }
+    // Geändert oder neu abgeschickt: alter Hinweis ist überholt
+    ["input", "change", "submit"].forEach(function (art) { document.addEventListener(art, function (e) { var d = e.target.closest && e.target.closest("dialog"); if (d) weg(d); }, true); });
+    document.addEventListener("click", function (e) { var k = e.target.closest && e.target.closest("dialog button"); if (k) weg(k.closest("dialog")); }, true);
+    function beobachten() {
+      var m = document.getElementById("meldung"); if (!m) return;
+      new MutationObserver(function () {
+        if (m.classList.contains("fehler") && m.classList.contains("an")) zeigen(m.textContent, performance.now() - fokusZeit < 60 ? fokus : null);
+      }).observe(m, { childList: true });   // jede neue Meldung setzt den Text; das Ausblenden ändert nur die Klasse
+    }
+    if (document.body) beobachten(); else document.addEventListener("DOMContentLoaded", beobachten);
+    window.RB_HINWEIS = zeigen;
+  })();
 
   // Im Modul: Zurück auf oberster Ebene führt zur Startseite (auch wenn das Modul direkt geöffnet wurde)
   if (!istHub && !(history.state && history.state.rbEbene)) {

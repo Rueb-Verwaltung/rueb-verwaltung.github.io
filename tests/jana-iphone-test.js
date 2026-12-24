@@ -50,7 +50,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   await p.click('#zuruf-neu'); await p.waitForTimeout(300);
   await p.screenshot({ path: '/tmp/jana2-2-zuruf.png' });
   await p.click('#zform .primaer'); await p.waitForTimeout(200);
-  console.log('4 Leer abgelehnt:', await p.innerText('#z-fehler'));
+  console.log('4 Leer abgelehnt:', await p.innerText('dialog[open] .rb-pflicht'));
   await p.fill('#z-text', 'Bitte Müll rausbringen'); await p.click('#zform .primaer'); await p.waitForTimeout(1500);
   const z = kal.aufgaben.find((a) => a.zuruf);
   console.log('5 Zuruf gespeichert:', JSON.stringify({ titel: z?.titel, person: z?.person, von: z?.von }), '| Meldung:', meldungen.map((m) => `${m.an} ← ${m.von}: ${m.text}`));
