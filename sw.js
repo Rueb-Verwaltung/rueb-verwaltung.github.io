@@ -6,7 +6,9 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("start-") && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => { 
   if (TEILEN.passt(e.request)) { e.respondWith(TEILEN.annehmen(e.request)); return; }
-  if (e.request.method === "GET" && new URL(e.request.url).origin === self.location.origin) SCHNELL.antworten(e, CACHE);
+  const u = new URL(e.request.url);
+  if (u.pathname.startsWith("/passwoerter/")) return;   // Passwörter: strenge Seite, immer direkt aus dem Netz
+  if (e.request.method === "GET" && u.origin === self.location.origin) SCHNELL.antworten(e, CACHE);
 });
 
 // Push: Nachricht vom Rüb-Push-Worker anzeigen (iPhone verlangt, dass jede Push-Nachricht sichtbar wird)
