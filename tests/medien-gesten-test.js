@@ -51,10 +51,11 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     await zurueck(); pruef('Zurück-Geste: ein Ordner höher', await titel() === 'Ganzes OneDrive', await titel());
     await p.click('.med [data-zu]'); await p.waitForTimeout(350); pruef('Pfeil: ein Ordner höher', await titel() === 'Medien');
     await zurueck(); pruef('Zurück-Geste: Medien zu, App bleibt auf der Startseite', await p.locator('.med').count() === 0 && new URL(p.url()).pathname === '/' && !p.url().includes('#medien'), p.url());
-    await p.click('a.modul[href="#erinnerungen"]'); await p.waitForSelector('.eri [data-ordner="O"]'); await p.click('.eri [data-ordner="O"]'); await p.waitForSelector('.eri [data-i="0"]');
+    await p.click('a.modul[href="#medien"]'); await p.click('[data-bereich="#erinnerungen"]'); await p.waitForSelector('.eri [data-ordner="O"]'); await p.click('.eri [data-ordner="O"]'); await p.waitForSelector('.eri [data-i="0"]');
     await zurueck(); pruef('Erinnerungen: Zurück eine Ebene höher', await p.innerText('.eri h2') === 'Erinnerungen' && await p.locator('.eri [data-ordner="O"]').count() === 1);
-    await zurueck(); pruef('Erinnerungen: dann zu', await p.locator('.eri').count() === 0);
-    await p.click('a.modul[href="#musik"]'); await p.waitForSelector('.mu'); await zurueck(); pruef('Musik: Zurück schließt', await p.locator('.mu').count() === 0);
+    await zurueck(); pruef('Erinnerungen: dann zurück in Medien', await p.locator('.eri').count() === 0 && await titel() === 'Medien');
+    await p.click('[data-bereich="#musik"]'); await p.waitForSelector('.mu'); await zurueck(); pruef('Musik: Zurück schließt', await p.locator('.mu').count() === 0 && await titel() === 'Medien');
+    await zurueck(); pruef('Medien: dann zu', await p.locator('.med').count() === 0);
     pruef('Kein seitliches Überlaufen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); pruef('Keine Fehler', errs.length === 0, errs);
     await ctx.close();
   }));

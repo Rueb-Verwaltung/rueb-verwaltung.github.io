@@ -468,7 +468,7 @@
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
     '<p class="rb-hinweis">Beispiele: „Termin übermorgen Friseur 17 Uhr“ · „Wir brauchen Milch und Eier“ · „Morgen Steuerberater anrufen“ · „Was steht heute an?“ · „Öffne Real Cash“ · „Hilfe“ zeigt alle Befehle</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
-  function einbauen() { document.body.appendChild(knopf); document.body.appendChild(dlg); }
+  function einbauen() { (document.getElementById("suche-feld") || document.body).appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);
 
   var feld = function () { return dlg.querySelector("#rb-text"); };

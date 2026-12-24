@@ -45,7 +45,7 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const unten = async (n, sel, menue = '.nav') => {
       const f = await kasten(sel), m = await kasten(menue), mik = await kasten('#rb-mikro');
       pr(`${name} · ${n}: Suche unten über dem Menü`, f && f.y > H * 0.6 && f.y + f.height <= m.y + 1, { f, m, H });
-      pr(`${name} · ${n}: Mikrofon verdeckt nichts`, !mik || mik.y + mik.height <= f.y, { mik, f });
+      pr(`${name} · ${n}: Mikrofon verdeckt nichts`, !mik || mik.y + mik.height <= f.y || mik.x >= f.x + f.width, { mik, f });
       pr(`${name} · ${n}: kein Querscrollen`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     };
     const tippen = async (n, sel) => {   // Tastatur auf, Leiste sitzt darüber, Tastatur zu
@@ -59,13 +59,15 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
 
     // 1. Startseite: Suche im Menü
     await auf(''); await bild('start');
-    pr(`${name} · Start: Suchfeld erst nach Antippen`, !(await p.isVisible('#suche')) && await p.isVisible('#suche-auf'));
-    await p.click('#suche-auf'); pr(`${name} · Start: Feld sofort aktiv`, await p.evaluate(() => document.activeElement.id === 'suche'));
+    pr(`${name} · Start: Suchfeld immer da, kein Knopf „Suche“ oder „Fertig“ (C183)`, await p.isVisible('#suche') && !(await p.locator('#suche-auf, #suche-zu').count()));
+    
     await unten('Start', '#suche', '.reiter'); await tippen('Start', '#suche');
     await p.fill('#suche', 'Zahn'); await p.waitForTimeout(500); pr(`${name} · Start: Treffer statt Kacheln`, await p.isVisible('#treffer') && !(await p.isVisible('.module'))); await bild('start-treffer');
-    await p.click('#suche-zu'); await p.waitForTimeout(400);
-    pr(`${name} · Start: Fertig leert und schließt`, !(await p.isVisible('#suche')) && await p.isVisible('.module') && !(await p.isVisible('#treffer')) && await p.inputValue('#suche') === '');
-    await p.click('.reiter [data-ansicht="ki"]'); await p.click('#suche-auf'); await p.fill('#suche', 'Zahn'); await p.waitForTimeout(500);
+    await p.press('#suche', 'Enter'); await p.waitForTimeout(200);
+    pr(`${name} · Start: Enter schließt die Tastatur, Treffer bleiben`, await p.isVisible('#treffer') && await p.evaluate(() => document.activeElement.id !== 'suche'));
+    await p.fill('#suche', ''); await p.waitForTimeout(400);
+    pr(`${name} · Start: Leeres Feld beendet die Suche`, await p.isVisible('.module') && !(await p.isVisible('#treffer')) && await p.inputValue('#suche') === '');
+    await p.click('.reiter [data-ansicht="ki"]'); await p.fill('#suche', 'Zahn'); await p.waitForTimeout(500);
     pr(`${name} · Start: Suche auch aus KI, nur Treffer sichtbar`, await p.isVisible('#treffer') && !(await p.isVisible('#ki')));
     await p.click('.reiter [data-ansicht="heute"]'); await p.waitForTimeout(400); pr(`${name} · Start: Heute beendet die Suche`, !(await p.isVisible('#treffer')) && await p.isVisible('.module'));
 

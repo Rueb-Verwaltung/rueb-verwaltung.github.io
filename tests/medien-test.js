@@ -38,7 +38,7 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(1000);
   await p.click('a.modul[href="#medien"]'); await da('[data-ordner="root"]');
   let t = await p.innerText('.med');
-  pruef('Einstieg: nur vorhandene Quellen, OneDrive und Gerät', /Musik[\s\S]*Erinnerungen[\s\S]*Ganzes OneDrive[\s\S]*Datei vom Gerät/.test(t) && !/Filme|Serien/.test(t), t);
+  pruef('Einstieg: nur vorhandene Quellen, OneDrive und Gerät', /Erinnerungen[\s\S]*Musik[\s\S]*Ganzes OneDrive[\s\S]*Datei vom Gerät/.test(t) && !/Filme|Serien/.test(t), t);
   await p.click('[data-ordner="root"]'); await da('[data-ordner="MIX"]');
   pruef('PRIVAT-Ordner unsichtbar', !/privat/i.test(await p.innerText('.med')));
   await p.click('[data-ordner="MIX"]'); await da('[data-ton]');

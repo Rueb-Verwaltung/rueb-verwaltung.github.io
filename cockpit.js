@@ -155,7 +155,7 @@ function zeileLink(e) {
   </a>`;
 }
 /* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
-   „Heute“ zeigt nur fällige Wiedervorlagen, „KI“ den ganzen Plan. Alles ist klappbar und startet zugeklappt;
+   Nur unter „KI“, nicht mehr auf „Heute“ (C181). Alles ist klappbar und startet zugeklappt;
    was offen war, merkt sich das Gerät (C140). */
 const klapp = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] ? " open" : ""}`;
 // Tagesliste (C151): startet offen, damit nichts Fälliges übersehen wird; die Anzahl steht auch zugeklappt da
@@ -166,14 +166,13 @@ document.addEventListener("toggle", (e) => {
   LS.set("klapp", { ...LS.get("klapp", {}), [k]: e.target.open });
 }, true);
 const WER_TEXT = { Sie: "Ihre Schritte", Entscheidung: "Zu entscheiden", Claude: "Baut Claude" };
-function ausbauHtml(a, nurFaellig) {
+function ausbauHtml(a) {
   if (!a) return "";
   const h = heute(), offen = a.punkte.filter((p) => p.status !== "erledigt");
   if (!offen.length) return "";
   const faellig = offen.filter((p) => p.wiedervorlage && p.wiedervorlage <= h);
   const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.modul || p.art ? `<span>${[p.modul, p.art].filter(Boolean).map((c) => `<span class="ab-chip">${esc(c)}</span>`).join("")}</span>` : ""}${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
   const gruppe = (w) => { const l = offen.filter((p) => (WER_TEXT[p.wer] ? p.wer : "Sie") === w); return l.length ? `<details class="ab-gruppe" ${klapp("ausbau-" + w)}><summary>${WER_TEXT[w]} <span>${l.length}</span></summary><ol>${l.map(punkt).join("")}</ol></details>` : ""; };
-  if (nurFaellig) return faellig.length ? `<details class="gruppe ausbau g-ausbau" ${klapp("ausbau-heute")}><summary>Ausbauplan · jetzt dran <span>${faellig.length}</span></summary><ol>${faellig.map(punkt).join("")}</ol></details>` : "";
   return `<details class="ausbau" ${klapp("ausbau")}><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
     ${a.naechste ? `<p class="ab-naechste"><b>Nächster Schritt:</b> ${esc(a.naechste)}</p>` : ""}
     ${faellig.length ? `<details class="ab-gruppe" ${klapp("ausbau-dran")}><summary>Jetzt dran <span>${faellig.length}</span></summary><ol>${faellig.map(punkt).join("")}</ol></details>` : ""}
@@ -354,17 +353,13 @@ async function suchen(q) {
     zeigen([...lokal, ...mails, ...dateien], false);
   } catch (e) { if (lauf === suchLauf) ziel.innerHTML = `<p class="fehler">Suche nicht möglich: ${esc(e.message || e)}</p>`; }
 }
-// Suche unten im Menü (C122): Antippen öffnet das Feld mit Tastatur, „Fertig“ oder ein anderer Reiter schließt und leert es
-function sucheZeigen(an) {
-  const kasten = $("#suche-feld"), feld = $("#suche"), knopf = $("#suche-auf");
-  kasten.hidden = !an; knopf.setAttribute("aria-expanded", String(an));
-  if (an) { feld.focus(); return; }
+// Suchfeld steht immer unten über dem Menü (C183). Enter bestätigt und schließt die Tastatur; Feld leeren oder ein Reiter beendet die Suche
+function sucheBeenden() {
+  const feld = $("#suche");
   clearTimeout(suchen.t); feld.value = ""; feld.blur(); suchen("");
 }
-document.getElementById("suche-auf")?.addEventListener("click", () => sucheZeigen($("#suche-feld").hidden));
-document.getElementById("suche-zu")?.addEventListener("click", () => sucheZeigen(false));
-document.getElementById("suche")?.addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-document.querySelectorAll(".reiter a").forEach((a) => a.addEventListener("click", () => { if (!$("#suche-feld").hidden) sucheZeigen(false); }));
+$("#suche").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(suchen.t); suchen(e.target.value); e.target.blur(); } });
+document.querySelectorAll(".reiter a").forEach((a) => a.addEventListener("click", sucheBeenden));
 document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeout(suchen.t); suchen.t = setTimeout(() => suchen(e.target.value), 300); });
 
 /* ---------- Favoriten und Mehr ---------- */
@@ -372,7 +367,7 @@ const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
-  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
+  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "https://vault.bitwarden.eu/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
 ];
 // Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
 const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
@@ -380,7 +375,7 @@ const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "k
 const favoriten = () => [...new Set(LS.get("favoriten", FAV_STANDARD[person()] || ["sprechen", "aufgaben", "listen", "post", "karten"]).map((k) => (k === "scans" ? "post" : k)))];
 function favoritenRender() {
   const f = favoriten();
-  $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([, t, u]) => `<a href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
+  $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
 // Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
 const PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
@@ -390,6 +385,68 @@ function ueberallAbmelden() {
     if (PRAEFIXE.some((p) => k.startsWith(p)) && /\.(token|konto|pkce)$/.test(k)) localStorage.removeItem(k);
   }
   location.replace(location.pathname + "#heute"); location.reload();
+}
+/* ---------- Module und Favoriten durch Festhalten verschieben (C180) ----------
+   Reihenfolge gilt je Gerät. Kurz tippen öffnet, wischen scrollt wie bisher; erst nach HALTEN ms ohne Bewegung
+   wird verschoben. Umgehängt werden nur die Nachbarn, nie das gehaltene Element: sonst bricht die Berührung ab. */
+const HALTEN = 400;
+function ziehbar(kasten, sel, fertig) {
+  let el = null, an = false, uhr = 0, bild = 0, x = 0, y = 0, x0 = 0, y0 = 0, gx = 0, gy = 0, klickSperre = 0;
+  const alle = () => [...kasten.querySelectorAll(sel)], quer = () => getComputedStyle(kasten).display === "flex";
+  const platz = () => { el.style.transform = ""; const r = el.getBoundingClientRect(); el.style.transform = `translate(${x - gx - r.left}px, ${quer() ? 0 : y - gy - r.top}px) scale(1.04)`; };
+  const einordnen = () => {
+    const l = alle(), i = l.indexOf(el), r = l.map((e) => e.getBoundingClientRect());
+    let j = i;
+    if (quer()) { while (j < l.length - 1 && x > (r[j + 1].left + r[j + 1].right) / 2) j++; while (j === i && j > 0 && x < (r[j - 1].left + r[j - 1].right) / 2) { j--; break; } }
+    else { const k = r.findIndex((q, n) => n !== i && x >= q.left && x <= q.right && y >= q.top && y <= q.bottom); if (k >= 0) j = k; }
+    if (j > i) l.slice(i + 1, j + 1).forEach((e) => el.before(e));
+    else if (j < i) l.slice(j, i).reverse().forEach((e) => el.after(e));
+  };
+  // Am Rand mitscrollen: Favoriten seitlich, Module mit der Seite
+  const lauf = () => {
+    if (!an) return;
+    if (quer()) { const k = kasten.getBoundingClientRect(); if (x < k.left + 36) kasten.scrollLeft -= 6; else if (x > k.right - 36) kasten.scrollLeft += 6; }
+    else { const unten = innerHeight - ($("#unten")?.offsetHeight || 0); if (y < 70) scrollBy(0, -7); else if (y > unten - 40) scrollBy(0, 7); }
+    einordnen(); platz();
+    bild = requestAnimationFrame(lauf);
+  };
+  const ende = (sichern) => {
+    clearTimeout(uhr); cancelAnimationFrame(bild);
+    if (an) {
+      el.style.transform = ""; el.classList.remove("gezogen"); kasten.classList.remove("ordnen");
+      klickSperre = Date.now() + 400;   // Loslassen darf das Modul nicht öffnen
+      if (sichern) fertig(alle());
+    }
+    an = false; el = null;
+  };
+  kasten.addEventListener("pointerdown", (e) => {
+    if (el || !e.isPrimary || e.button) return;
+    const z = e.target.closest(sel); if (!z) return;
+    el = z; x = x0 = e.clientX; y = y0 = e.clientY;
+    uhr = setTimeout(() => {
+      const r = el.getBoundingClientRect(); gx = x0 - r.left; gy = y0 - r.top; an = true;
+      el.classList.add("gezogen"); kasten.classList.add("ordnen"); navigator.vibrate?.(15);
+      lauf();
+    }, HALTEN);
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!el || !e.isPrimary) return;
+    x = e.clientX; y = e.clientY;
+    if (!an && Math.hypot(x - x0, y - y0) > 8) ende(false);   // wischen, nicht halten
+  });
+  document.addEventListener("pointerup", (e) => { if (el && e.isPrimary) ende(true); });
+  document.addEventListener("pointercancel", (e) => { if (el && e.isPrimary) ende(true); });
+  kasten.addEventListener("touchmove", (e) => { if (an) e.preventDefault(); }, { passive: false });
+  kasten.addEventListener("contextmenu", (e) => { if (el || Date.now() < klickSperre) e.preventDefault(); });   // Link-Menü des Handys; Rechtsklick am PC bleibt
+  kasten.addEventListener("dragstart", (e) => e.preventDefault());
+  kasten.addEventListener("click", (e) => { if (Date.now() < klickSperre) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+{
+  const kasten = $(".module"), schluessel = (a) => a.getAttribute("href"), reihe = LS.get("modulReihe", []);
+  const rang = (a) => { const i = reihe.indexOf(schluessel(a)); return i < 0 ? reihe.length : i; };   // neue Module hinten
+  if (reihe.length) kasten.append(...[...kasten.querySelectorAll("a.modul")].sort((a, b) => rang(a) - rang(b)));
+  ziehbar(kasten, "a.modul", (l) => LS.set("modulReihe", l.map(schluessel)));
+  ziehbar($("#favoriten"), "a", (l) => LS.set("favoriten", l.map((a) => a.dataset.fav)));
 }
 // Favoriten wählen und sortieren: gewählte oben in ihrer Reihenfolge, mit Pfeilen verschiebbar
 function favWahlRender() {
@@ -419,7 +476,7 @@ function mehrRender() {
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     ${window.RB_SCHNELL ? schnellKarte() : ""}
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
-    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen.</p>
+    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen. Zum Verschieben dort festhalten und ziehen.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Darstellung</h2><p>Gilt für die Startseite und alle Module auf diesem Gerät.</p>
@@ -609,7 +666,7 @@ function render(module) {
   if (kal) kal.eintraege = kal.eintraege.filter((e) => !zurufIds.has(e.id));
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
-  let html = ausbauHtml(ausbau, true);
+  let html = "";
   if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
   let leer = true;
   for (const k of ["ueber", "heute", "morgen"]) {
@@ -623,8 +680,6 @@ function render(module) {
   if (leer) html += `<p class="leise">${module.length ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const danach = g.woche.length + g.spaeter.length;
   if (danach) html += `<p class="leise"><a href="kalender/#kalender">${danach} weitere in den nächsten 14 Tagen</a></p>`;
-  const alt = (m) => Date.now() - new Date(m.stand) > 2 * 864e5;
-  html += `<p class="stand">${module.map((m) => `<span class="${alt(m) ? "alt" : ""}">${esc(m.name)}: Stand ${esc(zeitDe(m.stand))}${alt(m) ? " – bitte Modul öffnen" : ""}</span>`).join("")}</p>`;
   AUSBAU = ausbau;
   if (document.body.classList.contains("ansicht-ki")) kiRender();
   ziel.innerHTML = html;
@@ -641,6 +696,32 @@ function render(module) {
   }));
   postZaehlen();
 }
+/* ---------- Version und Stand der gesamten App, oben rechts (C179) ----------
+   Ohne Pflege von Hand: Version = Summe aller ?v= auf der Startseite und den Modulseiten (steigt mit jeder Änderung,
+   LIVEBETRIEB.md Regel 4), Stand = jüngste Veröffentlichung davon. Die Startseite zählt so, wie sie gerade läuft.
+   Ohne Netz bleibt der zuletzt ermittelte Wert stehen. */
+const APP_SEITEN = ["kalender/", "scan-eingang/", "realcash/", "familie/"];
+const versionSumme = (doc) => [...doc.querySelectorAll("script[src], link[rel=stylesheet][href]")]
+  .reduce((n, e) => n + Number((e.getAttribute("src") || e.getAttribute("href")).match(/[?&]v=(\d+)/)?.[1] || 0), 0);
+function appStandZeigen() {
+  const a = LS.get("appStand", null);
+  if (a) $("#app-stand").innerHTML = `<span>Version ${esc(a.version)}</span><span>Stand ${esc(zeitDe(a.stand))}</span>`;
+}
+async function appStandLaden() {
+  appStandZeigen();
+  try {
+    const seiten = await Promise.all(APP_SEITEN.map(async (s) => {
+      const r = await fetch("/" + s, { cache: "no-cache" });
+      if (!r.ok) throw new Error(s);
+      return { v: versionSumme(new DOMParser().parseFromString(await r.text(), "text/html")), zeit: Date.parse(r.headers.get("last-modified")) || 0 };
+    }));
+    LS.set("appStand", { version: seiten.reduce((n, s) => n + s.v, versionSumme(document)),
+      stand: new Date(Math.max(Date.parse(document.lastModified) || 0, ...seiten.map((s) => s.zeit))).toISOString() });
+    appStandZeigen();
+  } catch { /* offline: letzter Wert bleibt */ }
+}
+appStandLaden();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) appStandLaden(); });
 // Ungelesene Mails (Posteingang) – nutzt die Anmeldung des Scan-Eingangs, falls vorhanden
 async function postZaehlen() {
   const ziel = $("#post-info");
