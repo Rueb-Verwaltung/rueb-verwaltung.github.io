@@ -44,7 +44,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
   await p.screenshot({ path: path.join(os.tmpdir(), 'c193-monat.png') });
   // C199: Sollbeträge neben Monat und Jahr
   const kopf = () => p.evaluate(() => [...document.querySelectorAll('.k-soll span')].map((s) => s.innerText.replace(/\s+/g, ' ')));
-  const sollKopf = (n) => [['Gesamt', 0], ['Jahr', 3], ['Monat', 2]].map(([t, i]) => flach(`${t} ${f(kt.werte[n][i])}`));
+  const sollKopf = (n) => [['Gesamt', 1], ['Jahr', 3], ['Monat', 2]].map(([t, i]) => flach(`${t} ${f(kt.werte[n][i])}`));
   pruef('Kopf: Gesamt, Jahr, Monat für heute', JSON.stringify(await kopf()) === JSON.stringify(sollKopf(0)), [await kopf(), sollKopf(0)]);
   await p.evaluate(() => { A.tag = plusTage(heute(), 4); A.monat = A.tag.slice(0, 7); render(); });
   pruef('Kopf folgt dem gewählten Tag', JSON.stringify(await kopf()) === JSON.stringify(sollKopf(4)), [await kopf(), sollKopf(4)]);
