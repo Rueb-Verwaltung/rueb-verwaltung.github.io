@@ -6,7 +6,7 @@
      POST /abo      { person, abo }            Gerät anmelden (abo = PushSubscription.toJSON())
      POST /abo/weg  { endpoint }               Gerät abmelden
      POST /senden   { an:[...], titel, text, link }   sofort senden
-     POST /plan     { eintraege:[{ id, zeit, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
+     POST /plan     { eintraege:[{ id, zeit, beginn?, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
      GET  /status                              Anzahl Geräte je Person
    Zeitgesteuert (cron alle 5 Minuten): fällige Erinnerungen aus dem Plan senden.
 
@@ -101,7 +101,8 @@ export async function faelligeSenden(env, jetzt = Date.now()) {
     const t = Date.parse(e.zeit), merk = e.id + "@" + e.zeit;
     if (!(t <= jetzt) || plan.gesendet[merk]) continue;
     plan.gesendet[merk] = jetzt;
-    if (jetzt - t > NACHLAUF_MS) continue;
+    // Kurzfristig angelegt: Erinnerungszeit schon vorbei, Beginn aber noch nicht (oder gerade erst) – sofort erinnern
+    if (jetzt - Math.max(t, Date.parse(e.beginn) || 0) > NACHLAUF_MS) continue;
     await senden(env, e.an, { titel: e.titel, text: e.text || "", link: e.link || HERKUNFT + "/kalender/", tag: e.id });
     n++;
   }
@@ -150,7 +151,7 @@ export default {
     if (pfad === "/plan" && req.method === "POST") {
       const alt = (await env.PUSH.get("plan", "json")) || { gesendet: {} };
       const eintraege = (Array.isArray(j.eintraege) ? j.eintraege : []).slice(0, 500).filter((e) => e && e.id && !isNaN(Date.parse(e.zeit)))
-        .map((e) => ({ id: kurz(e.id, 80), zeit: new Date(e.zeit).toISOString(), titel: kurz(e.titel, 120), text: kurz(e.text, 300), link: String(e.link || "").startsWith(HERKUNFT) ? e.link : HERKUNFT + "/kalender/", an: empfaenger(e.an) }));
+        .map((e) => ({ id: kurz(e.id, 80), zeit: new Date(e.zeit).toISOString(), beginn: isNaN(Date.parse(e.beginn)) ? undefined : new Date(e.beginn).toISOString(), titel: kurz(e.titel, 120), text: kurz(e.text, 300), link: String(e.link || "").startsWith(HERKUNFT) ? e.link : HERKUNFT + "/kalender/", an: empfaenger(e.an) }));
       await env.PUSH.put("plan", JSON.stringify({ eintraege, gesendet: alt.gesendet || {}, stand: new Date().toISOString() }));
       return antwort(req, { ok: true, eintraege: eintraege.length });
     }

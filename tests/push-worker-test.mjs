@@ -73,6 +73,16 @@ pruef("Plan: nur die fällige Erinnerung, nur an Jana, kein zweites Mal", n1 ===
 await anfrage("/plan", { eintraege: [{ id: "t1", zeit: new Date(jetzt - 60e3).toISOString(), titel: "10:00 · Zahnarzt", an: ["Jana"] }] });
 gesendet.length = 0; await W.faelligeSenden(env, jetzt + 120e3);
 pruef("Neuer Plan vom Kalender: bereits gesendete Erinnerung bleibt gesendet", gesendet.length === 0, gesendet);
+// Kurzfristig angelegt (24.12.2026): Standard „30 Min. vorher“ liegt schon in der Vergangenheit
+const iso = (ms) => new Date(jetzt + ms).toISOString();
+await anfrage("/plan", { eintraege: [
+  { id: "kurz", zeit: iso(-30 * 60e3), beginn: iso(-44e3), titel: "gerade begonnen", an: ["Jana"] },
+  { id: "bald", zeit: iso(-25 * 60e3), beginn: iso(5 * 60e3), titel: "beginnt gleich", an: ["Jana"] },
+  { id: "alt", zeit: iso(-90 * 60e3), beginn: iso(-60 * 60e3), titel: "lange vorbei", an: ["Jana"] },
+  { id: "kaputt", zeit: iso(-90 * 60e3), beginn: "x", titel: "Beginn unlesbar", an: ["Jana"] }] });
+gesendet.length = 0;
+const k1 = await W.faelligeSenden(env, jetzt), k2 = await W.faelligeSenden(env, jetzt + 5 * 60e3);
+pruef("Kurzfristig angelegt: sofort erinnern, genau einmal; lange Vergangenes nicht", k1 === 2 && k2 === 0 && gesendet.length === 2, { k1, k2, n: gesendet.length });
 pruef("Fremde Links werden ersetzt", JSON.parse(kv.get("plan")).eintraege.every((e) => e.link.startsWith("https://rueb-verwaltung.github.io")));
 
 console.log(ok ? "\nALLE OK" : "\nFEHLER");

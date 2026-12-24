@@ -64,10 +64,10 @@ const fs = require('fs');
   pruef('Kalender: Meldung geht per Push an Peter, von Jana', m && JSON.stringify(m.body.an) === '["Peter"]' && m.body.titel === 'Bitte Paket abholen' && m.body.text === 'von Jana', m);
   pruef('Kalender: keine Meldungsdatei, wenn Push zugestellt', !k.dateien.some((u) => /Meldungen/.test(u)), k.dateien);
   const plan = await k.p.evaluate(() => pushPlan({ eintraege: [
-    { id: 'a', art: 'termin', titel: 'Zahnarzt', zeit: '10:00', ort: 'Praxis', erinnerung: '2026-12-18T08:30:00Z', person: 'Jana' },
+    { id: 'a', art: 'termin', titel: 'Zahnarzt', datum: '2026-12-18', zeit: '10:00', ort: 'Praxis', erinnerung: '2026-12-18T08:30:00Z', person: 'Jana' },
     { id: 'b', art: 'aufgabe', titel: 'Müll', zeit: '19:00', erinnerung: '2026-12-18T18:00:00Z', person: 'Peter & Jana' },
     { id: 'c', art: 'termin', titel: 'ohne Uhrzeit', person: 'Peter' }] }));
-  pruef('Erinnerungsplan: Person des Eintrags, „Peter & Jana“ an beide, ohne Uhrzeit nichts', plan.length === 2 && JSON.stringify(plan[0].an) === '["Jana"]' && plan[0].titel === '10:00 · Zahnarzt · Praxis' && plan[1].an.length === 2, plan);
+  pruef('Erinnerungsplan: Person des Eintrags, „Peter & Jana“ an beide, ohne Uhrzeit nichts', plan.length === 2 && JSON.stringify(plan[0].an) === '["Jana"]' && plan[0].titel === '10:00 · Zahnarzt · Praxis' && plan[1].an.length === 2 && plan[0].beginn === new Date(2026, 11, 18, 10).toISOString() && plan[1].beginn === undefined, plan);
   pruef('Kalender: keine JS-Fehler', !k.errs.length, k.errs);
   await k.ctx.close();
 
