@@ -27,7 +27,7 @@ Fehlt eine Datei, fehlt nur dieses Modul in der Ansicht. Die Module bleiben dadu
 
 ## Ausbauplan
 
-`Rüb Cockpit/ausbau.json` (Format `rueb-ausbau` 1: `naechste`, `punkte[]` mit `id`, `titel`, `wer` = Sie/Entscheidung/Claude, `status`, `wiedervorlage`, `notiz`). Fällige Wiedervorlagen stehen oben, der ganze Plan aufklappbar unten.
+`Rüb Cockpit/ausbau.json` (Format `rueb-ausbau` 1: `naechste`, `punkte[]` mit `id`, `titel`, `wer` = Sie/Entscheidung/Claude, `status`, `wiedervorlage`, `notiz`). Anzeige nur unter „KI“. Solange „KI“ offen ist, gleicht die Startseite den Plan jede Minute mit OneDrive ab (dazu beim Öffnen und beim Zurückkehren) und nennt die Uhrzeit des Abgleichs oder den Fehler. „Als Nächstes“ entsteht aus der nächsten `wiedervorlage`; das Feld `naechste` wird nicht mehr angezeigt.
 
 ## Design
 

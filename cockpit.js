@@ -85,7 +85,7 @@ async function cockpitLaden() {
   if (!tok) return null;
   await window.ORDNER?.klaeren(tok);
   const pfad = op(CFG.ordner).split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=id,name,file,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
+  const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=id,name,file,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
   if (res.status === 404) return [];
   if (res.status === 401) { LS.del("token"); return null; }
   if (!res.ok) throw new Error(`OneDrive ${res.status}`);
@@ -93,8 +93,8 @@ async function cockpitLaden() {
   const module = await Promise.all(dateien.map(async (f) => {
     try {
       const adr = f["@microsoft.graph.downloadUrl"];
-      const j = await (adr ? await fetch(adr) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: "Bearer " + tok } })).json();
-      if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return j;
+      const j = await (adr ? await fetch(adr, { cache: "no-store" }) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: "Bearer " + tok } })).json();
+      if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return { ...j, _etag: f.eTag, _geaendert: f.lastModifiedDateTime };
       return j && j.format === "rueb-cockpit" && Array.isArray(j.eintraege) ? j : null;
     } catch { return null; }
   }));
@@ -156,7 +156,8 @@ function zeileLink(e) {
 }
 /* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
    Nur unter „KI“, nicht mehr auf „Heute“ (C181). Alles ist klappbar und startet zugeklappt;
-   was offen war, merkt sich das Gerät (C140). */
+   was offen war, merkt sich das Gerät (C140). Stand = Änderungszeit der Datei im OneDrive; „Als Nächstes“ entsteht aus den
+   Wiedervorlagen, nicht aus dem Freitext „naechste“ der Datei, der veraltet (C197). */
 const klapp = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] ? " open" : ""}`;
 // Tagesliste (C151): startet offen, damit nichts Fälliges übersehen wird; die Anzahl steht auch zugeklappt da
 const klappOffen = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] === false ? "" : " open"}`;
@@ -171,10 +172,11 @@ function ausbauHtml(a) {
   const h = heute(), offen = a.punkte.filter((p) => p.status !== "erledigt");
   if (!offen.length) return "";
   const faellig = offen.filter((p) => p.wiedervorlage && p.wiedervorlage <= h);
-  const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.modul || p.art ? `<span>${[p.modul, p.art].filter(Boolean).map((c) => `<span class="ab-chip">${esc(c)}</span>`).join("")}</span>` : ""}${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
+  const kommend = offen.filter((p) => p.wiedervorlage > h && p.status !== "zurückgestellt"), tag = kommend.map((p) => p.wiedervorlage).sort()[0];
+  const punkt = (p) => `<li><span class="ab-titel">${esc(p.titel)}</span>${p.modul || p.art || p.status !== "offen" ? `<span>${[p.status !== "offen" && p.status, p.modul, p.art].filter(Boolean).map((c) => `<span class="ab-chip">${esc(c)}</span>`).join("")}</span>` : ""}${p.notiz || p.wiedervorlage ? `<span class="e-sub">${[p.wiedervorlage && "Wiedervorlage " + datumKurz(p.wiedervorlage), p.notiz].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</li>`;
   const gruppe = (w) => { const l = offen.filter((p) => (WER_TEXT[p.wer] ? p.wer : "Sie") === w); return l.length ? `<details class="ab-gruppe" ${klapp("ausbau-" + w)}><summary>${WER_TEXT[w]} <span>${l.length}</span></summary><ol>${l.map(punkt).join("")}</ol></details>` : ""; };
-  return `<details class="ausbau" ${klapp("ausbau")}><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a.stand))}</span></summary>
-    ${a.naechste ? `<p class="ab-naechste"><b>Nächster Schritt:</b> ${esc(a.naechste)}</p>` : ""}
+  return `<details class="ausbau" ${klapp("ausbau")}><summary>Ausbauplan <span>${offen.length} offen · Stand ${esc(zeitDe(a._geaendert || a.stand))}</span></summary>
+    ${tag ? `<p class="ab-naechste"><b>Als Nächstes, ${esc(datumKurz(tag))}:</b> ${kommend.filter((p) => p.wiedervorlage === tag).map((p) => esc(p.titel)).join(" · ")}</p>` : ""}
     ${faellig.length ? `<details class="ab-gruppe" ${klapp("ausbau-dran")}><summary>Jetzt dran <span>${faellig.length}</span></summary><ol>${faellig.map(punkt).join("")}</ol></details>` : ""}
     ${["Sie", "Entscheidung", "Claude"].map(gruppe).join("")}
   </details>`;
@@ -219,10 +221,53 @@ async function gedaechtnisLaden() {
   GEDAECHTNIS = { projekte: v.filter((x) => x.folder).sort((a, b) => a.name.localeCompare(b.name, "de")), dateien: v.filter((x) => x.file && /\.md$/i.test(x.name)).sort((a, b) => b.name.localeCompare(a.name)) };
   kiRender();
 }
+/* Ausbauplan aktuell halten (C197): beim Öffnen von „KI“, beim Zurückkehren, sobald wieder Netz da ist und jede Minute,
+   solange „KI“ offen ist. Erst nur die Kennung (eTag) abfragen, die Datei selbst nur laden, wenn sie sich geändert hat. */
+let planLaeuft = null, planGeprueft = 0, planFehler = "";
+function planRender() {
+  const ziel = $("#ki-plan");
+  if (!ziel) return;
+  const info = planFehler ? `Nicht aktualisiert: ${planFehler}${AUSBAU ? " Angezeigt wird der letzte Stand." : ""}`
+    : planGeprueft ? `Mit OneDrive abgeglichen ${zeitDe(new Date(planGeprueft).toISOString())}` : "Wird mit OneDrive abgeglichen …";
+  ziel.innerHTML = `${ausbauHtml(AUSBAU) || `<h2>Ausbauplan</h2>${AUSBAU ? "<p>Keine offenen Punkte.</p>" : ""}`}
+    <p class="ab-abgleich${planFehler ? " fehler" : ""}" role="status">${esc(info)}</p>${planFehler ? `<button type="button" class="knopf" id="plan-neu">Erneut laden</button>` : ""}`;
+  $("#plan-neu")?.addEventListener("click", planAktualisieren);
+}
+const planUebernehmen = (neu) => { if (neu && !(AUSBAU?._geaendert > (neu._geaendert || ""))) AUSBAU = neu; };   // nie hinter einen neueren Stand zurück
+function planAktualisieren() {
+  planLaeuft ||= (async () => {
+    try {
+      const tok = await AUTH.token();
+      if (!tok) throw new Error("Bitte unter „Heute“ mit Microsoft anmelden.");
+      await window.ORDNER?.klaeren(tok);
+      const kopf = { headers: { Authorization: "Bearer " + tok }, cache: "no-store" };
+      const res = await fetch(`${GRAPH}/root:/${pfadTeile(CFG.ordner + "/ausbau.json")}?$select=id,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl`, kopf);
+      if (!res.ok) throw new Error(res.status === 404 ? "ausbau.json im OneDrive nicht gefunden." : `OneDrive meldet ${res.status}.`);
+      const f = await res.json();
+      if (!AUSBAU || !f.eTag || AUSBAU._etag !== f.eTag) {
+        const adr = f["@microsoft.graph.downloadUrl"];
+        const d = adr ? await fetch(adr, { cache: "no-store" }) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, kopf);
+        if (!d.ok) throw new Error(`OneDrive meldet ${d.status}.`);
+        const j = await d.json().catch(() => null);
+        if (j?.format !== "rueb-ausbau" || !Array.isArray(j.punkte)) throw new Error("ausbau.json ist nicht lesbar.");
+        AUSBAU = { ...j, _etag: f.eTag, _geaendert: f.lastModifiedDateTime };
+        const c = LS.get("cache", null);
+        if (Array.isArray(c)) LS.set("cache", [...c.filter((m) => m.format !== "rueb-ausbau"), AUSBAU]);
+      }
+      planGeprueft = Date.now(); planFehler = "";
+    } catch (e) { planFehler = e instanceof TypeError || navigator.onLine === false ? "keine Verbindung." : e.message || String(e); }
+    planLaeuft = null;
+    planRender();
+  })();
+  return planLaeuft;
+}
+const planWennOffen = () => { if (!document.hidden && document.body.classList.contains("ansicht-ki")) planAktualisieren(); };
+document.addEventListener("visibilitychange", planWennOffen);
+addEventListener("online", planWennOffen);
+setInterval(planWennOffen, 60 * 1000);
 function kiRender() {
   const ziel = $("#ki");
   if (!ziel) return;
-  const plan = ausbauHtml(AUSBAU);
   const g = GEDAECHTNIS;
   ziel.innerHTML = `
   <div class="ki-karte">
@@ -230,13 +275,14 @@ function kiRender() {
     <p>Mikrofon antippen und sagen, zum Beispiel „Morgen 10 Uhr Zahnarzt für Jana“. Datum, Uhrzeit, Person und Wiederholung werden erkannt, Sie prüfen und sichern.</p>
     <div class="ki-knoepfe"><a class="knopf primaer" href="kalender/#sprechen">Neuer Eintrag per Sprache</a><a class="knopf" href="https://claude.ai/new" target="_blank" rel="noopener">Mit Claude besprechen</a></div>
   </div>
-  ${plan ? `<div class="ki-karte">${plan}</div>` : `<div class="ki-karte"><h2>Ausbauplan</h2><p>Noch nicht geladen.</p></div>`}
+  <div class="ki-karte" id="ki-plan"></div>
   <div class="ki-karte gedaechtnis">
     <h2>Projektgedächtnis</h2>
     <p>Was Claude sich merkt: Stand, Regeln und offene Punkte je Projekt (OneDrive „${GEDAECHTNIS_ORDNER}“, nur lesen).</p>
     ${!g ? `<p>Wird geladen …</p>` : `${g.projekte.map((p) => `<details data-projekt="${esc(p.name)}"><summary>${esc(p.name)}</summary><div class="md">Wird geladen …</div></details>`).join("")}
       ${g.dateien.length ? `<details data-dateien><summary>Entscheidungen <span>${g.dateien.length}</span></summary>${g.dateien.map((d) => `<details data-datei="${esc(d.name)}"><summary>${esc(d.name.replace(/\.md$/i, ""))}</summary><div class="md">Wird geladen …</div></details>`).join("")}</details>` : ""}`}
   </div>`;
+  planRender();
   ziel.querySelectorAll("details[data-projekt]").forEach((d) => d.addEventListener("toggle", async () => {
     if (!d.open || d.dataset.geladen) return;
     d.dataset.geladen = "1";
@@ -583,7 +629,7 @@ function ansicht() {
   document.querySelectorAll(".reiter a").forEach((a) => a.setAttribute("aria-current", a.dataset.ansicht === akt ? "page" : "false"));
   favoritenRender();
   if (mehr) mehrRender();
-  if (ki) { kiRender(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
+  if (ki) { kiRender(); planAktualisieren(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
 }
 addEventListener("hashchange", ansicht);
 
@@ -680,8 +726,8 @@ function render(module) {
   if (leer) html += `<p class="leise">${module.length ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const danach = g.woche.length + g.spaeter.length;
   if (danach) html += `<p class="leise"><a href="kalender/#kalender">${danach} weitere in den nächsten 14 Tagen</a></p>`;
-  AUSBAU = ausbau;
-  if (document.body.classList.contains("ansicht-ki")) kiRender();
+  planUebernehmen(ausbau);   // fehlt er (Abhaken, „Alle zeigen“, Ladefehler), bleibt der letzte Plan stehen
+  planRender();
   ziel.innerHTML = html;
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
