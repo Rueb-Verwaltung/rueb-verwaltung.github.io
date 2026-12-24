@@ -1,4 +1,4 @@
-// C192: Real Cash übergibt Mindestbestand und Plan-Kontostand je Tag, der Hauptkalender zeigt sie (nur lesend)
+// C193: Real Cash übergibt Mindestbestand und Plan-Kontostand je Tag, der Hauptkalender zeigt sie (nur lesend)
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
 (async () => {
@@ -41,7 +41,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
   await p.goto('http://localhost:8780/kalender/#kalender'); await p.waitForTimeout(3000);
   let t = flach(await p.innerText('.k-konto'));
   pruef('Monat: heute Mindestbestand und Kontostand', t.includes(flach(f(kt.werte[0][0]))) && t.includes(flach(f(kt.werte[0][1]))) && /Mindestens/.test(t) && /laut Plan/.test(t), t);
-  await p.screenshot({ path: path.join(os.tmpdir(), 'c192-monat.png') });
+  await p.screenshot({ path: path.join(os.tmpdir(), 'c193-monat.png') });
   for (const n of [40, 200, 401]) {
     const erg = await p.evaluate((n) => { A.tag = plusTage(heute(), n); A.monat = A.tag.slice(0, 7); render(); return document.querySelector('.k-konto')?.innerText || ''; }, n);
     if (n > 400) pruef('Nach dem Zeitraum: keine Karte', erg === '', erg);
@@ -50,12 +50,12 @@ const fs = require('fs'), path = require('path'), os = require('os');
   pruef('Vergangener Tag: keine Karte', await p.evaluate(() => { A.tag = plusTage(heute(), -1); A.monat = A.tag.slice(0, 7); render(); return !document.querySelector('.k-konto'); }));
   const wo = await p.evaluate(() => { A.tag = plusTage(heute(), 14); A.ansicht = 'woche'; render(); return document.querySelectorAll('.k-konto-zeile').length; });
   pruef('Woche: eine Zeile je Tag', wo === 7, wo);
-  await p.screenshot({ path: path.join(os.tmpdir(), 'c192-woche.png') });
+  await p.screenshot({ path: path.join(os.tmpdir(), 'c193-woche.png') });
   pruef('Unter der Marke rot', await p.evaluate(() => { const k = LS.get('kontoTage'); k.werte[0] = [500, 100]; LS.set('kontoTage', k); A.ansicht = 'monat'; A.tag = heute(); A.monat = A.tag.slice(0, 7); render(); return !!document.querySelector('.k-konto .k-konto-unter'); }));
   pruef('Kalender schreibt nichts in Real Cash', !put.some((u) => /realcash/i.test(u)), put);
 
   mitWerten = false; await p.evaluate(() => localStorage.removeItem('ka.kontoTage')); await p.reload(); await p.waitForTimeout(2500);
   pruef('Ohne Tageswerte läuft der Kalender wie bisher', !(await p.$('.k-konto')) && !!(await p.$('.k-termine')));
   pruef('Keine JS-Fehler', !errs.length, errs);
-  await b.close(); console.log(ok ? '\nC192: BESTANDEN' : '\nC192: FEHLER'); process.exit(ok ? 0 : 1);
+  await b.close(); console.log(ok ? '\nC193: BESTANDEN' : '\nC193: FEHLER'); process.exit(ok ? 0 : 1);
 })();
