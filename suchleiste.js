@@ -60,7 +60,7 @@
   knopf.addEventListener("click", ueberall);
   if (wz) {
     // Modul setzt den Begriff selbst (z. B. per Sprachbefehl), auch direkt nach dem Neuzeichnen, bevor abgleichen() lief
-    wz.addEventListener("input", function (e) { if (e.target.type !== "search") return; eigene = e.target; if (feld.value !== eigene.value) { feld.value = eigene.value; knopfZeigen(); } });
+    wz.addEventListener("input", function (e) { if (e.target.type !== "search") return; eigene = e.target; if (feld.value !== eigene.value) { feld.value = eigene.value; knopfZeigen(); } }, true);   // Capture: das Büro meldet ohne „bubbles“
     new MutationObserver(abgleichen).observe(wz, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   }
   addEventListener("hashchange", function () { setTimeout(abgleichen, 0); });
