@@ -42,6 +42,9 @@ let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL 
   await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 2$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 }).catch(() => {});
   pruef("zwei Blätter per Knopf aufgenommen", await stapel() === 2, await stapel()); await p.screenshot({ path: AUS + "/2-serie.png" });
   await p.click('[data-k="fertig"]'); await p.waitForFunction(() => document.querySelectorAll(".sc-kachel img").length >= 2 && !document.querySelector(".sc-dreh"), null, { timeout: 60000 }); await p.screenshot({ path: AUS + "/3-seiten.png" });
+  const wahl = () => p.$$eval(".sc-unten [data-m]", (l) => l.map((x) => x.textContent + (x.getAttribute("aria-pressed") === "true" ? "*" : ""))), fertig = () => p.waitForFunction(() => !document.querySelector(".sc-dreh"), null, { timeout: 60000 });
+  pruef("Darstellung: nur Farbe und S/W, Farbe ist vorgewählt", (await wahl()).join() === "Farbe*,S/W", await wahl());
+  await p.click('[data-m="dokument"]'); await fertig(); pruef("S/W wählbar", (await wahl()).join() === "Farbe,S/W*", await wahl()); await p.click('[data-m="digital"]'); await fertig();
   pruef("keine Warnung an den Seiten", (await p.$$(".sc-kachel em")).length === 0, await p.$$eval(".sc-kachel em", (l) => l.map((e) => e.textContent)));
   await p.click(".sc-kachel"); await p.waitForSelector(".sc-gross img"); await p.screenshot({ path: AUS + "/4-seite.png" });
   await p.click('[data-a="ecken"]'); await p.waitForSelector(".ks-ecke"); const e = await (await p.$(".ks-ecke")).boundingBox(); await p.mouse.move(e.x + 22, e.y + 22); await p.mouse.down(); await p.mouse.move(e.x + 24, e.y + 25); await p.screenshot({ path: AUS + "/5-ecken.png" }); await p.mouse.up();
