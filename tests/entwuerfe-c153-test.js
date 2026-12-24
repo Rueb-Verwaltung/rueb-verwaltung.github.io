@@ -49,7 +49,7 @@ const { chromium, devices } = require('playwright');
   const sichtbar = () => p.$$eval('[data-entwurf]', (l) => l.filter((x) => x.offsetParent).map((x) => x.dataset.entwurf).join());
   const patches = () => calls.filter((c) => c.startsWith('PATCH'));
   pruef('Liste nennt die Anhänge, ohne eingebettete Bilder', /Schreiben\.txt/.test(await p.innerText('[data-entwurf="D1"]')) && !/logo/.test(await p.innerText('[data-entwurf="D1"]')));
-  await p.click('[data-post-filter="anhang"]'); const mitAnhang = await sichtbar(); await p.click('[data-post-filter="alle"]'); await p.fill('#post-suche', 'mandat.txt'); const gesucht = await sichtbar(); await p.fill('#post-suche', '');
+  await p.click('[data-post-filter="anhang"]'); const mitAnhang = await sichtbar(); await p.click('[data-post-filter="alle"]'); await p.fill('#rb-suche', 'mandat.txt'); const gesucht = await sichtbar(); await p.fill('#rb-suche', '');
   pruef('Filter „Mit Anhang“ und Suche nach Dateiname', mitAnhang === 'D1' && gesucht === 'D1', [mitAnhang, gesucht]);
   await auf('D1');
   pruef('Felder gefüllt, Verlauf getrennt', await p.inputValue('#e-an') === 'Amt <amt@x.test>' && await p.inputValue('#e-text') === 'Guten Tag,\n\nanbei das Mandat.' && /Bisheriger Verlauf/.test(await p.innerText('#dlg')), [await p.inputValue('#e-an'), await p.inputValue('#e-text')]);

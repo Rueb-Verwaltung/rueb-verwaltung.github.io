@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
   pruef('Ganzer Posteingang (150 Mails über 2 Seiten)', (await anzahl()) === 150, await anzahl());
   pruef('Stand des Abgleichs sichtbar', /Abgeglichen mit Outlook um/.test(await p.innerText('#post-stand').catch(() => '')));
   // Suche setzen, scrollen
-  await p.fill('#post-suche', 'absender 1'); await p.waitForTimeout(100);
+  await p.fill('#rb-suche', 'absender 1'); await p.waitForTimeout(100);
   const sichtbarVorher = await p.locator('.post-liste li:not(.post-gruppe):not([hidden])').count();
   // In Outlook: neue Mail, eine gelesen markiert, eine gelöscht
   postfach = [mail(0, { subject: 'Neu aus Outlook', isRead: false, from: { emailAddress: { name: 'Absender 1 neu', address: 'n@x.test' } } }), ...postfach.filter((x) => x.id !== 'M2')];
@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
   pruef('Abgleich nach einer Minute', abrufe === vor + 1, { vor, abrufe });
   pruef('Neue Mail erscheint, gelöschte verschwindet', (await p.locator('[data-mail="M0"]').count()) === 1 && (await p.locator('[data-mail="M2"]').count()) === 0);
   pruef('Gelesen-Status aus Outlook übernommen', (await p.locator(`[data-mail="${postfach[3].id}"].ungelesen`).count()) === 1);
-  pruef('Suche bleibt erhalten', (await p.inputValue('#post-suche')) === 'absender 1' && (await p.locator('.post-liste li:not(.post-gruppe):not([hidden])').count()) === sichtbarVorher + 1, sichtbarVorher);
+  pruef('Suche bleibt erhalten', (await p.inputValue('#rb-suche')) === 'absender 1' && (await p.locator('.post-liste li:not(.post-gruppe):not([hidden])').count()) === sichtbarVorher + 1, sichtbarVorher);
   // Unverändert → kein Neuzeichnen nötig, aber Abruf
   const v2 = abrufe; await p.clock.runFor(61000); await p.waitForTimeout(500);
   pruef('Jede Minute erneut abgeglichen', abrufe === v2 + 1);
