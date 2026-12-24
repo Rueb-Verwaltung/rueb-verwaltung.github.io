@@ -2,6 +2,7 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ctx = { window: {}, console, URL, localStorage: { getItem: () => null, setItem() {} } };
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "../../scan-eingang/beleg.js"), "utf8") + "\nglobalThis.BELEG = BELEG;", ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "../../scan-eingang/regeln.js"), "utf8"), ctx);
 const R = ctx.window.REGELN;
 const ordner = ["Finanzen/Rechnungen", "Finanzen/Bank", "Steuer/2026", "Verträge/Versicherungen", "Verträge", "Gesundheit", "Haus/Angebote Handwerker", "Behörden"];
