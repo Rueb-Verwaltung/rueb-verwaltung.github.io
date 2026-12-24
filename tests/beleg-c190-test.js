@@ -1,5 +1,5 @@
-// C189: Belegauslese für die EÜR (beleg.js) und Ablagefenster: Rechnung bleibt Rechnung, Dokument ansehen, Ordner für Ordner.
-// Alle Belege sind erfunden. Start: Testserver auf 8780, dann: node tests/beleg-c189-test.js
+// C190: Belegauslese für die EÜR (beleg.js) und Ablagefenster: Rechnung bleibt Rechnung, Dokument ansehen, Ordner für Ordner.
+// Alle Belege sind erfunden. Start: Testserver auf 8780, dann: node tests/beleg-c190-test.js
 const { chromium, devices } = require('playwright');
 function pdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -100,7 +100,7 @@ Amount due $20.00 USD`;
   await p.click('#a-haupt .ob-weg [data-ob="Firma"]'); await p.waitForTimeout(400);
   pruef('Weg nach oben', (await reihe()).join() === 'Belege,Verträge' && (await p.inputValue('#a-ordner')) === 'Firma', await reihe());
   pruef('Kein Rollfenster im Rollfenster, kein Überlaufen', await p.evaluate(() => { const o = document.querySelector('#a-haupt .ob-baum'); return o.scrollHeight <= o.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth && document.querySelector('#aform .blatt-inhalt').scrollWidth <= innerWidth; }));
-  if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/c189.png' });
+  if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/c190.png' });
   await p.uncheck('[data-teil="0"]'); if (await p.isVisible('#dlg2 [data-eu-an]')) await p.uncheck('#dlg2 [data-eu-an]').catch(() => {});
   await p.fill('#a-ordner', 'Haus/Strom'); await p.waitForTimeout(600); await p.click('#a-ok'); await p.waitForTimeout(1500);
   pruef('Gespeichert unter dem angezeigten Namen', dateien.join() === 'Haus/Strom/2026-12-02 Mein Name.pdf', dateien);
