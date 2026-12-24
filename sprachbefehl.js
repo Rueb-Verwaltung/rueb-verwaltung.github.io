@@ -469,7 +469,6 @@
   function zeigen() {
     befehl = verstehen(feld().value);
     dlg.querySelector("#rb-vers").textContent = befehl ? "Verstanden: " + befehl.text : "…";
-    dlg.querySelector("#rb-ok").disabled = !befehl || (befehl.art === "frist" && !befehl.datum);
     dlg.querySelector("#rb-ok").textContent = knopfText(befehl);
   }
   /* C117: Zuhören mit eindeutiger Anzeige. „Ich höre zu“ erst, wenn das Mikrofon wirklich läuft (onaudiostart);
@@ -529,24 +528,24 @@
     opt = opt || {};
     return new Promise(function (fertigMit) {
       var d = document.createElement("dialog"); d.id = "rb-diktatfenster";
-      d.innerHTML = "<h2></h2>" + OHR + '<div class="rb-gehoert" aria-live="polite"></div><div class="rb-leiste"><button type="button" data-a="zu">Abbrechen</button><button type="button" data-a="nochmal">Nochmal</button><button type="button" class="rb-ok" data-a="ok" disabled>Übernehmen</button></div>';
+      d.innerHTML = "<h2></h2>" + OHR + '<div class="rb-gehoert" aria-live="polite"></div><div class="rb-leiste"><button type="button" data-a="zu">Abbrechen</button><button type="button" data-a="nochmal">Nochmal</button><button type="button" class="rb-ok" data-a="ok">Übernehmen</button></div>';
       d.querySelector("h2").textContent = opt.titel || "Sprechen";
       document.body.appendChild(d); d.showModal();
       var text = "", e = null, ohr = d.querySelector(".rb-ohr"), gehoert = d.querySelector(".rb-gehoert"), ok = d.querySelector("[data-a=ok]");
       gehoert.textContent = opt.hinweis || "";
       var los = function () {
         try { e && e.abort(); } catch (x) {}
-        text = ""; ok.disabled = true;
+        text = "";
         e = zuhoeren(ohr, function (ev) {
           var t = ""; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
-          text = t.trim(); gehoert.textContent = text; ok.disabled = !text;
+          text = t.trim(); gehoert.textContent = text;
         }, function (f) { if (!f && text && opt.sofort) schliessen(text); });
       };
       var schliessen = function (wert) { try { e && e.abort(); } catch (x) {} if (d.open) d.close(); d.remove(); fertigMit(wert); };
       d.addEventListener("cancel", function (ev) { ev.preventDefault(); schliessen(null); });
       d.querySelector("[data-a=zu]").addEventListener("click", function () { schliessen(null); });
       d.querySelector("[data-a=nochmal]").addEventListener("click", los);
-      ok.addEventListener("click", function () { schliessen(text || null); });
+      ok.addEventListener("click", function () { if (!text) { if (window.RB_HINWEIS) window.RB_HINWEIS("Noch nichts gehört. Bitte sprechen oder „Nochmal“ tippen."); return; } schliessen(text); });
       los();
     });
   }
@@ -556,7 +555,7 @@
   dlg.querySelector("#rb-zu").addEventListener("click", function () { dlg.close(); });
   dlg.querySelector("#rb-nochmal").addEventListener("click", function () { feld().value = ""; zeigen(); hoeren(); });
   dlg.querySelector("#rb-ok").addEventListener("click", function () {
-    if (!befehl) return;
+    if (!befehl || (befehl.art === "frist" && !befehl.datum)) { feld().focus(); if (window.RB_HINWEIS) window.RB_HINWEIS(befehl ? "Es fehlt das Datum, z. B. „bis 31. Juli“." : "Bitte erst sagen oder eintippen, was zu tun ist.", feld()); return; }
     var b = befehl, ok = dlg.querySelector("#rb-ok");
     ok.disabled = true; ok.textContent = LESEN[b.art] ? "Lädt …" : "Speichert …";
     ausfuehren(b).then(function (erg) {

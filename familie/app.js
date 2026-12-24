@@ -393,7 +393,7 @@ function formular({ titel, felder, werte = {}, sammlung, pflicht = "titel", nach
       if (typ === "foto") { const f = $(`#f-${k}`, dlg).files[0]; if (f) { status("Foto wird hochgeladen …"); w[k] = await fotoHochladen(f).catch((err) => { fehler(err); return werte[k] || ""; }); } else w[k] = werte[k] || ""; }
       else w[k] = $(`#f-${k}`, dlg).value.trim();
     }
-    if (pflicht && !w[pflicht]) { status("Bitte ausfüllen: " + felder.find(([k]) => k === pflicht)[1], true); return; }
+    if (pflicht && !w[pflicht]) { $(`#f-${pflicht}`, dlg)?.focus(); status("Bitte ausfüllen: " + felder.find(([k]) => k === pflicht)[1], true); return; }
     try {
       let id = werte.id;
       await speichern((d) => {
@@ -440,7 +440,8 @@ function zaehlerStand(z) {
   $("#zform").addEventListener("submit", async (e) => {
     e.preventDefault();
     const s = { datum: $("#f-datum", dlg).value, wert: $("#f-wert", dlg).value.trim() };
-    if (!s.datum || !s.wert) { status("Bitte Datum und Stand angeben.", true); return; }
+    if (!s.datum) { $("#f-datum", dlg).focus(); status("Bitte das Datum angeben.", true); return; }
+    if (!s.wert) { $("#f-wert", dlg).focus(); status("Bitte den Zählerstand als Zahl angeben.", true); return; }
     const f = $("#f-foto", dlg).files[0];
     if (f) { status("Foto wird hochgeladen …"); s.foto = await fotoHochladen(f).catch(() => ""); }
     try { await speichern((d) => { const y = d.zaehler.find((x) => x.id === z.id); (y.staende = y.staende || []).push(s); }); dlg.close(); status("Stand gesichert"); render(); } catch (err) { fehler(err); }
@@ -467,7 +468,7 @@ function binde(main) {
   $$("[data-vs-weg]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsWeg, false)));
   $$("[data-liste]", main).forEach((b) => b.addEventListener("click", () => F.liste(finde("listen", b.dataset.liste))));
   $$("[data-neu-punkt]", main).forEach((f) => f.addEventListener("submit", async (e) => {
-    e.preventDefault(); const t = f.t.value.trim(); if (!t) return;
+    e.preventDefault(); const t = f.t.value.trim(); if (!t) { f.t.focus(); status("Bitte erst eintippen, was auf die Liste soll.", true); return; }
     try { let neu; await speichern((d) => { neu = punktDazu(d.listen.find((x) => x.id === f.dataset.neuPunkt), t, wer()); }); render();
       if (listenArt(finde("listen", f.dataset.neuPunkt)) === "leihe") { punktBlatt(f.dataset.neuPunkt, neu.id); return; }   // gleich eintragen, wer es hat
       $(`[data-neu-punkt="${f.dataset.neuPunkt}"] input`)?.focus(); } catch (err) { fehler(err); }
@@ -581,6 +582,7 @@ function listeVorschlag(name, punkte) {
   $("#lv-form", dlg).addEventListener("submit", async (e) => {
     e.preventDefault();
     const neu = punkte.map((_, i) => $(`[data-lv="${i}"]`, dlg).checked ? $(`[data-lv-text="${i}"]`, dlg).value.trim() : "").filter(Boolean);
+    if (!neu.length) { status("Bitte mindestens einen Punkt anhaken und ausfüllen.", true); return; }
     const id = $("#lv-liste", dlg).value;
     try {
       await speichern((d) => {
