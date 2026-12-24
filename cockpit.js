@@ -756,6 +756,7 @@ async function appStandLaden() {
       if (!r.ok) throw new Error(s);
       return { v: versionSumme(new DOMParser().parseFromString(await r.text(), "text/html")), zeit: Date.parse(r.headers.get("last-modified")) || 0 };
     }));
+    if (document.readyState === "loading") await new Promise((ok) => addEventListener("DOMContentLoaded", ok, { once: true }));   // sonst fehlen die letzten Skripte in der Summe
     LS.set("appStand", { version: seiten.reduce((n, s) => n + s.v, versionSumme(document)),
       stand: new Date(Math.max(Date.parse(document.lastModified) || 0, ...seiten.map((s) => s.zeit))).toISOString() });
     appStandZeigen();
