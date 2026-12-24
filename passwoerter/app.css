@@ -131,6 +131,9 @@ dialog.blatt::backdrop { background: rgba(0, 0, 0, .6); }
 details { margin-top: 12px; }
 summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
 .vorschau { margin-top: 12px; }
+.maske { -webkit-text-security: disc; }
+/* Verdeckt auch offene Blätter: Die liegen über jedem z-index */
+html.verdeckt body > :not(#vorhang) { visibility: hidden !important; }
 #vorhang { position: fixed; inset: 0; z-index: 2147483647; background: var(--grund); display: grid; place-items: center; }
 #vorhang svg { width: 48px; height: 48px; }
 

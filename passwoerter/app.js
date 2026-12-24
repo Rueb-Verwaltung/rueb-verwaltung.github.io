@@ -29,12 +29,14 @@
     const m = $("#meldung"); m.textContent = text; m.className = "meldung an" + (schlimm ? " fehler" : "");
     clearTimeout(mt); mt = setTimeout(() => { m.className = "meldung"; }, schlimm ? 8000 : 3500);
   }
-  // Knopf während der Arbeit sperren, Fehler anzeigen
+  // Während der Arbeit alle Knöpfe im Blatt sperren, damit nichts dazwischenkommt; Fehler anzeigen
+  let arbeitet = false;
   async function tun(knopf, arbeit, text = "Bitte warten …") {
-    const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = text;
+    const alt = knopf.textContent, k = [...new Set([knopf, ...dlg.querySelectorAll("button, input, select, textarea")])].filter((x) => !x.disabled);
+    k.forEach((x) => { x.disabled = true; }); knopf.textContent = text; arbeitet = true;
     try { return await arbeit(); }
     catch (e) { fehlerZeigen(e); return undefined; }
-    finally { knopf.disabled = false; knopf.textContent = alt; }
+    finally { arbeitet = false; k.forEach((x) => { x.disabled = false; }); knopf.textContent = alt; }
   }
   function fehlerZeigen(e) {
     const text = e instanceof TypeError ? "Keine Verbindung." : e.message || "Unbekannter Fehler";
@@ -43,20 +45,41 @@
   }
 
   /* ---------- Sperre ---------- */
-  let zuletzt = Date.now(), verdecktSeit = 0;
-  function sperren(grund) { try { sessionStorage.setItem("pw.hinweis", grund || "Gesperrt."); } catch {} location.reload(); }
-  function wache() {
-    if (!TRESOR.offen()) return;
+  let zuletzt = Date.now(), verdecktSeit = 0, sperrt = false, entwurf = null;   // entwurf: liefert ungespeicherte Eingaben des offenen Formulars
+  const verdecken = (an) => { document.documentElement.classList.toggle("verdeckt", an); $("#vorhang").hidden = !an; };
+  async function sperren(grund) {
+    if (sperrt) return; sperrt = true; verdecken(true);
+    // Laufendes Speichern abwarten und offene Eingaben als eigenen Eintrag „Entwurf“ sichern, höchstens 60 Sekunden
+    const arbeit = (async () => {
+      await TRESOR.fertig(); await new Promise((r) => setTimeout(r, 50));
+      const w = entwurf && entwurf();
+      if (w) await TRESOR.anlegenEintrag(TRESOR.neueId(), w).then(() => { grund += ` Ihre offene Eingabe liegt im Tresor als „${w.titel}“.`; }, () => { grund += " Ihre offene Eingabe konnte nicht gespeichert werden."; });
+    })();
+    await Promise.race([arbeit, new Promise((r) => setTimeout(r, 60e3))]);
+    try { sessionStorage.setItem("pw.hinweis", grund); } catch {}
+    location.reload();
+  }
+  function wache() {   // Ergebnis true = wird gesperrt
+    if (sperrt) return true;
+    if (!TRESOR.offen()) return false;
     if (Date.now() - zuletzt > RUHE) sperren("Nach 5 Minuten ohne Eingabe gesperrt.");
     else if (verdecktSeit && Date.now() - verdecktSeit > HINTERGRUND) sperren("Im Hintergrund gesperrt.");
+    return sperrt;
   }
   setInterval(wache, 5000);
-  for (const a of ["pointerdown", "keydown", "scroll"]) document.addEventListener(a, () => { wache(); zuletzt = Date.now(); }, { capture: true, passive: true });
+  for (const a of ["pointerdown", "keydown", "input", "scroll"]) document.addEventListener(a, () => { if (!wache()) zuletzt = Date.now(); }, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { verdecktSeit = Date.now(); $("#vorhang").hidden = !TRESOR.offen(); return; }   // Vorschaubild im App-Wechsler verdecken
-    wache(); verdecktSeit = 0; $("#vorhang").hidden = true; ablageLeeren();
+    if (document.hidden) {   // Vorschaubild im App-Wechsler verdecken, Aufgedecktes wieder verbergen
+      verdecktSeit = Date.now(); if (!TRESOR.offen()) return;
+      verdecken(true);
+      for (const x of dlg.querySelectorAll(".geheim")) x.textContent = PUNKTE;
+      for (const x of dlg.querySelectorAll("[data-maske]")) maskieren(x, true);
+      return;
+    }
+    if (wache()) return;
+    verdecktSeit = 0; verdecken(false); ablageLeeren();
   });
-  window.addEventListener("pageshow", (e) => { if (e.persisted) sperren(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 
   /* ---------- Zwischenablage ---------- */
   let ablageBis = 0;
@@ -73,22 +96,32 @@
     const grund = h("p", { class: "grund", role: "alert", hidden: true });
     const form = h("form", { class: "blatt-form", autocomplete: "off", onsubmit: (e) => { e.preventDefault(); grund.hidden = true; absenden && absenden(); } },
       h("div", { class: "blatt-titel" }, h("h2", { id: "dlg-titel" }, titel)), h("div", { class: "blatt-inhalt" }, teile), grund, h("div", { class: "blatt-leiste" }, knoepfe));
-    dlg.replaceChildren(form);
+    dlg.replaceChildren(form); entwurf = null;
     if (!dlg.open) { dlg.showModal(); history.pushState({ blatt: true }, ""); }
     $(".blatt-inhalt", dlg).scrollTop = 0;
     return form;
   }
   const zu = () => { if (dlg.open) dlg.close(); };
+  dlg.addEventListener("cancel", (e) => { if (arbeitet) e.preventDefault(); });
   let zurueck = false;
-  dlg.addEventListener("close", () => { dlg.replaceChildren(); if (!zurueck && history.state?.blatt) history.back(); zurueck = false; });
-  window.addEventListener("popstate", () => { if (dlg.open) { zurueck = true; dlg.close(); } });
+  dlg.addEventListener("close", () => { dlg.replaceChildren(); entwurf = null; if (!zurueck && history.state?.blatt) history.back(); zurueck = false; });
+  window.addEventListener("popstate", () => {
+    if (!dlg.open) return;
+    if (arbeitet) { history.pushState({ blatt: true }, ""); return; }
+    zurueck = true; dlg.close();
+  });
   const knopf = (text, onclick, art = "") => h("button", { type: "button", class: "knopf " + art, onclick }, text);
   const senden = (text) => h("button", { type: "submit", class: "knopf primaer" }, text);
   // Eingabefeld ohne Rechtschreibprüfung und Autokorrektur: Beides kann Text an den Hersteller schicken
   const eingabe = (id, attr = {}) => h("input", { id, type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", "data-1p-ignore": true, "data-bwignore": true, ...attr });
   const feld = (text, el, ...dazu) => h("div", { class: "feld" }, h("label", { for: el.id }, text), el, ...dazu);
   const symbolKnopf = (b, text, onclick) => h("button", { type: "button", class: "sk", "aria-label": text, title: text, onclick }, bild(b));
-  const zeigeKnopf = (el) => symbolKnopf("auge", "Anzeigen oder verbergen", () => { el.type = el.type === "password" ? "text" : "password"; });
+  const PUNKTE = "••••••••";
+  // Felder der Einträge: Textfeld mit Punkten statt type=password, sonst bietet der Browser an, jedes Passwort bei sich zu speichern.
+  // Das Hauptpasswort bleibt type=password (Tastatur lernt nicht mit).
+  const verborgen = (el) => (el.dataset.maske === "stil" ? el.classList.contains("maske") : el.type === "password");
+  function maskieren(el, an) { if (el.dataset.maske === "stil") el.classList.toggle("maske", an); else el.type = an ? "password" : "text"; }
+  const zeigeKnopf = (el) => { el.dataset.maske ||= "typ"; return symbolKnopf("auge", "Anzeigen oder verbergen", () => maskieren(el, !verborgen(el))); };
   const webadresse = (u) => { try { const a = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : "https://" + u); return /^https?:$/.test(a.protocol) ? a.href : ""; } catch { return ""; } };
   const tag = (d) => (d ? new Date(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
 
@@ -97,7 +130,10 @@
   const grundfeld = () => h("p", { class: "grund", role: "alert", hidden: true });
   async function start() {
     const hinweis = hinweisLesen();
-    try { (await TRESOR.vorhanden()) ? oeffnenZeigen(hinweis) : anlegenZeigen(); }
+    try { const l = await TRESOR.lage();
+      if (l === "da") oeffnenZeigen(hinweis);
+      else if (l === "neu") anlegenZeigen();
+      else inhalt.replaceChildren(h("div", { class: "tor" }, h("h2", {}, "Tresor-Datei fehlt"), h("p", {}, `„${TRESOR.ort()}“ ist nicht mehr da, es gibt aber Sicherungen. Bitte die Datei aus dem OneDrive-Papierkorb zurückholen. Sonst die neueste Datei aus „Sicherung“ in den Ordner „Passwörter“ kopieren und in „Familie.kdbx“ umbenennen.`), knopf("Neu prüfen", () => location.reload(), "primaer"))); }
     catch (e) {
       const an = e.art === "anmelden";
       inhalt.replaceChildren(h("div", { class: "tor" }, h("h2", {}, an ? "Bitte zuerst anmelden" : "Tresor nicht erreichbar"),
@@ -146,7 +182,7 @@
     unten.replaceChildren(h("button", { type: "button", class: "plus", "aria-label": "Neuer Eintrag", onclick: () => bearbeiten(null) }, bild("plus")),
       h("div", { class: "werkzeug" }, suche, wahl),
       h("nav", { class: "nav", "aria-label": "Bereiche" }, reiter("alle", "liste", "Alle", () => wechseln("alle")), reiter("pruefen", "pruefen", "Prüfen", () => wechseln("pruefen")),
-        reiter("mehr", "mehr", "Mehr", () => wechseln("mehr")), reiter("sperren", "schloss", "Sperren", () => sperren())));
+        reiter("mehr", "mehr", "Mehr", () => wechseln("mehr")), reiter("sperren", "schloss", "Sperren", () => sperren("Gesperrt."))));
     unten.hidden = false; zeigen();
   }
   function wechseln(a) { ansicht = a; zeigen(); window.scrollTo(0, 0); }
@@ -174,8 +210,8 @@
   /* ---------- Eintrag ansehen und bearbeiten ---------- */
   function ansehen(id) {
     const e = TRESOR.liste().find((x) => x.id === id); if (!e) return melden("Der Eintrag wurde inzwischen gelöscht.", true);
-    const geheim = (hole) => { const w = h("span", { class: "wert geheim" }, "••••••••"); let offen = false;
-      return [w, symbolKnopf("auge", "Anzeigen oder verbergen", () => { offen = !offen; w.textContent = offen ? hole() : "••••••••"; })]; };
+    const geheim = (hole) => { const w = h("span", { class: "wert geheim" }, PUNKTE);
+      return [w, symbolKnopf("auge", "Anzeigen oder verbergen", () => { w.textContent = w.textContent === PUNKTE ? hole() : PUNKTE; })]; };
     const url = webadresse(e.url), teile = [], alt = TRESOR.verlauf(id);
     if (e.nutzer) teile.push(h("div", { class: "feld" }, h("span", { class: "lbl" }, "Benutzer"), h("span", { class: "wert" }, e.nutzer), symbolKnopf("kopie", "Benutzer kopieren", () => kopieren(e.nutzer, "Benutzer"))));
     if (TRESOR.passwort(id)) teile.push(h("div", { class: "feld" }, h("span", { class: "lbl" }, "Passwort"), geheim(() => TRESOR.passwort(id)), symbolKnopf("kopie", "Passwort kopieren", () => kopieren(TRESOR.passwort(id), "Passwort", true))));
@@ -188,25 +224,37 @@
   }
   function bearbeiten(id) {
     const e = id ? TRESOR.liste().find((x) => x.id === id) : { titel: "", nutzer: "", url: "", notiz: "", bereichId: bereich };
-    const t = eingabe("f-titel", { value: e.titel, autocapitalize: "sentences" }), n = eingabe("f-nutzer", { value: e.nutzer, inputmode: "email" }), p = eingabe("f-passwort", { type: "password", value: id ? TRESOR.passwort(id) : "" });
-    const u = eingabe("f-url", { value: e.url, inputmode: "url" }), z = h("textarea", { id: "f-notiz", rows: "3", autocomplete: "off", spellcheck: "false", value: e.notiz });
-    const b = h("select", { id: "f-bereich" }, TRESOR.bereiche().map((x) => h("option", { value: x.id }, x.name))); if (e.bereichId) b.value = e.bereichId;
-    const los = senden("Speichern"), weg = id && knopf("Löschen", async (x) => {
+    if (!e) return melden("Der Eintrag wurde inzwischen gelöscht.", true);
+    const alt = { titel: e.titel, nutzer: e.nutzer, url: e.url, notiz: e.notiz, passwort: id ? TRESOR.passwort(id) : "" }, neueId = id || TRESOR.neueId();
+    const p = eingabe("f-passwort", { class: "maske", "data-maske": "stil", value: alt.passwort });
+    const f = { titel: eingabe("f-titel", { value: e.titel, autocapitalize: "sentences" }), nutzer: eingabe("f-nutzer", { value: e.nutzer, inputmode: "email" }), passwort: p,
+      url: eingabe("f-url", { value: e.url, inputmode: "url" }), notiz: h("textarea", { id: "f-notiz", rows: "3", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", value: e.notiz }),
+      bereichId: h("select", { id: "f-bereich" }, TRESOR.bereiche().map((x) => h("option", { value: x.id }, x.name))) };
+    if (e.bereichId) f.bereichId.value = e.bereichId;
+    // Nur geänderte Felder speichern. Verglichen wird mit dem Feldinhalt nach dem Setzen: Ein einzeiliges Feld verschluckt Umbrüche.
+    const anfang = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value]));
+    const wert = (k) => (k === "passwort" ? p.value : f[k].value.trim());
+    const geaendert = () => Object.fromEntries(Object.keys(f).filter((k) => f[k].value !== anfang[k]).map((k) => [k, wert(k)]));
+    const los = senden("Speichern"), erz = (sonder) => { p.value = TRESOR.erzeugen(20, sonder); maskieren(p, false); };
+    const weg = id && knopf("Löschen", async (x) => {
       const k = x.currentTarget; if (!k.dataset.sicher) { k.dataset.sicher = "1"; k.textContent = "Wirklich löschen?"; return; }
-      await tun(k, async () => { await TRESOR.loeschen(id); zu(); zeigen(); melden("In den Papierkorb gelegt"); });
+      await tun(k, async () => { await TRESOR.loeschen(id); if (form.isConnected) zu(); zeigen(); melden("In den Papierkorb gelegt"); });
     }, "gefahr");
-    blatt(id ? "Bearbeiten" : "Neuer Eintrag", [
-      h("div", { class: "feldgruppe" }, feld("Name", t), feld("Benutzer", n), feld("Passwort", p, zeigeKnopf(p)), feld("Webseite", u), feld("Bereich", b), h("div", { class: "feld block" }, h("label", { for: "f-notiz" }, "Notiz"), z)),
-      h("div", { class: "knopf-reihe" }, knopf("Passwort erzeugen", () => { p.value = TRESOR.erzeugen(20, true); p.type = "text"; }), knopf("Ohne Sonderzeichen", () => { p.value = TRESOR.erzeugen(20, false); p.type = "text"; })),
+    const form = blatt(id ? "Bearbeiten" : "Neuer Eintrag", [
+      h("div", { class: "feldgruppe" }, feld("Name", f.titel), feld("Benutzer", f.nutzer), feld("Passwort", p, zeigeKnopf(p)), feld("Webseite", f.url), feld("Bereich", f.bereichId), h("div", { class: "feld block" }, h("label", { for: "f-notiz" }, "Notiz"), f.notiz)),
+      h("div", { class: "knopf-reihe" }, knopf("Passwort erzeugen", () => erz(true)), knopf("Ohne Sonderzeichen", () => erz(false))),
       h("p", { class: "hinweis" }, "Erst hier speichern, dann auf der Webseite eintragen. Das alte Passwort bleibt unter „Frühere Passwörter“."), weg],
     [knopf("Abbrechen", zu), los], async () => {
-      if (!t.value.trim()) { fehlerZeigen(new Error("Bitte einen Namen eintragen.")); t.focus(); return; }
+      if (!f.titel.value.trim()) { fehlerZeigen(new Error("Bitte einen Namen eintragen.")); f.titel.focus(); return; }
       await tun(los, async () => {
-        await TRESOR.speichern(id, { titel: t.value.trim(), nutzer: n.value.trim(), passwort: p.value, url: u.value.trim(), notiz: z.value.trim(), bereichId: b.value });
-        zu(); zeigen(); melden("Gespeichert");
+        const w = geaendert();
+        if (!id) await TRESOR.anlegenEintrag(neueId, { ...Object.fromEntries(Object.keys(f).map((k) => [k, wert(k)])) });
+        else if (Object.keys(w).length) await TRESOR.aendernEintrag(id, w, alt);
+        if (form.isConnected) zu(); zeigen(); melden("Gespeichert");
       }, "Speichere …");
     });
-    if (!id) t.focus();
+    entwurf = () => { const w = geaendert(); delete w.bereichId; return Object.keys(w).length ? { ...Object.fromEntries(Object.keys(f).map((k) => [k, wert(k)])), titel: `Entwurf: ${wert("titel") || "ohne Namen"}` } : null; };
+    if (!id) f.titel.focus();
   }
 
   /* ---------- Mehr ---------- */
@@ -254,9 +302,10 @@
       if (!["anhang", "weglassen"].includes(s.value)) wahl.forEach((o) => { if (o !== s && o.value === s.value) o.value = "anhang"; }); zeig(); } }, ZIELE.map(([v, t]) => h("option", { value: v }, t))); s.value = z.ziele[i]; return s; });
     const lies = () => TABELLE.eintraege(zeilen, wahl.map((s) => s.value), kopf.checked);
     function zeig() {
-      const e = lies(), ohne = e.filter((x) => !x.passwort).length;
+      const e = lies(), ohne = e.filter((x) => !x.passwort).length, rand = e.filter((x) => x.passwort !== x.passwort.trim()).length, um = e.filter((x) => /\n/.test(x.passwort)).length;
       los.textContent = `${e.length} übernehmen`; los.disabled = !e.length;
       vorschau.replaceChildren(h("p", { class: "leise" }, `${e.length} Einträge` + (ohne ? `, davon ${ohne} ohne Passwort` : "") + ". Vorschau der ersten fünf, Passwörter verdeckt:"),
+        rand || um ? h("p", { class: "warnung" }, [rand && `${rand} Passwörter mit Leerzeichen am Anfang oder Ende`, um && `${um} mit Zeilenumbruch`].filter(Boolean).join(", ") + ". Sie werden unverändert übernommen, bitte danach prüfen.") : "",
         h("ul", { class: "liste karte" }, e.slice(0, 5).map((x) => h("li", { class: "zeile" }, h("span", { class: "zeile-haupt" }, h("span", { class: "zeile-titel" }, x.titel), h("span", { class: "zeile-sub" }, [x.nutzer || "ohne Benutzer", x.passwort ? "Passwort erkannt" : "ohne Passwort", x.bereich].filter(Boolean).join(" · ")))))));
     }
     kopf.addEventListener("change", zeig);
@@ -265,7 +314,7 @@
     blatt("Spalten prüfen", [h("div", { class: "feldgruppe" }, h("div", { class: "feld" }, h("label", { for: "kopfzeile" }, "Erste Zeile ist Überschrift"), kopf), wahl.map((s, i) => feld(name(i), s))), vorschau], [knopf("Zurück", importZeigen), los], async () => {
       const r = await tun(los, () => TRESOR.uebernehmen(lies()), "Übernehme …"); if (!r) return;
       ansicht = "alle"; zeigen();
-      blatt("Übernommen", [h("p", {}, `${r.dazu} ${r.dazu === 1 ? "Eintrag" : "Einträge"} übernommen` + (r.doppelt ? `, ${r.doppelt} schon vorhanden und übersprungen.` : ".")),
+      blatt("Übernommen", [h("p", {}, `${r.dazu} ${r.dazu === 1 ? "Eintrag" : "Einträge"} übernommen` + (r.doppelt.length ? `, ${r.doppelt.length} übersprungen, weil in allen Feldern gleich: ${r.doppelt.join(", ")}.` : ".")),
         h("p", { class: "warnung" }, "Die alte Excel- oder Word-Datei enthält weiter alle Passwörter im Klartext."),
         h("ol", { class: "schritte" }, h("li", {}, "Fünf Einträge stichprobenartig prüfen."), h("li", {}, "Alte Datei löschen, auch Kopien, Mailanhänge und Ausdrucke."), h("li", {}, "Im OneDrive den Papierkorb leeren. Damit sind auch die früheren Versionen der Datei weg."), h("li", {}, "Wichtige Passwörter ändern (E-Mail, Bank), wenn die Datei je geteilt oder gemailt wurde."))],
       [knopf("Fertig", zu, "primaer")]);

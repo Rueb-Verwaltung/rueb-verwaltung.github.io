@@ -66,7 +66,7 @@ Eigenes Modul `passwoerter/` (C172, Entscheidung vom 23.12.2026: kein externer D
 
 - **Datei:** ein gemeinsamer Tresor `Rüb-Verwaltung App/Passwörter/Familie.kdbx` im OneDrive, KeePass-Format KDBX 4 (AES-256, Argon2id 64 MB). Er lässt sich auch ohne die App mit jedem KeePass-Programm öffnen. Tagesstände liegen unter `Sicherung/`.
 - **Verschlüsselung** nur auf dem Gerät, mit unveränderten Bibliotheken (`passwoerter/lib/LIESMICH.md`). Das Hauptpasswort wird nirgends gespeichert und lässt sich nicht zurücksetzen.
-- **Speichern:** Jede neue Fassung wird vor dem Hochladen probeweise geöffnet. Haben beide Geräte geändert, werden die Stände zusammengeführt.
+- **Speichern:** Jede neue Fassung wird vor dem Hochladen probeweise geöffnet. Hat ein anderes Gerät inzwischen gespeichert, wird dessen Stand geladen und die eigene Änderung darauf neu angewendet. Haben beide dasselbe Feld geändert, hält die App an.
 - **Abschottung:** strenge Content-Security-Policy, keine fremden Skripte, kein Diktat, kein `innerHTML`, automatische Sperre. Auf dieser Seite keine weiteren Skripte einbinden.
 - **Grenzen:** kein automatisches Ausfüllen (kann eine Web-App nicht), nur mit Netz. Alle Module teilen sich eine Adresse: Wer Code auf `main` bringt, könnte das Hauptpasswort beim Eintippen abgreifen. Das GitHub-Konto braucht deshalb Zwei-Faktor-Anmeldung.
 

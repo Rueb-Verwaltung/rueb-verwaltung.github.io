@@ -11,12 +11,24 @@ window.TRESOR = (function () {
   // Argon2id: 64 MB Speicher, 4 Durchläufe, 2 Bahnen (über der OWASP-Mindestempfehlung, läuft auch auf älteren Handys)
   const ARGON = { M: 64 * 1024 * 1024, I: 4, P: 2 };
   const BEREICHE = ["Banken", "Behörden", "Einkauf", "Haus und Vermietung", "Technik"];
+  const VERLAUF = 50;   // so viele frühere Fassungen je Eintrag
   const fehler = (text, art) => Object.assign(new Error(text), { art });
 
+  // Zeitlimit wie ein Netzfehler behandeln, damit nichts endlos hängt
+  async function netz(adresse, opt = {}) {
+    const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 30000);
+    try { return await fetch(adresse, { ...opt, signal: ab.signal }); }
+    catch { throw new TypeError("Keine Verbindung."); }
+    finally { clearTimeout(uhr); }
+  }
+
+  let geraetFehler = false;   // Argon2 selbst gescheitert (z. B. zu wenig Speicher): Die Datei ist dann nicht schuld
   K.CryptoEngine.setArgon2Impl(async (passwort, salz, speicherKiB, durchlaeufe, laenge, bahnen, typ, version) => {
     if (version !== 0x13) throw fehler("Diese Argon2-Fassung wird nicht unterstützt.");
     const f = typ === K.CryptoEngine.Argon2TypeArgon2id ? hashwasm.argon2id : hashwasm.argon2d;
-    const erg = await f({ password: new Uint8Array(passwort), salt: new Uint8Array(salz), memorySize: speicherKiB, iterations: durchlaeufe, hashLength: laenge, parallelism: bahnen, outputType: "binary" });
+    let erg;
+    try { erg = await f({ password: new Uint8Array(passwort), salt: new Uint8Array(salz), memorySize: speicherKiB, iterations: durchlaeufe, hashLength: laenge, parallelism: bahnen, outputType: "binary" }); }
+    catch (e) { geraetFehler = true; throw e; }
     return erg.buffer.slice(erg.byteOffset, erg.byteOffset + erg.byteLength);
   });
 
@@ -29,7 +41,7 @@ window.TRESOR = (function () {
   async function token() {
     if (TOKEN && Date.now() < TOKEN.ablauf) return TOKEN.access;
     for (const refresh of [...new Set(anmeldungen())]) {
-      const res = await fetch(`https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      const res = await netz(`https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ client_id: CLIENT, scope: "openid profile offline_access Files.ReadWrite", grant_type: "refresh_token", refresh_token: refresh }) });
       const j = await res.json().catch(() => ({}));
       if (res.ok && j.access_token) { TOKEN = { access: j.access_token, ablauf: Date.now() + (j.expires_in - 60) * 1000 }; return TOKEN.access; }
@@ -41,12 +53,12 @@ window.TRESOR = (function () {
   /* ---------- OneDrive ---------- */
   const url = (p) => `${LAUFWERK}/root:/${ORDNER.pfad(p).split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
   async function ruf(adresse, { method = "GET", body, headers = {} } = {}) {
-    const res = await fetch(adresse, { method, body, cache: "no-store", headers: { Authorization: "Bearer " + await token(), ...headers } });
+    const res = await netz(adresse, { method, body, cache: "no-store", headers: { Authorization: "Bearer " + await token(), ...headers } });
     if (res.status === 404) return null;
     if (res.status === 401) { TOKEN = null; throw fehler("Bitte zuerst auf der Startseite anmelden.", "anmelden"); }
     if (res.status === 412) throw fehler("Inzwischen geändert.", "konflikt");
     if (res.status === 409) throw fehler("Gibt es schon.", "vorhanden");
-    if (!res.ok) throw fehler(`OneDrive-Fehler (${res.status})`);
+    if (!res.ok) throw fehler(`OneDrive-Fehler (${res.status})`, res.status >= 500 ? "server" : "");
     return res.json();
   }
   // Der App-Ordner muss sicher gefunden sein; sonst entstünde bei einer Störung ein zweiter, leerer Tresor
@@ -65,7 +77,7 @@ window.TRESOR = (function () {
     await ortKlar();
     const m = await ruf(`${url(DATEI)}?select=id,eTag,@microsoft.graph.downloadUrl`);
     if (!m) return null;
-    const res = await fetch(m["@microsoft.graph.downloadUrl"], { cache: "no-store" });
+    const res = await netz(m["@microsoft.graph.downloadUrl"], { cache: "no-store" });
     if (!res.ok) throw fehler(`Der Tresor konnte nicht geladen werden (${res.status}).`);
     return { bytes: await res.arrayBuffer(), etag: m.eTag };
   }
@@ -85,10 +97,13 @@ window.TRESOR = (function () {
   let db = null, bytes = null, etag = null, schluessel = null;   // schluessel: Hauptpasswort, im Speicher verschleiert (ProtectedValue)
   const zugang = (pv) => new K.Credentials(pv);
   async function entschluesseln(b, pv) {
+    geraetFehler = false;
     try { return await K.Kdbx.load(b, zugang(pv)); }
     catch (e) {
-      if (e.code === K.Consts.ErrorCodes.InvalidKey) throw fehler("Das Hauptpasswort stimmt nicht.", "passwort");
-      throw fehler("Die Tresor-Datei ist beschädigt oder kein KeePass-Format. Bitte im OneDrive eine frühere Version oder die Sicherung wiederherstellen.", "defekt");
+      const C = K.Consts.ErrorCodes;
+      if (e.code === C.InvalidKey) throw fehler("Das Hauptpasswort stimmt nicht.", "passwort");
+      if (!geraetFehler && [C.FileCorrupt, C.BadSignature, C.InvalidVersion].includes(e.code)) throw fehler("Die Tresor-Datei ist beschädigt oder kein KeePass-Format. Bitte im OneDrive eine frühere Version oder die Sicherung wiederherstellen.", "defekt");
+      throw fehler("Der Tresor lässt sich auf diesem Gerät gerade nicht öffnen, die Datei ist davon nicht betroffen. Bitte die App ganz schließen und neu starten.", "geraet");
     }
   }
   function verschluesselungSetzen(d) {
@@ -96,19 +111,35 @@ window.TRESOR = (function () {
     const p = d.header.kdfParameters, V = K.VarDictionary.ValueType;
     p.set("M", V.UInt64, K.Int64.from(ARGON.M)); p.set("I", V.UInt64, K.Int64.from(ARGON.I)); p.set("P", V.UInt32, ARGON.P);
   }
-  const anzahl = (d) => { let n = 0; for (const e of d.getDefaultGroup().allEntries()) n += e ? 1 : 0; return n; };
-  // Verschlüsseln und vor dem Hochladen gegenprüfen: Die neue Fassung muss sich öffnen lassen und gleich viele Einträge haben
+  // Vollständiger Inhalt aller Einträge zum Vergleichen (bleibt im Arbeitsspeicher)
+  const abdruck = (d) => JSON.stringify([...d.getDefaultGroup().allEntries()].map((e) => [e.uuid.id, e.parentGroup?.uuid.id, e.history.length, [...e.fields].map(([k, v]) => [k, text(v)]).sort((x, y) => (x[0] < y[0] ? -1 : 1))]).sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+  // Verschlüsseln und vor dem Hochladen gegenprüfen: Die neue Fassung muss sich öffnen lassen und denselben Inhalt haben
   async function packen(d, pv) {
+    if (d.meta.historyMaxItems !== -1 && (d.meta.historyMaxItems || 0) < VERLAUF) d.meta.historyMaxItems = VERLAUF;
     d.cleanup({ historyRules: true });
     const b = await d.save();
-    const probe = await entschluesseln(b, pv);
-    if (anzahl(probe) !== anzahl(d)) throw fehler("Die Gegenprüfung ist fehlgeschlagen. Es wurde nichts gespeichert.");
+    if (abdruck(await entschluesseln(b, pv)) !== abdruck(d)) throw fehler("Die Gegenprüfung ist fehlgeschlagen. Es wurde nichts gespeichert.");
     return b;
+  }
+  const gleich = (a, b) => { const x = new Uint8Array(a), y = new Uint8Array(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
+  // Hochladen. Geht die Antwort verloren, nachsehen, ob die Datei trotzdem angekommen ist. Ergebnis: neuer eTag
+  async function hochladen(b, kopf, zusatz = "") {
+    try {
+      const m = await ruf(`${url(DATEI)}:/content${zusatz}`, { method: "PUT", body: b, headers: { ...BIN, ...kopf } });
+      if (!m) throw fehler("Der Tresor wurde im OneDrive nicht gefunden. Es wurde nichts gespeichert.");
+      return m.eTag;
+    } catch (e) {
+      if (!(e instanceof TypeError) && e.art !== "server") throw e;
+      let f;
+      try { f = await holen(); } catch { throw fehler("Unklar, ob gespeichert wurde: Die Verbindung ist abgebrochen. Bitte mit Netz noch einmal speichern.", "unklar"); }
+      if (f && gleich(f.bytes, b)) return f.etag;
+      throw fehler("Keine Verbindung. Es wurde nichts gespeichert.", "netz");
+    }
   }
 
   async function anlegen(passwort) {
     await ortKlar();
-    if (await ruf(`${url(DATEI)}?$select=id`)) throw fehler("Es gibt schon einen Tresor. Bitte neu laden.", "vorhanden");
+    if ((await lage()) !== "neu") throw fehler("Es gibt schon einen Tresor oder eine Sicherung. Bitte neu laden.", "vorhanden");
     const pv = K.ProtectedValue.fromString(passwort);
     const d = K.Kdbx.create(zugang(pv), "Familie");
     d.setVersion(4); verschluesselungSetzen(d);
@@ -117,9 +148,15 @@ window.TRESOR = (function () {
     d.createRecycleBin(); d.getGroup(d.meta.recycleBinUuid).name = "Papierkorb";
     const b = await packen(d, pv);
     await ordnerSicher(ORDNERPFAD);
-    const m = await ruf(`${url(DATEI)}:/content?@microsoft.graph.conflictBehavior=fail`, { method: "PUT", body: b, headers: BIN });
-    d.removeLocalEditState();
-    db = d; bytes = b; etag = m.eTag; schluessel = pv;
+    const neu = await hochladen(b, {}, "?@microsoft.graph.conflictBehavior=fail");
+    db = d; bytes = b; etag = neu; schluessel = pv;
+    await sichern(b).catch(() => {});   // auch als Merker: Es gab hier schon einen Tresor
+  }
+  // "da", "neu" (noch nie angelegt) oder "fehlt" (Datei weg, aber Sicherungen vorhanden: nie still neu anfangen)
+  async function lage() {
+    if (await ruf(`${url(DATEI)}?$select=id`)) return "da";
+    const s = await ruf(`${url(SICHERUNG)}:/children?$select=name&$top=1`);
+    return s?.value?.length ? "fehlt" : "neu";
   }
   async function oeffnen(passwort) {
     const f = await holen();
@@ -129,7 +166,8 @@ window.TRESOR = (function () {
   }
 
   let kette = Promise.resolve();
-  // Ändern und speichern, immer nacheinander. Hat das andere Gerät inzwischen gespeichert, werden beide Stände zusammengeführt.
+  // Ändern und speichern, immer nacheinander. Hat das andere Gerät inzwischen gespeichert, wird dessen Stand geladen
+  // und die eigene Änderung darauf neu angewendet (kein Zusammenmischen ganzer Einträge).
   function aendern(mutator) {
     const lauf = kette.then(() => aendernJetzt(mutator));
     kette = lauf.catch(() => {});
@@ -138,28 +176,23 @@ window.TRESOR = (function () {
   async function aendernJetzt(mutator) {
     if (!db) throw fehler("Der Tresor ist gesperrt.");
     try {
-      const erg = mutator(db);
       for (let versuch = 0; versuch < 4; versuch++) {
-        const b = await packen(db, schluessel);
+        const erg = mutator(db), b = await packen(db, schluessel);
         await sichern(bytes);
-        try {
-          const m = await ruf(`${url(DATEI)}:/content`, { method: "PUT", body: b, headers: { ...BIN, "If-Match": etag } });
-          if (!m) throw fehler("Der Tresor wurde im OneDrive nicht gefunden. Es wurde nichts gespeichert.");
-          db.removeLocalEditState(); bytes = b; etag = m.eTag;
-          return erg;
-        } catch (e) {
+        try { etag = await hochladen(b, { "If-Match": etag }); bytes = b; return erg; }
+        catch (e) {
           if (e.art !== "konflikt") throw e;
           const f = await holen();
           if (!f) throw fehler("Der Tresor wurde im OneDrive nicht gefunden. Es wurde nichts gespeichert.");
           let fern;
           try { fern = await entschluesseln(f.bytes, schluessel); }
           catch (x) { throw x.art === "passwort" ? fehler("Das Hauptpasswort wurde auf einem anderen Gerät geändert. Bitte sperren und neu öffnen.") : x; }
-          db.merge(fern); bytes = f.bytes; etag = f.etag;
+          db = fern; bytes = f.bytes; etag = f.etag;
         }
       }
       throw fehler("Speichern nicht möglich, bitte noch einmal versuchen.");
     } catch (e) {
-      // Nichts Halbes behalten: zurück auf den letzten gespeicherten Stand
+      // Nichts Halbes behalten: zurück auf den letzten bekannten Stand aus dem OneDrive
       try { db = await entschluesseln(bytes, schluessel); } catch { db = null; }
       if (e instanceof TypeError) throw fehler("Keine Verbindung. Es wurde nichts gespeichert.", "netz");
       throw e;
@@ -174,11 +207,14 @@ window.TRESOR = (function () {
       d.meta.keyChanged = new Date(); verschluesselungSetzen(d);
       const b = await packen(d, pv);
       await sichern(f.bytes);
-      let m;
-      try { m = await ruf(`${url(DATEI)}:/content`, { method: "PUT", body: b, headers: { ...BIN, "If-Match": f.etag } }); }
-      catch (e) { throw e.art === "konflikt" ? fehler("Gerade hat ein anderes Gerät gespeichert. Bitte noch einmal versuchen.") : e; }
-      if (!m) throw fehler("Der Tresor wurde im OneDrive nicht gefunden.");
-      d.removeLocalEditState(); db = d; bytes = b; etag = m.eTag; schluessel = pv;
+      let neuerStand;
+      try { neuerStand = await hochladen(b, { "If-Match": f.etag }); }
+      catch (e) {
+        if (e.art === "konflikt") throw fehler("Gerade hat ein anderes Gerät gespeichert. Bitte noch einmal versuchen.");
+        if (e.art === "unklar") throw fehler("Unklar, ob geändert wurde: Die Verbindung ist abgebrochen. Bitte beide Hauptpasswörter aufbewahren, sperren und prüfen, welches öffnet.", "unklar");
+        throw e;
+      }
+      db = d; bytes = b; etag = neuerStand; schluessel = pv;
     });
     kette = lauf.catch(() => {});
     return lauf;
@@ -197,33 +233,52 @@ window.TRESOR = (function () {
   const verlauf = (id) => finden(id).history.map((h) => ({ zeit: h.times.lastModTime, passwort: text(h.fields.get("Password")) })).reverse()
     .filter((h, i, a) => h.passwort && h.passwort !== passwort(id) && a.findIndex((x) => x.passwort === h.passwort) === i);
   function bereiche() { const k = korb(); return [...db.getDefaultGroup().allGroups()].filter((g) => { for (let x = g; x; x = x.parentGroup) if (x === k) return false; return true; }).map((g) => ({ id: g.uuid.id, name: g.name || "Allgemein" })); }
-  function felderSetzen(e, w) {
-    e.fields.set("Title", w.titel); e.fields.set("UserName", w.nutzer || ""); e.fields.set("URL", w.url || ""); e.fields.set("Notes", w.notiz || "");
-    e.fields.set("Password", K.ProtectedValue.fromString(w.passwort || ""));
+  // Tabulator und Steuerzeichen gingen im KeePass-Format sonst still verloren; Passwörter sind davon nicht betroffen
+  const sauber = (t) => String(t || "").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
+  const FELDER = { titel: ["Title", "Name"], nutzer: ["UserName", "Benutzer"], url: ["URL", "Webseite"], notiz: ["Notes", "Notiz"], passwort: ["Password", "Passwort"] };
+  function setzen(e, w) {   // nur die übergebenen Felder
+    for (const [k, [feld]] of Object.entries(FELDER)) if (k in w) e.fields.set(feld, k === "passwort" ? K.ProtectedValue.fromString(w[k]) : sauber(w[k]));
+    const vorher = +e.times.lastModTime || 0;
+    e.times.update();
+    if (+e.times.lastModTime <= vorher) e.times.lastModTime = new Date(vorher + 1000);   // Uhr eines Geräts ging vor
   }
-  const speichern = (id, w) => aendern((d) => {
-    const g = d.getGroup(w.bereichId) || d.getDefaultGroup();
-    if (!id) { const e = d.createEntry(g); felderSetzen(e, w); e.times.update(); return e.uuid.id; }
+  const suchen = (id) => { try { return finden(id); } catch { return null; } };
+  const neueId = () => K.KdbxUuid.random().id;
+  // neu: Die Kennung steht vorher fest, damit ein zweiter Versuch keinen doppelten Eintrag anlegt
+  const anlegenEintrag = (id, w) => aendern((d) => {
+    let e = suchen(id);
+    if (!e) { e = d.createEntry(d.getGroup(w.bereichId) || d.getDefaultGroup()); e.uuid = new K.KdbxUuid(id); }
+    setzen(e, w);
+  });
+  // w: nur geänderte Felder, alt: Stand beim Öffnen des Formulars. Hat inzwischen jemand dasselbe Feld geändert, wird angehalten.
+  const aendernEintrag = (id, w, alt) => aendern((d) => {
     const e = finden(id);
-    e.pushHistory(); felderSetzen(e, w); e.times.update();
-    if (e.parentGroup !== g) d.move(e, g);
-    return id;
+    if (imKorb(e)) throw fehler("Der Eintrag wurde inzwischen gelöscht. Es wurde nichts gespeichert. Er liegt unter „Mehr“ im Papierkorb.");
+    for (const [k, [feld, name]] of Object.entries(FELDER)) if (k in w) {
+      const jetzt = text(e.fields.get(feld));
+      if (jetzt !== alt[k] && jetzt !== (k === "passwort" ? w[k] : sauber(w[k]))) throw fehler(`„${name}“ wurde inzwischen auf einem anderen Gerät geändert. Es wurde nichts gespeichert. Bitte die eigene Eingabe merken, abbrechen und den Eintrag neu öffnen.`, "beide");
+    }
+    e.pushHistory(); setzen(e, w);
+    const g = w.bereichId && d.getGroup(w.bereichId);
+    if (g && e.parentGroup !== g) d.move(e, g);
   });
   const loeschen = (id) => aendern((d) => { d.remove(finden(id)); });
-  const zurueckholen = (id) => aendern((d) => { d.move(finden(id), d.getDefaultGroup()); });
-  // Übernahme aus einer Tabelle; genau gleiche Einträge (Name, Benutzer, Passwort) werden übersprungen
+  const zurueckholen = (id) => aendern((d) => {
+    const e = finden(id), v = e.previousParentGroup && d.getGroup(e.previousParentGroup);
+    d.move(e, v && v !== korb() ? v : d.getDefaultGroup());
+  });
+  // Übernahme aus einer Tabelle. Übersprungen wird nur, was in allen Feldern gleich ist; die Namen kommen zurück.
   const uebernehmen = (neue) => aendern((d) => {
-    const schl = (t, n, p) => JSON.stringify([t.toLowerCase(), n.toLowerCase(), p]);
-    const da = new Set(liste().filter((x) => !x.geloescht).map((x) => schl(x.titel, x.nutzer, passwort(x.id))));
-    let dazu = 0, doppelt = 0;
+    const schl = (w, b) => JSON.stringify([w.titel, w.nutzer, w.url, w.notiz].map(sauber).concat(w.passwort, b.toLowerCase()));
+    const allgemein = d.getDefaultGroup().name || "Allgemein";
+    const da = new Set(liste().filter((x) => !x.geloescht).map((x) => schl({ ...x, passwort: passwort(x.id) }, x.bereich)));
+    const doppelt = []; let dazu = 0;
     for (const w of neue) {
-      const s = schl(w.titel, w.nutzer, w.passwort);
-      if (da.has(s)) { doppelt++; continue; }
+      const name = sauber(w.bereich).trim() || allgemein, s = schl(w, name);
+      if (da.has(s)) { doppelt.push(w.titel); continue; }
       da.add(s);
-      const name = w.bereich.trim();
-      const g = name ? bereiche().find((b) => b.name.toLowerCase() === name.toLowerCase()) : null;
-      const ziel = g ? d.getGroup(g.id) : name ? d.createGroup(d.getDefaultGroup(), name) : d.getDefaultGroup();
-      const e = d.createEntry(ziel); felderSetzen(e, w); e.times.update(); dazu++;
+      const g = bereiche().find((b) => b.name.toLowerCase() === name.toLowerCase());
+      setzen(d.createEntry(g ? d.getGroup(g.id) : d.createGroup(d.getDefaultGroup(), name)), w); dazu++;
     }
     return { dazu, doppelt };
   });
@@ -250,6 +305,6 @@ window.TRESOR = (function () {
   // Hauptpasswort: 4 × 4 gut lesbare Zeichen, rund 79 Bit, von Hand abschreibbar
   function hauptpasswortVorschlag() { const z = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => z[zufall(z.length)]).join("")).join("-"); }
 
-  return { vorhanden: async () => { await ortKlar(); return !!(await ruf(`${url(DATEI)}?$select=id`)); }, anlegen, oeffnen, hauptpasswortAendern, offen: () => !!db,
-    liste, passwort, verlauf, bereiche, speichern, loeschen, zurueckholen, uebernehmen, pruefen, erzeugen, hauptpasswortVorschlag, ort: () => ORDNER.pfad(DATEI) };
+  return { lage: async () => { await ortKlar(); return lage(); }, fertig: () => kette, neueId, anlegen, oeffnen, hauptpasswortAendern, offen: () => !!db,
+    liste, passwort, verlauf, bereiche, anlegenEintrag, aendernEintrag, loeschen, zurueckholen, uebernehmen, pruefen, erzeugen, hauptpasswortVorschlag, ort: () => ORDNER.pfad(DATEI) };
 })();

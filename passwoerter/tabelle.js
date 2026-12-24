@@ -19,8 +19,8 @@ window.TABELLE = (function () {
         }
         const danach = text[j + 1];
         const sauber = j < text.length && (danach === undefined || danach === trenner || danach === "\n");
-        // Excel rahmt beim Kopieren nur Felder mit Umbruch oder Tabulator; sonst gehört das Zeichen zum Passwort
-        if (sauber && (trenner !== "\t" || /[\n\t]/.test(t))) { wert = t; i = j + 1; }
+        // Excel rahmt beim Kopieren Felder mit Umbruch; sonst gehört das Zeichen zum Passwort
+        if (sauber && (trenner !== "\t" || (/\n/.test(t) && !/\t/.test(t)))) { wert = t; i = j + 1; }
       }
       if (wert === null) {
         let j = i;
@@ -37,7 +37,7 @@ window.TABELLE = (function () {
   }
 
   const MUSTER = [
-    ["passwort", /pass(wor[td])?|kennwort|^pw$|^pwd$|^pin$|geheim/i],
+    ["passwort", /^(pass(wor[dt])?|kennwort|pw|pwd|pin|geheimzahl|zugangscode)(?![a-zäöü0-9])[^0-9]{0,20}$/i],
     ["nutzer", /benutzer|nutzer|user|login|anmelde|e-?mail|kennung|kunden-?n/i],
     ["url", /url|web|link|internet|adresse|homepage/i],
     ["notiz", /noti[zc]|note|bemerkung|hinweis|kommentar|info/i],
@@ -52,7 +52,7 @@ window.TABELLE = (function () {
       const m = MUSTER.find(([ziel, re]) => !vergeben.has(ziel) && re.test(k.trim()));
       if (m) { ziele[i] = m[0]; vergeben.add(m[0]); }
     });
-    const ueberschrift = zeilen.length > 1 && vergeben.size >= 2 && !kopf.some((k) => /@|:\/\//.test(k));
+    const ueberschrift = zeilen.length > 1 && vergeben.size >= 2 && vergeben.has("passwort") && !kopf.some((k) => /@|:\/\//.test(k));
     if (!ueberschrift) return { ueberschrift: false, ziele: kopf.map((_, i) => ["titel", "nutzer", "passwort", "url"][i] || "anhang") };
     return { ueberschrift: true, ziele: ziele.map((z) => z || "anhang") };
   }
@@ -66,7 +66,7 @@ window.TABELLE = (function () {
         const ziel = ziele[i];
         if (!ziel || ziel === "weglassen" || !w.trim()) return;
         if (ziel === "anhang") extra.push(kopf[i]?.trim() ? `${kopf[i].trim()}: ${w.trim()}` : w.trim());
-        else e[ziel] = w.trim();
+        else e[ziel] = ziel === "passwort" ? w : w.trim();   // Passwörter nie verändern
       });
       e.notiz = [e.notiz, ...extra].filter(Boolean).join("\n");
       if (!e.titel) e.titel = e.url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0] || e.nutzer || `Ohne Namen ${n + 1}`;
