@@ -494,40 +494,11 @@ function ziehbar(kasten, sel, fertig) {
   ziehbar(kasten, "a.modul", (l) => LS.set("modulReihe", l.map(schluessel)));
   ziehbar($("#favoriten"), "a", (l) => LS.set("favoriten", l.map((a) => a.dataset.fav)));
 }
-/* ---------- Wischen auf „Heute“ öffnet ein gewähltes Modul (C187) ----------
-   Rechtswisch = Kalender, Linkswisch = Post, je Gerät unter „Mehr“ änderbar. Der Bildschirmrand gehört der
-   Zurück-Geste des Handys, die Leiste unten scrollt weiter seitlich. */
-const WISCH_STANDARD = { rechts: "kalender", links: "post" }, WISCH_WEG = 80, WISCH_RAND = 28;
+/* ---------- Wischen auf „Heute“ öffnet ein gewähltes Modul (C187, Richtungen getauscht und weich in C198) ----------
+   Linkswisch = Kalender, Rechtswisch = Post, je Gerät unter „Mehr“ änderbar. Die Bewegung selbst steht in wischen.js. */
+const WISCH_STANDARD = { links: "kalender", rechts: "post" };
 const wischZiel = (r) => { const k = { ...WISCH_STANDARD, ...LS.get("wischen", {}) }[r]; return ZIELE.find(([x]) => x === k); };   // „aus“ = kein Ziel
-{
-  const flaeche = $("main"); let g = null, schild = null;
-  const weg = () => { schild?.remove(); schild = null; g = null; };
-  const darf = (e) => !document.body.matches(".ansicht-ki, .ansicht-mehr, .sucht") && !document.querySelector("dialog[open], .gezogen")
-    && !e.target.closest("input, textarea, select");
-  flaeche.addEventListener("touchstart", (e) => {
-    weg(); const t = e.touches[0];
-    if (e.touches.length === 1 && darf(e) && t.clientX > WISCH_RAND && t.clientX < innerWidth - WISCH_RAND) g = { x: t.clientX, y: t.clientY, dx: 0, quer: false };
-  }, { passive: true });
-  flaeche.addEventListener("touchmove", (e) => {
-    if (!g) return;
-    if (e.touches.length > 1 || document.querySelector(".gezogen")) return weg();
-    const t = e.touches[0], dy = t.clientY - g.y; g.dx = t.clientX - g.x;
-    if (!g.quer) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(g.dx)) return weg();   // hoch oder runter: scrollen
-      if (Math.abs(g.dx) < 16 || Math.abs(g.dx) < Math.abs(dy) * 1.5) return;
-      g.quer = true;
-    }
-    const r = g.dx > 0 ? "rechts" : "links", z = wischZiel(r);
-    if (!z) { schild?.remove(); schild = null; return; }
-    if (!schild) { schild = document.createElement("div"); schild.setAttribute("aria-hidden", "true"); document.body.appendChild(schild); }
-    schild.className = `wisch-schild ${r}${Math.abs(g.dx) >= WISCH_WEG ? " an" : ""}`; schild.textContent = z[1];
-  }, { passive: true });
-  flaeche.addEventListener("touchend", () => {
-    const z = g?.quer && Math.abs(g.dx) >= WISCH_WEG && wischZiel(g.dx > 0 ? "rechts" : "links");
-    weg(); if (z) location.href = z[2];
-  });
-  flaeche.addEventListener("touchcancel", weg);
-}
+window.RB_WISCHZIEL = (r) => { const z = wischZiel(r); return z ? { name: z[1], url: z[2] } : null; };
 function wischWahlRender() {
   const feld = (r, t) => `<label>${t}<select data-wisch="${r}">${[["aus", "Aus"], ...ZIELE.filter(([, , u]) => !/^https:/.test(u))].map(([k, n]) => `<option value="${k}"${k === (wischZiel(r)?.[0] || "aus") ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
   $("#wisch-wahl").innerHTML = feld("rechts", "Nach rechts wischen") + feld("links", "Nach links wischen");

@@ -18,6 +18,7 @@
     + "html.rb-hin::view-transition-old(root){animation:rb-weg .3s ease-out both}"
     + "html.rb-her::view-transition-old(root){z-index:1;animation:rb-auf .24s cubic-bezier(.5,0,.8,.4) reverse both}"
     + "html.rb-her::view-transition-new(root){animation:rb-weg .24s ease-out reverse both}"
+    + "html.rb-blende::view-transition-old(root){z-index:1;animation:rb-aus .2s ease-out both}@keyframes rb-aus{to{opacity:0}}"
     + "@keyframes rb-auf{from{clip-path:circle(5% at var(--rb-x,50%) var(--rb-y,50%));opacity:.3}40%{opacity:1}to{clip-path:circle(150% at var(--rb-x,50%) var(--rb-y,50%))}}"
     + "@keyframes rb-weg{to{transform:scale(.95);opacity:.5}}"
     + ".rb-tipp{scale:.96;transition:scale .08s ease-out}"
@@ -88,8 +89,10 @@
     var w = document.documentElement, p = null; if (!e.viewTransition) return;
     try { p = JSON.parse(sessionStorage.getItem("rb.tipp")); } catch (x) {}
     w.style.setProperty("--rb-x", (p ? p[0] : 50) + "%"); w.style.setProperty("--rb-y", (p ? p[1] : 50) + "%");
-    var her = !start(von) && start(nach); w.classList.toggle("rb-her", her); w.classList.toggle("rb-hin", !her);
-    e.viewTransition.finished.catch(function () {}).then(function () { w.classList.remove("rb-her", "rb-hin"); });
+    var gewischt = 0; try { gewischt = Number(sessionStorage.getItem("rb.wisch")); sessionStorage.removeItem("rb.wisch"); } catch (x) {}
+    var blende = Date.now() - gewischt < 8000; w.classList.toggle("rb-blende", blende);
+    var her = !blende && !start(von) && start(nach); w.classList.toggle("rb-her", her); w.classList.toggle("rb-hin", !blende && !her);
+    e.viewTransition.finished.catch(function () {}).then(function () { w.classList.remove("rb-her", "rb-hin", "rb-blende"); });
   }
   // Abgebrochene Übergänge (z. B. sofort weitergetippt) sind kein Fehler
   function still(t) { if (t) [t.ready, t.finished, t.updateCallbackDone].forEach(function (p) { if (p) p.catch(function () {}); }); }

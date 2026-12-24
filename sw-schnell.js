@@ -28,13 +28,25 @@ const SCHNELL = {
       }));
       return;
     }
-    const netz = this.holen(e, name);
-    if (e.request.mode !== "navigate" || /[?&](code|error)=/.test(u.search)) { e.respondWith(netz.catch(offline)); return; }
-    e.waitUntil(netz.catch(() => {}));
-    e.respondWith((async () => {
-      const da = await caches.open(name).then((c) => c.match(e.request, { ignoreSearch: true }));
-      if (!da) return netz.catch(offline);
-      return Promise.race([netz.catch(() => da), new Promise((ok) => setTimeout(ok, this.FRIST, da))]);
-    })());
+    if (e.request.mode === "navigate" && !u.search) {
+      e.respondWith(this.geradeGeholt(e.request).then((r) => r || this.seite(e, name, offline)));
+      return;
+    }
+    e.respondWith((e.request.mode === "navigate" && !/[?&](code|error)=/.test(u.search) ? this.seite(e, name, offline) : this.holen(e, name)).catch(offline));
+  },
+  async seite(e, name, offline) {
+    const netz = this.holen(e, name); netz.catch(() => {});
+    const da = await caches.open(name).then((c) => c.match(e.request, { ignoreSearch: true }));
+    if (!da) return netz.catch(offline);
+    return Promise.race([netz.catch(() => da), new Promise((ok) => setTimeout(ok, this.FRIST, da))]);
+  },
+  // Beim Wischen holt wischen.js die Seite schon vor (C198): höchstens 15 s alt, egal in welchem Speicher, dann ohne Nachfrage
+  async geradeGeholt(anfrage) {
+    let neu = null, zeit = Date.now() - 15e3;
+    for (const n of await caches.keys()) {
+      const r = await (await caches.open(n)).match(anfrage.url.split("#")[0], { ignoreVary: true }), z = r && Date.parse(r.headers.get("date") || 0);
+      if (z > zeit) { neu = r; zeit = z; }
+    }
+    return neu;
   },
 };
