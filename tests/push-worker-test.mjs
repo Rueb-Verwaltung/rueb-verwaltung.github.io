@@ -59,30 +59,37 @@ gesendet.length = 0;
 r = await (await anfrage("/senden", { an: "Peter & Jana", titel: "Für beide" })).json();
 pruef("„Peter & Jana“ erreicht alle Geräte; abgemeldetes Gerät (410) wird entfernt", gesendet.length === 3 && ![...kv.keys()].some((k) => kv.get(k).includes("/weg")), { r, n: gesendet.length });
 
-// Plan: fällige Erinnerung genau einmal, verpasste (älter 20 Min) nicht
-const jetzt = Date.now();
-await anfrage("/plan", { eintraege: [
-  { id: "t1", zeit: new Date(jetzt - 60e3).toISOString(), titel: "10:00 · Zahnarzt", an: ["Jana"] },
-  { id: "t2", zeit: new Date(jetzt + 3600e3).toISOString(), titel: "später", an: ["Peter"] },
-  { id: "t3", zeit: new Date(jetzt - 3600e3).toISOString(), titel: "längst vorbei", an: ["Peter"] },
-] });
+// Plan: Fälliges geht beim Eintreffen des Plans sofort raus, Späteres über den Zeitplan, jedes genau einmal
+const jetzt = Date.now(), iso = (ms) => new Date(jetzt + ms).toISOString();
+const plan1 = [
+  { id: "t1", zeit: iso(-60e3), titel: "10:00 · Zahnarzt", an: ["Jana"] },
+  { id: "t2", zeit: iso(3600e3), titel: "später", an: ["Peter"] },
+  { id: "t3", zeit: iso(-3600e3), titel: "längst vorbei", an: ["Peter"] }];
 gesendet.length = 0;
-const n1 = await W.faelligeSenden(env, jetzt);
-const n2 = await W.faelligeSenden(env, jetzt + 60e3);
-pruef("Plan: nur die fällige Erinnerung, nur an Jana, kein zweites Mal", n1 === 1 && n2 === 0 && gesendet.length === 1 && gesendet[0].url.endsWith("/jana"), { n1, n2, gesendet });
-await anfrage("/plan", { eintraege: [{ id: "t1", zeit: new Date(jetzt - 60e3).toISOString(), titel: "10:00 · Zahnarzt", an: ["Jana"] }] });
-gesendet.length = 0; await W.faelligeSenden(env, jetzt + 120e3);
-pruef("Neuer Plan vom Kalender: bereits gesendete Erinnerung bleibt gesendet", gesendet.length === 0, gesendet);
+const p1 = await (await anfrage("/plan", { eintraege: plan1 })).json();
+pruef("Plan: fällige Erinnerung sofort, nur an Jana, längst Vergangenes nicht", p1.sofort === 1 && gesendet.length === 1 && gesendet[0].url.endsWith("/jana"), { p1, gesendet });
+gesendet.length = 0;
+const n1 = await W.faelligeSenden(env, jetzt + 60e3), p2 = await (await anfrage("/plan", { eintraege: plan1 })).json();
+pruef("Kein zweites Mal, weder im Zeitplan noch bei neuem Plan", n1 === 0 && p2.sofort === 0 && gesendet.length === 0, { n1, p2 });
+const n2 = await W.faelligeSenden(env, jetzt + 3600e3 + 20e3), n3 = await W.faelligeSenden(env, jetzt + 3600e3 + 80e3);
+pruef("Zeitplan: spätere Erinnerung zur Uhrzeit an Peter, genau einmal", n2 === 1 && n3 === 0 && gesendet.length === 1 && gesendet[0].url.endsWith("/peter"), { n2, n3, gesendet });
+// Speicher: ohne Fälliges kein Schreibzugriff (Tageslimit), Zeitplan überschreibt den Plan nie
+const setze = env.PUSH.put; const geschrieben = []; env.PUSH.put = (k, v) => { geschrieben.push(k); return setze.call(env.PUSH, k, v); };
+await W.faelligeSenden(env, jetzt + 3600e3 + 140e3);
+pruef("Leerlauf schreibt nichts", geschrieben.length === 0, geschrieben);
+await anfrage("/plan", { eintraege: [{ id: "t5", zeit: iso(7200e3), titel: "noch später", an: ["Jana"] }] }); geschrieben.length = 0;
+await W.faelligeSenden(env, jetzt + 7200e3);
+pruef("Zeitplan schreibt nur „gesendet“, nicht den Plan", JSON.stringify(geschrieben) === '["gesendet"]', geschrieben);
+env.PUSH.put = setze;
 // Kurzfristig angelegt (24.12.2026): Standard „30 Min. vorher“ liegt schon in der Vergangenheit
-const iso = (ms) => new Date(jetzt + ms).toISOString();
-await anfrage("/plan", { eintraege: [
+gesendet.length = 0;
+const k1 = await (await anfrage("/plan", { eintraege: [
   { id: "kurz", zeit: iso(-30 * 60e3), beginn: iso(-44e3), titel: "gerade begonnen", an: ["Jana"] },
   { id: "bald", zeit: iso(-25 * 60e3), beginn: iso(5 * 60e3), titel: "beginnt gleich", an: ["Jana"] },
   { id: "alt", zeit: iso(-90 * 60e3), beginn: iso(-60 * 60e3), titel: "lange vorbei", an: ["Jana"] },
-  { id: "kaputt", zeit: iso(-90 * 60e3), beginn: "x", titel: "Beginn unlesbar", an: ["Jana"] }] });
-gesendet.length = 0;
-const k1 = await W.faelligeSenden(env, jetzt), k2 = await W.faelligeSenden(env, jetzt + 5 * 60e3);
-pruef("Kurzfristig angelegt: sofort erinnern, genau einmal; lange Vergangenes nicht", k1 === 2 && k2 === 0 && gesendet.length === 2, { k1, k2, n: gesendet.length });
+  { id: "kaputt", zeit: iso(-90 * 60e3), beginn: "x", titel: "Beginn unlesbar", an: ["Jana"] }] })).json();
+const k2 = await W.faelligeSenden(env, jetzt + 5 * 60e3);
+pruef("Kurzfristig angelegt: sofort erinnern, genau einmal; lange Vergangenes nicht", k1.sofort === 2 && k2 === 0 && gesendet.length === 2, { k1, k2, n: gesendet.length });
 pruef("Fremde Links werden ersetzt", JSON.parse(kv.get("plan")).eintraege.every((e) => e.link.startsWith("https://rueb-verwaltung.github.io")));
 
 console.log(ok ? "\nALLE OK" : "\nFEHLER");

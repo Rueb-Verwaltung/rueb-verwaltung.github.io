@@ -32,6 +32,6 @@ Ein neues Schlüsselpaar (Schritt 4) macht alle angemeldeten Geräte ungültig; 
 - Nur angemeldete Geräte des Familienkontos: Der Worker prüft jedes Token bei Microsoft (eigenes OneDrive = DRIVE_ID).
 - Gespeichert in Cloudflare KV: Geräte-Abos (technische Adresse des Push-Dienstes, Person) und die Erinnerungen der nächsten 14 Tage (Uhrzeit, Titel, Ort). Keine Finanz- oder Gesundheitsdaten.
 - Nachrichten sind Ende-zu-Ende verschlüsselt (RFC 8291); Google/Apple sehen den Inhalt nicht.
-- Kosten: im kostenlosen Tarif von Cloudflare (Cron alle 5 Minuten, wenige Anfragen am Tag).
+- Kosten: im kostenlosen Tarif von Cloudflare (Cron jede Minute, Speicher wird nur bei Änderungen beschrieben, wenige Anfragen am Tag).
 
 Tests: `tests/push-worker-test.mjs` (Verschlüsselung gegen Referenz http_ece, VAPID, Senden, Plan) und `tests/push-c79-test.js` (Startseite, Kalender, Android, iPhone).

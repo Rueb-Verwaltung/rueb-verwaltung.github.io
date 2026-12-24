@@ -8,7 +8,7 @@
      POST /senden   { an:[...], titel, text, link }   sofort senden
      POST /plan     { eintraege:[{ id, zeit, beginn?, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
      GET  /status                              Anzahl Geräte je Person
-   Zeitgesteuert (cron alle 5 Minuten): fällige Erinnerungen aus dem Plan senden.
+   Zeitgesteuert (cron jede Minute): fällige Erinnerungen aus dem Plan senden.
 
    Prüfung der Anmeldung: Der Worker fragt mit dem Token bei Microsoft das eigene OneDrive ab
    und vergleicht dessen Kennung mit dem Geheimnis DRIVE_ID. Keine Adresse, kein Name im Code.
@@ -93,22 +93,36 @@ export async function senden(env, an, nachricht) {
   return { an: ziel, geraete: liste.length, ok };
 }
 
-/* ---------- Erinnerungsplan ---------- */
-export async function faelligeSenden(env, jetzt = Date.now()) {
-  const plan = (await env.PUSH.get("plan", "json")) || { eintraege: [], gesendet: {} };
-  let n = 0;
-  for (const e of plan.eintraege) {
-    const t = Date.parse(e.zeit), merk = e.id + "@" + e.zeit;
-    if (!(t <= jetzt) || plan.gesendet[merk]) continue;
-    plan.gesendet[merk] = jetzt;
+/* ---------- Erinnerungsplan ----------
+   Zwei Einträge im Speicher, damit sich Kalender und Zeitplan nicht gegenseitig überschreiben:
+   „plan“ schreibt nur der Kalender (/plan), „gesendet“ nur der Zeitplan. Geschrieben wird nur bei Änderung (Tageslimit). */
+const merkmal = (e) => e.id + "@" + e.zeit;
+const frisch = (o, jetzt) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => jetzt - v <= 3 * 864e5));
+const HIER_GESENDET = new Map();   // zusätzlich zum Speicher, der bis zu einer Minute nachläuft
+async function faellige(env, eintraege, bekannt, jetzt) {
+  const neu = {}; let n = 0;
+  for (const e of eintraege) {
+    const t = Date.parse(e.zeit), merk = merkmal(e);
+    if (!(t <= jetzt) || bekannt[merk] || HIER_GESENDET.has(merk)) continue;
+    neu[merk] = jetzt; HIER_GESENDET.set(merk, jetzt);
     // Kurzfristig angelegt: Erinnerungszeit schon vorbei, Beginn aber noch nicht (oder gerade erst) – sofort erinnern
     if (jetzt - Math.max(t, Date.parse(e.beginn) || 0) > NACHLAUF_MS) continue;
     await senden(env, e.an, { titel: e.titel, text: e.text || "", link: e.link || HERKUNFT + "/kalender/", tag: e.id });
     n++;
   }
-  for (const [k, v] of Object.entries(plan.gesendet)) if (jetzt - v > 3 * 864e5) delete plan.gesendet[k];
-  plan.eintraege = plan.eintraege.filter((e) => Date.parse(e.zeit) > jetzt - NACHLAUF_MS);
-  await env.PUSH.put("plan", JSON.stringify(plan));
+  return { neu, n };
+}
+export async function faelligeSenden(env, jetzt = Date.now()) {
+  const plan = (await env.PUSH.get("plan", "json")) || {}, alt = (await env.PUSH.get("gesendet", "json")) || {};
+  const { neu, n } = await faellige(env, plan.eintraege || [], { ...alt, ...plan.gesendet }, jetzt);
+  if (Object.keys(neu).length) await env.PUSH.put("gesendet", JSON.stringify({ ...frisch(alt, jetzt), ...neu }));
+  return n;
+}
+// Neuer Plan vom Kalender: schon Fälliges geht sofort raus und wird im selben Schreibvorgang vermerkt
+export async function planSetzen(env, eintraege, jetzt = Date.now()) {
+  const vorher = (await env.PUSH.get("plan", "json")) || {}, zeitplan = (await env.PUSH.get("gesendet", "json")) || {};
+  const { neu, n } = await faellige(env, eintraege, { ...zeitplan, ...vorher.gesendet }, jetzt);
+  await env.PUSH.put("plan", JSON.stringify({ eintraege, gesendet: { ...frisch(vorher.gesendet, jetzt), ...neu }, stand: new Date(jetzt).toISOString() }));
   return n;
 }
 
@@ -149,11 +163,10 @@ export default {
       return antwort(req, await senden(env, j.an, { titel: kurz(j.titel, 120), text: kurz(j.text, 300), link: String(j.link || "").startsWith(HERKUNFT) ? j.link : HERKUNFT + "/" }));
     }
     if (pfad === "/plan" && req.method === "POST") {
-      const alt = (await env.PUSH.get("plan", "json")) || { gesendet: {} };
       const eintraege = (Array.isArray(j.eintraege) ? j.eintraege : []).slice(0, 500).filter((e) => e && e.id && !isNaN(Date.parse(e.zeit)))
         .map((e) => ({ id: kurz(e.id, 80), zeit: new Date(e.zeit).toISOString(), beginn: isNaN(Date.parse(e.beginn)) ? undefined : new Date(e.beginn).toISOString(), titel: kurz(e.titel, 120), text: kurz(e.text, 300), link: String(e.link || "").startsWith(HERKUNFT) ? e.link : HERKUNFT + "/kalender/", an: empfaenger(e.an) }));
-      await env.PUSH.put("plan", JSON.stringify({ eintraege, gesendet: alt.gesendet || {}, stand: new Date().toISOString() }));
-      return antwort(req, { ok: true, eintraege: eintraege.length });
+      const sofort = await planSetzen(env, eintraege);
+      return antwort(req, { ok: true, eintraege: eintraege.length, sofort });
     }
     if (pfad === "/status") {
       const g = await geraete(env), z = Object.fromEntries(PERSONEN.map((p) => [p, g.filter((x) => x.person === p).length]));

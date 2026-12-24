@@ -68,6 +68,11 @@ const fs = require('fs');
     { id: 'b', art: 'aufgabe', titel: 'Müll', zeit: '19:00', erinnerung: '2026-12-18T18:00:00Z', person: 'Peter & Jana' },
     { id: 'c', art: 'termin', titel: 'ohne Uhrzeit', person: 'Peter' }] }));
   pruef('Erinnerungsplan: Person des Eintrags, „Peter & Jana“ an beide, ohne Uhrzeit nichts', plan.length === 2 && JSON.stringify(plan[0].an) === '["Jana"]' && plan[0].titel === '10:00 · Zahnarzt · Praxis' && plan[1].an.length === 2 && plan[0].beginn === new Date(2026, 11, 18, 10).toISOString() && plan[1].beginn === undefined, plan);
+  k.anfragen.length = 0;
+  await k.p.evaluate(() => { planZuletzt = { text: '', zeit: 0 }; exportBald(); }); await k.p.waitForTimeout(1500);
+  pruef('Nach dem Sichern: Erinnerungen in gut einer Sekunde gemeldet, vor den Dateien', k.anfragen.filter((a) => a.pfad === '/plan').length === 1, k.anfragen);
+  await k.p.evaluate(() => erinnerungenPlanen(cockpitDaten())); await k.p.waitForTimeout(300);
+  pruef('Unveränderter Plan wird nicht doppelt gemeldet', k.anfragen.filter((a) => a.pfad === '/plan').length === 1, k.anfragen);
   pruef('Kalender: keine JS-Fehler', !k.errs.length, k.errs);
   await k.ctx.close();
 

@@ -4,7 +4,7 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["* * * * *"]
 
 # Kennung des KV-Speichers „PUSH“ (kein Geheimnis)
 [[kv_namespaces]]
