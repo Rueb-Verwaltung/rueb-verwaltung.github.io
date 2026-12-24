@@ -11,6 +11,7 @@ geht die Arbeit mit Excel und der gewohnten Ordnerstruktur im OneDrive weiter.
 | Code Kalender | GitHub `Rueb-Verwaltung/kalender` | `/kalender/` |
 | Code Real Cash | GitHub `Rueb-Verwaltung/realcash` | `/realcash/` |
 | Code Büro (Scan-Eingang) | GitHub `Rueb-Verwaltung/scan-eingang` | `/scan-eingang/`, inkl. Texterkennung in `vendor/` |
+| Kopie des Codes ohne GitHub | OneDrive „Rüb-Verwaltung App/Code-Kopie“ | je Repository eine `.bundle`-Datei mit vollständiger Historie |
 | Daten | OneDrive (Microsoft 365) | JSON-Dateien der Module, Excel-Dateien, Dokumente, Tages- und Monatssicherungen |
 | Ausbauplan, Entscheidungen | OneDrive „Rüb-Verwaltung App“ | `Startseite/ausbau.json`, `KI-Gedächtnis/` |
 
@@ -30,6 +31,22 @@ Im Code stehen **keine persönlichen Daten**. Konkrete Pfade, Namen, Adressen, N
 4. **Prüfen**: Testserver (`python3 -m http.server 8780` in einem Ordner, der die vier Repos so verlinkt wie die Webadresse)
    und alle Tests in `tests/` laufen lassen (`node tests/<name>.js`). Pflicht siehe `LIVEBETRIEB.md`.
 5. **Handys**: Adresse öffnen, „Zum Home-Bildschirm“ (iPhone: Safari) bzw. „App installieren“ (Android/PC: Chrome oder Edge).
+
+### Ohne GitHub: aus der Code-Kopie im OneDrive
+
+Eine `.bundle`-Datei ist ein vollständiges Repository in einer Datei. Nötig ist nur Git.
+
+```
+git clone -b main rueb-verwaltung.github.io.bundle rueb
+cd rueb
+git clone -b main ../kalender.bundle kalender
+git clone -b main ../scan-eingang.bundle scan-eingang
+git clone -b main ../realcash.bundle realcash
+```
+
+Der Ordner `rueb` ist danach die komplette Seite, bereit für jeden Webserver mit HTTPS.
+Neu anlegen (nach größeren Änderungen, sonst monatlich), je Repository:
+`git bundle create <name>.bundle main`, danach `git bundle verify <name>.bundle`.
 
 ## 3. Weiterarbeiten ohne App
 
