@@ -162,6 +162,22 @@
     .fav-pfeil { width: 44px; height: 44px; border: 0; background: none; color: var(--text); font-size: 18px; border-radius: 10px; }
     .fav-pfeil:disabled { opacity: .3; }
     .fav-wahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
+    .push-wahl { margin: 0 0 12px; }
+    .push-zeile { display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--linie); }
+    label.push-zeile { cursor: pointer; }
+    .push-name { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
+    .push-name small { display: block; font-size: 13px; color: var(--text-2); }
+    .push-auf { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .push-auf::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+    .push-auf[aria-expanded="true"]::before { transform: rotate(45deg); }
+    .push-auf:focus-visible, .schieber:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    .push-unter { padding-left: 23px; }
+    .schieber { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: 16px; border: 2px solid var(--text-2); background: var(--flaeche-2); cursor: pointer; transition: background .15s, border-color .15s; }
+    .schieber::before { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); transition: transform .15s, background .15s; }
+    .schieber:checked { background: var(--akzent); border-color: var(--akzent); }
+    .schieber:checked::before { transform: translateX(20px); background: var(--auf-akzent); }
+    .schieber:disabled { opacity: .4; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { .schieber, .schieber::before, .push-auf::before { transition: none; } }
     .mehr-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
     .mehr-knoepfe button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
     body.ansicht-ki .installieren,
@@ -351,17 +367,17 @@
   </script>
   <script src="anmeldung-teilen.js?v=3"></script>
   <script src="ordner.js?v=3"></script>
-  <script src="push.js?v=2"></script>
+  <script src="push.js?v=3"></script>
   <script src="excel-register.js?v=2"></script>
   <script src="excel-inhalt.js?v=1"></script>
   <script src="medien.js?v=3"></script>
   <script src="erinnerungen.js?v=4"></script>
   <script src="musik.js?v=3"></script>
-  <script src="cockpit.js?v=39"></script>
+  <script src="cockpit.js?v=40"></script>
   <script src="familie/nachholen.js?v=2"></script>
-  <script src="chat.js?v=3"></script>
+  <script src="chat.js?v=4"></script>
   <script src="gemeinsam.js?v=9" defer></script>
-  <script src="sprachbefehl.js?v=15" defer></script>
+  <script src="sprachbefehl.js?v=16" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

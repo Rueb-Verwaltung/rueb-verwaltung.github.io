@@ -27,10 +27,20 @@ Ein neues Schlüsselpaar (Schritt 4) macht alle angemeldeten Geräte ungültig; 
 8. Auf jedem Handy: Startseite → Mehr → „Push auf diesem Gerät“ → Einschalten → Testnachricht.
    iPhone: vorher in Safari Teilen → „Zum Home-Bildschirm“ und die App von dort öffnen (iOS 16.4 oder neuer).
 
+## Schalter je Gerät (C174)
+
+Startseite → Mehr → „Push auf diesem Gerät“: Schieberegler je Gruppe (Kalender-Meldungen, Kalender-Erinnerungen, Chat), aufklappbar je Unterpunkt. Standard alles an.
+
+- Jede Nachricht trägt eine Kennung `art`, z. B. `meldung.zuruf`. Die Liste steht in `/push.js` (`ARTEN`). Neue Art: dort ergänzen und beim Senden mitgeben; `tests/push-c174-test.js` prüft, dass beides zusammenpasst.
+- Gespeichert wird am Gerät im Worker nur Abgeschaltetes (`aus`), einzeln oder als ganze Gruppe. Gefiltert wird im Worker.
+- Hat der Empfänger eine Art auf allen Geräten abgeschaltet, meldet `/senden` ihn unter `stumm`. Dann gibt es keinen Ersatz über Power Automate, und beim Zuruf sieht der Absender einen Hinweis.
+- Ohne Kennung (Testnachricht, ältere App) wird immer gesendet.
+- Der Flow „Rüb Erinnerung“ (Kanal 1) kennt die Schalter nicht. Solange er läuft, kommen abgeschaltete Erinnerungen weiter über Power Automate.
+
 ## Sicherheit und Daten
 
 - Nur angemeldete Geräte des Familienkontos: Der Worker prüft jedes Token bei Microsoft (eigenes OneDrive = DRIVE_ID).
-- Gespeichert in Cloudflare KV: Geräte-Abos (technische Adresse des Push-Dienstes, Person) und die Erinnerungen der nächsten 14 Tage (Uhrzeit, Titel, Ort). Keine Finanz- oder Gesundheitsdaten.
+- Gespeichert in Cloudflare KV: Geräte-Abos (technische Adresse des Push-Dienstes, Person, abgeschaltete Arten) und die Erinnerungen der nächsten 14 Tage (Uhrzeit, Titel, Ort). Keine Finanz- oder Gesundheitsdaten.
 - Nachrichten sind Ende-zu-Ende verschlüsselt (RFC 8291); Google/Apple sehen den Inhalt nicht.
 - Kosten: im kostenlosen Tarif von Cloudflare (Cron jede Minute, Speicher wird nur bei Änderungen beschrieben, wenige Anfragen am Tag).
 

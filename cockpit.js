@@ -470,6 +470,32 @@ function hinweisZeigen(t) {
   const z = b.querySelector(".push-info") || b.appendChild(Object.assign(document.createElement("p"), { className: "push-info" }));
   z.setAttribute("role", "status"); z.textContent = t;
 }
+/* Schieberegler je Modul und Unterpunkt (C174), gelten für dieses Gerät und die gewählte Person */
+let pushOffen = new Set();   // aufgeklappte Gruppen, bleibt beim Neuzeichnen
+const pushStand = (g) => { const n = g.punkte.filter(([k]) => RB_PUSH.istAn(k)).length; return !RB_PUSH.istAn(g.id) ? "Aus" : n === g.punkte.length ? "Alle an" : `${n} von ${g.punkte.length} an`; };
+function pushSchalterHtml() {
+  const regler = (k, name) => `<input type="checkbox" role="switch" class="schieber" data-push="${k}" aria-label="${esc(name)}">`;
+  return `<div class="push-wahl">${RB_PUSH.arten.map((g) => g.punkte.length === 1
+    ? `<label class="push-zeile"><span class="push-name">${esc(g.titel)}<small>${esc(g.punkte[0][1])}</small></span>${regler(g.id, `${g.titel}: ${g.punkte[0][1]}`)}</label>`
+    : `<div class="push-zeile"><button type="button" class="push-auf" data-push-auf="${g.id}" aria-expanded="${pushOffen.has(g.id)}" aria-controls="push-${g.id}"><span class="push-name">${esc(g.titel)}<small data-push-stand="${g.id}"></small></span></button>${regler(g.id, g.titel)}</div>
+      <div class="push-unter" id="push-${g.id}" ${pushOffen.has(g.id) ? "" : "hidden"}>${g.punkte.map(([k, t]) => `<label class="push-zeile"><span class="push-name">${esc(t)}</span>${regler(k, `${g.titel}: ${t}`)}</label>`).join("")}</div>`).join("")}</div>`;
+}
+function pushSchalterBinden(box) {
+  const zeigen = () => {
+    const aus = RB_PUSH.aus();
+    box.querySelectorAll("[data-push]").forEach((x) => { const [g, p] = x.dataset.push.split("."); x.disabled = !!p && aus.includes(g); x.checked = !x.disabled && RB_PUSH.istAn(x.dataset.push); });
+    box.querySelectorAll("[data-push-stand]").forEach((x) => { x.textContent = pushStand(RB_PUSH.arten.find((g) => g.id === x.dataset.pushStand)); });
+  };
+  const sichern = () => RB_PUSH.schalterSichern(() => AUTH.token()).then(() => hinweisZeigen("Gespeichert. Gilt spätestens nach einer Minute."),
+    (e) => hinweisZeigen(`Noch nicht gespeichert: ${e.message} Die App versucht es beim nächsten Öffnen erneut.`));
+  zeigen();
+  box.querySelectorAll("[data-push]").forEach((x) => x.addEventListener("change", () => { RB_PUSH.schalten(x.dataset.push, x.checked); zeigen(); hinweisZeigen("Wird gespeichert …"); sichern(); }));
+  box.querySelectorAll("[data-push-auf]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.pushAuf, auf = !pushOffen.has(k);
+    if (auf) pushOffen.add(k); else pushOffen.delete(k);
+    b.setAttribute("aria-expanded", auf); $("#push-" + k).hidden = !auf;
+  }));
+}
 async function pushKarte() {
   const box = $("#m-push");
   if (!box || !window.RB_PUSH) { box?.remove(); return; }
@@ -477,7 +503,8 @@ async function pushKarte() {
   const kopf = "<h2>Push auf diesem Gerät</h2>";
   if (PUSH_TEXT[st]) { box.innerHTML = `${kopf}<p>${PUSH_TEXT[st]}</p>`; return; }
   if (st === "an") {
-    box.innerHTML = `${kopf}<p>An: Nachrichten für <b>${esc(RB_PUSH.person())}</b> kommen auf dieses Gerät.</p><div class="mehr-knoepfe"><button type="button" id="m-push-test">Testnachricht</button><button type="button" id="m-push-aus">Ausschalten</button></div>`;
+    box.innerHTML = `${kopf}<p>An: Nachrichten für <b>${esc(RB_PUSH.person())}</b> kommen auf dieses Gerät.</p>${pushSchalterHtml()}<div class="mehr-knoepfe"><button type="button" id="m-push-test">Testnachricht</button><button type="button" id="m-push-aus">Ausschalten</button></div>`;
+    pushSchalterBinden(box);
     $("#m-push-test").addEventListener("click", async () => { try { const r = await RB_PUSH.test(await AUTH.token()); hinweisZeigen(r && r.ok ? "Testnachricht gesendet." : "Kein Gerät erreicht."); } catch (e) { hinweisZeigen(e.message); } });
     $("#m-push-aus").addEventListener("click", async () => { await RB_PUSH.abbestellen(await AUTH.token()).catch(() => {}); pushKarte(); });
     return;
@@ -559,6 +586,7 @@ function starthilfeRender() {
   $("#sh-fertig", box).addEventListener("click", () => { LS.set("starthilfeFertig", true); starthilfeRender(); });
 }
 document.body.classList.toggle("nutzer-jana", person() === "Jana");
+if (window.RB_PUSH?.offen()) RB_PUSH.schalterSichern(() => AUTH.token()).catch((e) => console.warn("Push-Schalter", e));   // beim letzten Mal ohne Netz geändert
 
 function render(module) {
   const ziel = $("#tag");

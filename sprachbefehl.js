@@ -379,6 +379,25 @@
       return { gelesen: text };
     });
   }
+  /* Push-Dienst (C79/C174): push.js laden nur Startseite und Kalender selbst, sonst hier bei Bedarf */
+  function pushDienst() {
+    if (window.RB_PUSH) return Promise.resolve(window.RB_PUSH);
+    return new Promise(function (ja, nein) {
+      var s = document.createElement("script"); s.src = "/push.js?v=3";
+      s.onload = function () { if (window.RB_PUSH) ja(window.RB_PUSH); else nein(new Error("Push-Dienst nicht geladen")); }; s.onerror = function () { nein(new Error("Push-Dienst nicht geladen")); };
+      document.head.appendChild(s);
+    });
+  }
+  // Zuruf gezielt an die Person; nur wenn das nicht klappt, als Datei für Power Automate. Ergebnis: true = hat Zurufe abgeschaltet
+  function zurufMelden(an, von, text) {
+    return pushDienst().then(function (P) {
+      return token().then(function (tok) { return P.senden(tok, { an: [an], art: "meldung.zuruf", titel: text, link: HUB + "kalender/#aufgaben" }); })
+        .then(function (r) { return P.erledigt(r, [an]) ? { stumm: P.stumm(r, [an]) } : null; });
+    }).catch(function () { return null; }).then(function (r) {
+      if (r) return r.stumm;
+      return ablegen(MELDUNGEN, { format: "rueb-meldung", version: 1, an: an, von: von || "?", text: text, link: HUB + "kalender/#aufgaben", zeit: new Date().toISOString() }).then(function () { return false; });
+    });
+  }
   function ausfuehren(b) {
     var basis = { format: "rueb-vorschlag", version: 1, von: wer() || "Sprache", sofort: true, titel: "Sprachbefehl" };
     if (b.art === "vorlesen") return vorlesen(b.wann);
@@ -401,8 +420,8 @@
     if (b.art === "zuruf") {
       // Mitteilung sofort (nicht erst, wenn der Kalender geöffnet wird); der Kalender meldet dann nicht noch einmal
       var von = wer(), selbst = von === b.an;
-      var meldung = selbst ? Promise.resolve() : ablegen(MELDUNGEN, { format: "rueb-meldung", version: 1, an: b.an, von: von || "?", text: "Zuruf von " + (von || "?") + ": " + b.sprache, link: HUB + "kalender/#aufgaben", zeit: new Date().toISOString() }).catch(function () { selbst = true; });
-      return meldung.then(function () { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })); });
+      var meldung = selbst ? Promise.resolve() : zurufMelden(b.an, von, "Zuruf von " + (von || "?") + ": " + b.sprache).catch(function () { selbst = true; });
+      return meldung.then(function (stumm) { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })).then(function () { return stumm ? { zusatz: b.an + " hat Zuruf-Mitteilungen abgeschaltet." } : null; }); });
     }
     return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
   }
@@ -563,7 +582,7 @@
       // Seitenwechsel läuft: das Blatt ohne „Zurück“ schließen, sonst bricht history.back() den Wechsel ab (gemeinsam.js)
       if (erg && erg.weiter) { dlg.rbPerZurueck = true; dlg.close(); return; }
       if (erg && erg.gelesen != null) { dlg.querySelector("#rb-vers").textContent = erg.gelesen; return; }
-      dlg.close(); melden("Gespeichert: " + b.text + (b.art === "liste" ? "" : ""));
+      dlg.close(); melden("Gespeichert: " + b.text + (erg && erg.zusatz ? " " + erg.zusatz : ""));
       document.dispatchEvent(new CustomEvent("rb-sprachbefehl", { detail: b }));
     }, function (err) { dlg.querySelector("#rb-vers").textContent = err.message || String(err); })
       .then(function () { ok.disabled = false; ok.textContent = knopfText(befehl); });
