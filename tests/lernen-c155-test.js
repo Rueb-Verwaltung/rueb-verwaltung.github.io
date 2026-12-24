@@ -64,8 +64,8 @@ function pdf(text) {
   const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(8000); p.on('pageerror', (e) => errs.push(e.message));
   const laden = async () => { await p.goto('http://localhost:8780/scan-eingang/?' + Math.random() + '#post'); await p.waitForSelector('[data-mail]'); await p.waitForTimeout(900); };
   const chip = async (id) => { const k = p.locator(`[data-lern="${id}"]`); return (await k.count()) ? k.innerText() : ''; };
-  const namen = () => p.$$eval('#dlg2 [data-tn]', (l) => l.map((x) => x.value));
-  const haken = () => p.$$eval('#dlg2 [data-teil]', (l) => l.map((x) => x.checked));
+  const namen = () => p.$$eval('#dlg2 [data-tn]', (l) => l.sort((x, y) => x.dataset.tn - y.dataset.tn).map((x) => x.value));
+  const haken = () => p.$$eval('#dlg2 [data-teil]', (l) => l.sort((x, y) => x.dataset.teil - y.dataset.teil).map((x) => x.checked));
   await laden();
   pruef('Microsoft-Beleg: sofort Vorschlag nach Vorbild im OneDrive, Sicherung ignoriert', /Ablegen in „Firma › Belege“/.test(await chip('M1')) && /wie der Microsoft-Beleg vom/.test(await chip('M1')), await chip('M1'));
   pruef('Unbekannter Anbieter, Werbung und Microsoft-News: kein Vorschlag', !(await chip('M2')) && !(await chip('M3')) && !(await chip('M7')));
