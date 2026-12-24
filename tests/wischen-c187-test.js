@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const ctx = await b.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true, colorScheme: 'dark', serviceWorkers: 'block' }), p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await ctx.route('https://graph.microsoft.com/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   // Zielmodule nur als leere Seite: geprüft wird die Adresse
-  await ctx.route((u) => u.port === '8780' && /^\/(kalender|scan-eingang|realcash|familie)\/$/.test(u.pathname), (r) => r.fulfill({ contentType: 'text/html', body: '<title>Modul</title>' }));
+  await ctx.route((u) => u.port === '8780' && /^\/(kalender|scan-eingang|realcash|familie)\/$/.test(u.pathname), (r) => r.fulfill({ contentType: 'text/html', body: '<title>Modul</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>@view-transition{navigation:auto}</style>' }));
   await p.addInitScript(() => { if (location.protocol === 'about:') return; localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); });
   const cdp = await ctx.newCDPSession(p), T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const start = async (h = '#heute') => { await p.goto('about:blank'); await p.goto('http://localhost:8780/' + h); await p.waitForTimeout(700); };

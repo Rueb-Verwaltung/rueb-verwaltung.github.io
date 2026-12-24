@@ -169,6 +169,20 @@ const zuNeu = (d) => Number(d?.version || 1) > DATENFORMAT;
 const leer = () => ({ version: 1, listen: [], routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [], karten: [], angebote: [] });
 const S = { daten: null, etag: null, geladenUm: 0 };
 
+// Schneller Start (C194): letzten Stand dieses Geräts sofort zeigen, OneDrive lädt dahinter.
+// S.vorab = laufendes erstes Laden. Bis es fertig ist, wird nichts geschrieben: speichern() wartet darauf.
+function ausSpeicher() {
+  const c = OFFLINE.offen()?.lokal || LS.get("cache", null)?.daten;
+  if (!c) return false;
+  S.daten = { ...leer(), ...c }; S.nurLesen = zuNeu(S.daten); S.geladenUm = Date.now();
+  return true;
+}
+function ladenStarten() { const p = laden(); S.vorab = p; p.catch(() => {}); return p; }
+async function frischAbwarten() {
+  if (S.vorab) await S.vorab.catch(() => ladenStarten());
+  else if (S.offline && !S.etag && !OFFLINE.offen()) await laden();   // ohne Netz gestartet: nie den alten Stand über den neueren schreiben
+}
+
 async function laden() {
   let j;
   try {
@@ -181,6 +195,7 @@ async function laden() {
     S.daten = { ...leer(), ...c };
     S.nurLesen = zuNeu(S.daten);
     S.offline = true;
+    S.vorab = null;
     S.geladenUm = Date.now();
     return;
   }
@@ -190,6 +205,7 @@ async function laden() {
   S.text = j?.text || null;
   S.nurLesen = zuNeu(S.daten);
   S.geladenUm = Date.now();
+  S.vorab = null;
   LS.set("cache", { daten: S.daten, zeit: Date.now() });
   if (OFFLINE.offen() && !OFFLINE.laeuft) {
     await OFFLINE.nachholen();
@@ -244,6 +260,7 @@ function offlineSpeichern(mutator) {
 // Ändern und speichern; hat das andere Gerät inzwischen gespeichert, neu laden und die Änderung erneut anwenden.
 // Ohne Netz: Änderung auf dem Gerät merken und später nachtragen (nachholen.js).
 async function speichern(mutator) {
+  await frischAbwarten();
   if (OFFLINE.offen()) {
     await OFFLINE.nachholen();                         // erst ältere Offline-Eingaben nachtragen
     if (OFFLINE.offen()) return offlineSpeichern(mutator);

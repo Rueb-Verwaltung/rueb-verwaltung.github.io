@@ -607,8 +607,11 @@ async function start() {
     if (aktuellerBereich() === "karten" && kartenCache().length) kartenOhneNetz();
     if (!LS.get("token", null)) { if (!(aktuellerBereich() === "karten" && kartenCache().length)) zeigeLogin(); return; }
     OFFLINE.beobachten();
-    try { await laden(); }
+    const sofort = aktuellerBereich() !== "karten" && ausSpeicher(), vorher = sofort && JSON.stringify(S.daten);
+    if (sofort) { render(); $("#stand").textContent = "Aktualisiere …"; }
+    try { await ladenStarten(); }
     catch (e) { if (aktuellerBereich() === "karten" && kartenCache().length && !(e instanceof NichtAngemeldet)) { kartenOhneNetz(); $("#stand").textContent = "Offline"; return; } throw e; }
+    if (sofort && JSON.stringify(S.daten) !== vorher) render();
     await vorschlaegeLaden();
     render();
     await sofortAnwenden();
