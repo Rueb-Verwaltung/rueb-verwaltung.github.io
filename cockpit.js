@@ -709,6 +709,8 @@ function appStandZeigen() {
 }
 async function appStandLaden() {
   appStandZeigen();
+  // Erst zählen, wenn die Seite ganz gelesen ist: Die Skripte nach cockpit.js fehlten sonst in der Summe
+  if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
   try {
     const seiten = await Promise.all(APP_SEITEN.map(async (s) => {
       const r = await fetch("/" + s, { cache: "no-cache" });

@@ -24,6 +24,10 @@ const { chromium } = require('playwright');
   const k = await p.locator('#app-stand').boundingBox(), h = await p.locator('h1').boundingBox();
   pruef('Rechts neben dem Titel, ohne Überlappung (320 px)', k.x >= h.x + h.width && k.x + k.width <= 305 && h.height < 40, { k, h });
   kalV = 6; pruef('Änderung in einem Modul erhöht die Version', (await start()).includes('Version ' + (eigene + 20)));
+  // Langsames Skript nach cockpit.js: Die Modulseiten sind fertig, bevor die Startseite ganz gelesen ist
+  await p.evaluate(() => localStorage.removeItem('rb.appStand'));
+  await ctx.route((u) => u.port === '8780' && u.pathname === '/chat.js', async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
+  t = await start(); pruef('Langsames Laden: alle Skripte gezählt', t.includes('Version ' + (eigene + 20)), { t, eigene });
   weg = true; pruef('Ohne Netz bleibt der letzte Wert', (await start()).includes('Version ' + (eigene + 20)));
   pruef('Keine Fehler', !errs.length, errs);
   if (process.env.SHOT) { await p.setViewportSize({ width: 390, height: 844 }); await p.screenshot({ path: process.env.SHOT }); }
