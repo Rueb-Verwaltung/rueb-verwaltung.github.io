@@ -14,7 +14,7 @@ const { chromium, devices } = require('playwright');
       const n = a.querySelector('.name'), r = a.getBoundingClientRect(), w = document.createRange(); w.selectNodeContents(n);
       return { name: n.textContent, x: Math.round(r.x), y: Math.round(r.y), h: r.height, zeilen: w.getClientRects().length, passt: n.scrollWidth <= n.clientWidth, unter: a.querySelector('.zweck').getBoundingClientRect().width };
     }));
-    pruef(name + ': Reihenfolge', m.map((x) => x.name).join() === 'Büro,Kalender,Real Cash,Familie,Chat,Erinnerungen,Musik,Medien,Passwörter', m);
+    pruef(name + ': Reihenfolge', m.map((x) => x.name).join() === 'Büro,Kalender,Real Cash,Familie,Chat,Medien,Passwörter', m);
     pruef(name + ': zwei Spalten, paarweise nebeneinander', new Set(m.map((x) => x.x)).size === 2 && m[0].y === m[1].y && m[2].y > m[0].y, m);
     pruef(name + ': Namen einzeilig und vollständig', m.every((x) => x.zeilen === 1 && x.passt), m);
     pruef(name + ': Untertitel nicht sichtbar, Tippfläche mindestens 44 px', m.every((x) => x.unter <= 1 && x.h >= 44), m);

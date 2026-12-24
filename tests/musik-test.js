@@ -21,9 +21,9 @@ const wav = (s) => { const n = 8000 * s, b = Buffer.alloc(44 + n, 128); b.write(
   await ctx.route('https://dl.test/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', body: r.request().url().includes('T9') ? Buffer.from('kaputt') : wav(r.request().url().includes('T1.') ? 2 : 60) }));
   await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); localStorage.setItem('rb.favoriten', '["musik","ki"]'); });
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(1200);
-  pruef('Kachel und Favorit Musik', await p.locator('a.modul[href="#musik"]').count() === 1 && (await p.innerText('#favoriten')).includes('Musik'));
+  pruef('Favorit Musik',  (await p.innerText('#favoriten')).includes('Musik'));
   const navVor = await p.evaluate(() => parseInt(document.documentElement.style.getPropertyValue('--nav-h')));
-  await p.click('a.modul[href="#musik"]'); await p.waitForTimeout(600);
+  await p.click('a.modul[href="#medien"]'); await p.click('[data-bereich="#musik"]'); await p.waitForTimeout(600);
   let t = await p.innerText('.mu');
   pruef('Findet „To Do/Musik“, Titel ohne Quellenzusatz', t.includes('Album Eins') && /Lied neun(\s|$)/.test(t) && !t.includes('quelle.cc') && !t.includes('cover'), t);
   pruef('PRIVAT bleibt unsichtbar', !/privat/i.test(t), t);
@@ -37,7 +37,7 @@ const wav = (s) => { const n = 8000 * s, b = Buffer.alloc(44 + n, 128); b.write(
   pruef('Weiter zum nächsten Titel', (await p.innerText('.mu-titel')) === '2 Zwei' && await p.evaluate(() => RB_MUSIK.laeuft()));
   await p.click('.mu-spieler [data-mu="zufall"]'); let s = await p.evaluate(() => RB_MUSIK.stand());
   pruef('Zufall: laufender Titel bleibt, nichts geht verloren', s.namen[0] === '2 Zwei.wav' && s.i === 0 && s.namen.length === 3, s);
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);   // CD, Musik, Medien
   const navNach = await p.evaluate(() => parseInt(document.documentElement.style.getPropertyValue('--nav-h')));
   pruef('Geschlossen: läuft weiter, kleine Leiste da, Platz mitgerechnet', await p.locator('.mu').count() === 0 && await p.locator('.mu-leiste').count() === 1 && await p.evaluate(() => RB_MUSIK.laeuft()) && navNach > navVor, [navVor, navNach]);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-leiste.png') });

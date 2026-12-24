@@ -11,7 +11,8 @@
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
   // Einstiege: gezeigt wird nur, was es gibt; je Zeile gilt der erste gefundene Ort
-  const QUELLEN = [["Musik", ["Musik", "To Do/Musik"]], ["Erinnerungen", ["Erinnerungen"]], ["Videos", ["Videos"]], ["Filme", ["Filme"]], ["Serien", ["Serien"]]];
+  const QUELLEN = [["Videos", ["Videos"]], ["Filme", ["Filme"]], ["Serien", ["Serien"]]];
+  const BEREICHE = [["#erinnerungen", "Erinnerungen", "Fotos und Videos der Familie"], ["#musik", "Musik", "CDs und eigene Produktionen"]];   // eigene Ansichten, Einstieg über „Medien“ (C182)
   const SEITEN = 10;
   const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -320,7 +321,7 @@
     const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Medien" }], ladung = 0;
     const weg = verlauf("#medien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
     const zurueck = () => weg.zuTiefe(stapel.length - 1);
-    const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu")) zurueck(); };
+    const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu, .eri")) zurueck(); };
     addEventListener("keydown", taste);
     box.querySelector("[data-zu]").addEventListener("click", zurueck);
     box.querySelector(".med-geraet").addEventListener("click", vomGeraet);
@@ -329,16 +330,18 @@
 
     async function laden() {
       const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
-      fl.innerHTML = `<p class="med-info">Wird aus OneDrive geladen …</p>`;
+      const bereiche = hier.id ? "" : `<ul class="med-liste">${BEREICHE.map(([h, t, z]) => `<li><button type="button" data-bereich="${h}"><span class="t ordner">${t}</span><small>${z} ›</small></button></li>`).join("")}</ul>`;
+      const malen = (html) => { fl.innerHTML = bereiche + html; fl.querySelectorAll("[data-bereich]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.bereich; })); };
+      malen(`<p class="med-info">Wird aus OneDrive geladen …</p>`);
       let d;
       try { d = hier.id ? await inhalt(hier.id) : { ordner: await quellen(), sicht: [], ton: [] }; }
-      catch (e) { if (n === ladung) fl.innerHTML = `<p class="med-info">${e.offline ? "Keine Verbindung – OneDrive gibt es nur online. Dateien vom Gerät gehen trotzdem." : "Konnte nicht laden: " + escH(e.message)}</p>`; return; }
+      catch (e) { if (n === ladung) malen(`<p class="med-info">${e.offline ? "Keine Verbindung – OneDrive gibt es nur online. Dateien vom Gerät gehen trotzdem." : "Konnte nicht laden: " + escH(e.message)}</p>`); return; }
       if (n !== ladung) return;
-      fl.innerHTML = `${d.ordner.length ? `<ul class="med-liste">${d.ordner.map((o) => zeile(o, "ordner", (o.folder?.childCount ?? "") + " ›")).join("")}</ul>` : ""}
+      malen(`${d.ordner.length ? `<ul class="med-liste">${d.ordner.map((o) => zeile(o, "ordner", (o.folder?.childCount ?? "") + " ›")).join("")}</ul>` : ""}
         ${d.sicht.length ? `<div class="med-raster">${d.sicht.map(kachel).join("")}</div>` : ""}
         ${d.ton.length ? `<ul class="med-liste">${d.ton.map((x) => zeile(x, "ton", dauer(x.audio?.duration))).join("")}</ul>` : ""}
         ${d.ordner.length + d.sicht.length + d.ton.length ? "" : `<p class="med-info">Hier liegen keine Fotos, Videos oder Musik.</p>`}
-        ${d.mehr ? `<p class="med-info">Sehr großer Ordner: Es werden nur die ersten ${SEITEN * 200} Einträge gezeigt.</p>` : ""}`;
+        ${d.mehr ? `<p class="med-info">Sehr großer Ordner: Es werden nur die ersten ${SEITEN * 200} Einträge gezeigt.</p>` : ""}`);
       fl.parentElement.scrollTop = 0;
       fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push(d.ordner[i]); weg.tiefer(); laden(); }));
       fl.querySelectorAll("[data-sicht]").forEach((b, i) => b.addEventListener("click", () => zeigen(d.sicht, i)));

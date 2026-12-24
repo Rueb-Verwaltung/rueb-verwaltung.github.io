@@ -271,8 +271,8 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
     LS.set("chatGemeldet", Date.now());
     const text = teil[teil.length - 1].text.replace(/\s+/g, " ").slice(0, 120), link = `${location.origin}/#chat`;
     if (window.RB_PUSH?.konfiguriert()) {
-      const r = await RB_PUSH.senden(await AUTH.token(), { an, titel: `Chat von ${von}`, text, link }).catch(() => null);
-      if (r && r.ok > 0) return;
+      const r = await RB_PUSH.senden(await AUTH.token(), { an, art: "chat.nachricht", titel: `Chat von ${von}`, text, link }).catch(() => null);
+      if (RB_PUSH.erledigt(r, an)) return;
     }
     await ordnerSicher(MELDUNGEN);
     await ruf(`${url(`${MELDUNGEN}/${new Date().toISOString().replace(/[:.]/g, "-")} Chat ${neueId()}.json`)}:/content`, { method: "PUT", schreiben: true, headers: { "Content-Type": "application/json" },

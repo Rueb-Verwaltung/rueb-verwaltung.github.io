@@ -3,12 +3,15 @@
    dieser Worker schickt an eine Person (Peter oder Jana) auf deren eigene Geräte.
 
    Endpunkte (alle mit Microsoft-Anmeldung der App, Authorization: Bearer <Graph-Token>):
-     POST /abo      { person, abo }            Gerät anmelden (abo = PushSubscription.toJSON())
+     POST /abo      { person, abo, aus? }      Gerät anmelden (abo = PushSubscription.toJSON()) oder seine Schalter ändern
      POST /abo/weg  { endpoint }               Gerät abmelden
-     POST /senden   { an:[...], titel, text, link }   sofort senden
-     POST /plan     { eintraege:[{ id, zeit, beginn?, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
+     POST /senden   { an:[...], art?, titel, text, link }   sofort senden
+     POST /plan     { eintraege:[{ id, zeit, beginn?, art?, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
      GET  /status                              Anzahl Geräte je Person
    Zeitgesteuert (cron jede Minute): fällige Erinnerungen aus dem Plan senden.
+
+   Schalter je Gerät (C174): „art“ ist die Kennung der Nachricht, z. B. meldung.zuruf. „aus“ am Gerät nennt nur
+   Abgeschaltetes, einzeln (meldung.zuruf) oder als ganze Gruppe (meldung). Ohne Kennung wird immer gesendet.
 
    Prüfung der Anmeldung: Der Worker fragt mit dem Token bei Microsoft das eigene OneDrive ab
    und vergleicht dessen Kennung mit dem Geheimnis DRIVE_ID. Keine Adresse, kein Name im Code.
@@ -80,8 +83,13 @@ async function geraete(env) {
   return aus;
 }
 const empfaenger = (an) => { const l = (Array.isArray(an) ? an : [an]).flatMap((x) => String(x || "").split(/\s*&\s*/)).filter((x) => PERSONEN.includes(x)); return l.length ? [...new Set(l)] : PERSONEN; };
-export async function senden(env, an, nachricht) {
-  const ziel = empfaenger(an), liste = (await geraete(env)).filter((g) => ziel.includes(g.person));
+const ART = /^[a-z]{1,20}(\.[a-z]{1,20})?$/;
+const artRein = (a) => (ART.test(a) ? a : undefined);
+const abgeschaltet = (g, art) => !!art && (g.aus || []).some((x) => x === art || x === art.split(".")[0]);
+// stumm = Personen mit Gerät, die diese Art auf allen ihren Geräten abgeschaltet haben (kein Ersatz über Power Automate)
+export async function senden(env, an, nachricht, art) {
+  const ziel = empfaenger(an), alle = (await geraete(env)).filter((g) => ziel.includes(g.person)), liste = alle.filter((g) => !abgeschaltet(g, art));
+  const stumm = ziel.filter((p) => alle.some((g) => g.person === p) && !liste.some((g) => g.person === p));
   let ok = 0;
   for (const g of liste) {
     try {
@@ -90,7 +98,7 @@ export async function senden(env, an, nachricht) {
       else if (s >= 200 && s < 300) ok++;
     } catch (e) { /* ein Gerät nicht erreichbar: die anderen trotzdem */ }
   }
-  return { an: ziel, geraete: liste.length, ok };
+  return { an: ziel, geraete: liste.length, ok, stumm };
 }
 
 /* ---------- Erinnerungsplan ----------
@@ -107,7 +115,7 @@ async function faellige(env, eintraege, bekannt, jetzt) {
     neu[merk] = jetzt; HIER_GESENDET.set(merk, jetzt);
     // Kurzfristig angelegt: Erinnerungszeit schon vorbei, Beginn aber noch nicht (oder gerade erst) – sofort erinnern
     if (jetzt - Math.max(t, Date.parse(e.beginn) || 0) > NACHLAUF_MS) continue;
-    await senden(env, e.an, { titel: e.titel, text: e.text || "", link: e.link || HERKUNFT + "/kalender/", tag: e.id });
+    await senden(env, e.an, { titel: e.titel, text: e.text || "", link: e.link || HERKUNFT + "/kalender/", tag: e.id }, e.art);
     n++;
   }
   return { neu, n };
@@ -154,17 +162,20 @@ export default {
     if (pfad === "/abo" && req.method === "POST") {
       if (!PERSONEN.includes(j.person) || !j.abo?.endpoint || !j.abo?.keys?.p256dh || !j.abo?.keys?.auth) return antwort(req, { fehler: "unvollständig" }, 400);
       if (!/^https:\/\//.test(j.abo.endpoint)) return antwort(req, { fehler: "endpoint" }, 400);
-      await env.PUSH.put("abo:" + await hash(j.abo.endpoint), JSON.stringify({ person: j.person, abo: { endpoint: j.abo.endpoint, keys: { p256dh: j.abo.keys.p256dh, auth: j.abo.keys.auth } }, angelegt: new Date().toISOString(), geraet: kurz(j.geraet, 60) }));
-      return antwort(req, { ok: true });
+      const schluessel = "abo:" + await hash(j.abo.endpoint), alt = await env.PUSH.get(schluessel, "json");
+      // Ältere App ohne Schalter: Einstellung derselben Person behalten
+      const aus = Array.isArray(j.aus) ? [...new Set(j.aus.map(artRein).filter(Boolean))].slice(0, 50) : (alt?.person === j.person && alt.aus) || [];
+      await env.PUSH.put(schluessel, JSON.stringify({ person: j.person, abo: { endpoint: j.abo.endpoint, keys: { p256dh: j.abo.keys.p256dh, auth: j.abo.keys.auth } }, aus, angelegt: alt?.angelegt || new Date().toISOString(), geraet: kurz(j.geraet, 60) }));
+      return antwort(req, { ok: true, aus });
     }
     if (pfad === "/abo/weg" && req.method === "POST") { if (j.endpoint) await env.PUSH.delete("abo:" + await hash(j.endpoint)); return antwort(req, { ok: true }); }
     if (pfad === "/senden" && req.method === "POST") {
       if (!j.titel) return antwort(req, { fehler: "titel fehlt" }, 400);
-      return antwort(req, await senden(env, j.an, { titel: kurz(j.titel, 120), text: kurz(j.text, 300), link: String(j.link || "").startsWith(HERKUNFT) ? j.link : HERKUNFT + "/" }));
+      return antwort(req, await senden(env, j.an, { titel: kurz(j.titel, 120), text: kurz(j.text, 300), link: String(j.link || "").startsWith(HERKUNFT) ? j.link : HERKUNFT + "/" }, artRein(j.art)));
     }
     if (pfad === "/plan" && req.method === "POST") {
       const eintraege = (Array.isArray(j.eintraege) ? j.eintraege : []).slice(0, 500).filter((e) => e && e.id && !isNaN(Date.parse(e.zeit)))
-        .map((e) => ({ id: kurz(e.id, 80), zeit: new Date(e.zeit).toISOString(), beginn: isNaN(Date.parse(e.beginn)) ? undefined : new Date(e.beginn).toISOString(), titel: kurz(e.titel, 120), text: kurz(e.text, 300), link: String(e.link || "").startsWith(HERKUNFT) ? e.link : HERKUNFT + "/kalender/", an: empfaenger(e.an) }));
+        .map((e) => ({ id: kurz(e.id, 80), zeit: new Date(e.zeit).toISOString(), beginn: isNaN(Date.parse(e.beginn)) ? undefined : new Date(e.beginn).toISOString(), art: artRein(e.art), titel: kurz(e.titel, 120), text: kurz(e.text, 300), link: String(e.link || "").startsWith(HERKUNFT) ? e.link : HERKUNFT + "/kalender/", an: empfaenger(e.an) }));
       const sofort = await planSetzen(env, eintraege);
       return antwort(req, { ok: true, eintraege: eintraege.length, sofort });
     }

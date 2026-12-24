@@ -41,11 +41,13 @@
     body { margin: 0; min-height: 100dvh; background: var(--grund); color: var(--text);
       font: 500 15px/1.4 var(--schrift); -webkit-font-smoothing: antialiased; }
     main { max-width: 720px; margin: 0 auto;
-      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(var(--nav-h, 124px) + env(safe-area-inset-bottom, 0px) + 88px); }
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(var(--nav-h, 124px) + env(safe-area-inset-bottom, 0px) + 24px); }
     .kopf { display: flex; align-items: center; gap: 10px; padding: 0 0 18px; }
     .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
       -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+    .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 12px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+    @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
     .module { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }  /* C173: zwei Spalten, nur Symbol und Name */
     a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
@@ -103,18 +105,15 @@
     .tag-leer p { margin: 0 0 12px; color: var(--text-2); }
     .leise { color: var(--text-2); }
     .fehler { color: var(--marke); }
-    .stand { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
-    .stand .alt { color: #f5c76b; }
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     /* Leiste unten: Favoriten (eine Zeile, seitlich wischbar), darunter Heute / KI / Mehr */
     .unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom, 0px); }
-    .reiter { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
-    .reiter button { border: 0; background: none; font: inherit; cursor: pointer; }
-    .reiter a, .reiter button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
+    .reiter { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
+    .reiter a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
     .reiter svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-    .reiter a[aria-current="page"], .reiter button[aria-expanded="true"] { color: var(--akzent); font-weight: 600; }
+    .reiter a[aria-current="page"] { color: var(--akzent); font-weight: 600; }
     .reiter a[aria-current="page"] svg { stroke-width: 2.1; }
-    .reiter a:focus-visible, .reiter button:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+    .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
     .installieren { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--marke, var(--akzent)); }
     .installieren[hidden] { display: none; }
     .inst-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
@@ -125,9 +124,10 @@
     body.ansicht-mehr #tag, body.ansicht-mehr #ki, body.ansicht-mehr .titel-module, body.ansicht-mehr .module, body.ansicht-mehr .favoriten { display: none; }
     body:not(.ansicht-mehr) .einrichtung { display: none; }
     body.ansicht-ki .favoriten { display: none; }
-    .suche-feld { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px; }
-    .suche-feld[hidden] { display: none; }
-    .suche-feld button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--akzent); font: inherit; font-weight: 600; cursor: pointer; }
+    .suche-feld { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px 4px; }
+    /* C184: Mikrofon (sprachbefehl.js) fest neben dem Suchfeld, schwebt auf der Startseite nicht mehr über dem Inhalt */
+    .suche-feld #rb-mikro { position: static; flex: none; width: 48px; height: 48px; box-shadow: none; }
+    html.rb-tastatur .suche-feld #rb-mikro { display: grid; }
     .suche-feld input { flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-size: 16px; }
     body.sucht #tag, body.sucht #ki, body.sucht #mehr, body.sucht .einrichtung, body.sucht .favoriten, body.sucht .titel-module, body.sucht .module, body.sucht .installieren { display: none; }
     #treffer .gruppe-t { margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 10px 14px; }
@@ -162,6 +162,22 @@
     .fav-pfeil { width: 44px; height: 44px; border: 0; background: none; color: var(--text); font-size: 18px; border-radius: 10px; }
     .fav-pfeil:disabled { opacity: .3; }
     .fav-wahl input { width: 20px; height: 20px; accent-color: var(--akzent); }
+    .push-wahl { margin: 0 0 12px; }
+    .push-zeile { display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--linie); }
+    label.push-zeile { cursor: pointer; }
+    .push-name { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
+    .push-name small { display: block; font-size: 13px; color: var(--text-2); }
+    .push-auf { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .push-auf::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+    .push-auf[aria-expanded="true"]::before { transform: rotate(45deg); }
+    .push-auf:focus-visible, .schieber:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    .push-unter { padding-left: 23px; }
+    .schieber { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: 16px; border: 2px solid var(--text-2); background: var(--flaeche-2); cursor: pointer; transition: background .15s, border-color .15s; }
+    .schieber::before { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); transition: transform .15s, background .15s; }
+    .schieber:checked { background: var(--akzent); border-color: var(--akzent); }
+    .schieber:checked::before { transform: translateX(20px); background: var(--auf-akzent); }
+    .schieber:disabled { opacity: .4; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { .schieber, .schieber::before, .push-auf::before { transition: none; } }
     .mehr-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
     .mehr-knoepfe button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
     body.ansicht-ki .installieren,
@@ -205,7 +221,7 @@
     .sh-fertig { width: 100%; }
     body.starthilfe-an #installieren, body.starthilfe-an .tag-leer { display: none !important; }
     /* Für Jana ausgeblendet: Verwaltung und Ausbauplan */
-    body.nutzer-jana .einrichtung, body.nutzer-jana #tag .ausbau, body.nutzer-jana #tag .ausbau-kopf, body.nutzer-jana #tag .g-ausbau { display: none; }
+    body.nutzer-jana .einrichtung { display: none; }
     /* Ausbauplan */
     .ausbau { margin: 18px 0 0; padding: 14px 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .ausbau summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; list-style: none; }
@@ -233,6 +249,9 @@
     .einrichtung li { margin: 6px 0; }
     .einrichtung a { color: var(--text); }
     .einrichtung code { font-size: 13px; overflow-wrap: anywhere; }
+    /* C180: Festhalten verschiebt – kein Markieren, kein Link-Menü des Handys */
+    a.modul, .favoriten a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+    .gezogen { z-index: 5; position: relative; box-shadow: 0 8px 24px rgba(0,0,0,.45); outline: 2px solid var(--akzent); }
     .pfeil { width: 18px; height: 18px; fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
   </style>
 </head>
@@ -241,6 +260,7 @@
     <header class="kopf">
       <span class="logo" role="img" aria-label="Rüb-Verwaltung"></span>
       <h1>Rüb-Verwaltung</h1>
+      <p class="app-stand" id="app-stand" aria-label="Version und Stand der App"></p>
     </header>
 
     <section id="start-hilfe" class="start-hilfe" aria-label="Starthilfe" hidden></section>
@@ -284,19 +304,9 @@
         <span class="text"><span class="name">Chat</span><span class="zweck">Nachrichten in der Familie, mit Archiv und Suche</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
-      <a class="modul" href="#erinnerungen">
-        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V19H4zM4 15.5l4.5-4 3.5 3 3-2.5 5 4M15.5 10a1.2 1.2 0 1 0 0-.01"/></svg></span>
-        <span class="text"><span class="name">Erinnerungen</span><span class="zweck">Fotos und Videos aus dem ganzen Leben</span></span>
-        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
-      <a class="modul" href="#musik">
-        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l10-2v12M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg></span>
-        <span class="text"><span class="name">Musik</span><span class="zweck">CDs und eigene Produktionen abspielen</span></span>
-        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </a>
       <a class="modul" href="#medien">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM10.500 9v6l5-3z"/></svg></span>
-        <span class="text"><span class="name">Medien</span><span class="zweck">Fotos, Videos und Musik öffnen</span></span>
+        <span class="text"><span class="name">Medien</span><span class="zweck">Erinnerungen, Musik, Fotos und Videos</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="https://vault.bitwarden.eu/" target="_blank" rel="noopener">
@@ -331,11 +341,10 @@
   </main>
   <!-- Menü und Favoriten unten in Daumennähe (C137) -->
   <div class="unten" id="unten">
-    <div class="suche-feld" id="suche-feld" hidden><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"><button type="button" id="suche-zu">Fertig</button></div>
+    <div class="suche-feld" id="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
     <nav class="reiter" aria-label="Ansicht">
       <a href="#heute" data-ansicht="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8.5 15.5l2.3 2 4.7-4"/></svg><span>Heute</span></a>
-      <button type="button" id="suche-auf" aria-expanded="false" aria-controls="suche-feld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.500 15.500 20 20"/></svg><span>Suche</span></button>
       <a href="#ki" data-ansicht="ki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9zM18.5 16.5v4M16.5 18.5h4"/></svg><span>KI</span></a>
       <a href="#mehr" data-ansicht="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></a>
     </nav>
@@ -351,17 +360,17 @@
   </script>
   <script src="anmeldung-teilen.js?v=3"></script>
   <script src="ordner.js?v=3"></script>
-  <script src="push.js?v=2"></script>
+  <script src="push.js?v=3"></script>
   <script src="excel-register.js?v=2"></script>
   <script src="excel-inhalt.js?v=1"></script>
-  <script src="medien.js?v=3"></script>
+  <script src="medien.js?v=4"></script>
   <script src="erinnerungen.js?v=4"></script>
   <script src="musik.js?v=3"></script>
-  <script src="cockpit.js?v=39"></script>
+  <script src="cockpit.js?v=41"></script>
   <script src="familie/nachholen.js?v=2"></script>
-  <script src="chat.js?v=3"></script>
+  <script src="chat.js?v=4"></script>
   <script src="gemeinsam.js?v=10" defer></script>
-  <script src="sprachbefehl.js?v=16" defer></script>
+  <script src="sprachbefehl.js?v=18" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {
