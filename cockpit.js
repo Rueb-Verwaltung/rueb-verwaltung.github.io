@@ -448,6 +448,45 @@ function ziehbar(kasten, sel, fertig) {
   ziehbar(kasten, "a.modul", (l) => LS.set("modulReihe", l.map(schluessel)));
   ziehbar($("#favoriten"), "a", (l) => LS.set("favoriten", l.map((a) => a.dataset.fav)));
 }
+/* ---------- Wischen auf „Heute“ öffnet ein gewähltes Modul (C187) ----------
+   Rechtswisch = Kalender, Linkswisch = Post, je Gerät unter „Mehr“ änderbar. Der Bildschirmrand gehört der
+   Zurück-Geste des Handys, die Leiste unten scrollt weiter seitlich. */
+const WISCH_STANDARD = { rechts: "kalender", links: "post" }, WISCH_WEG = 80, WISCH_RAND = 28;
+const wischZiel = (r) => { const k = { ...WISCH_STANDARD, ...LS.get("wischen", {}) }[r]; return ZIELE.find(([x]) => x === k); };   // „aus“ = kein Ziel
+{
+  const flaeche = $("main"); let g = null, schild = null;
+  const weg = () => { schild?.remove(); schild = null; g = null; };
+  const darf = (e) => !document.body.matches(".ansicht-ki, .ansicht-mehr, .sucht") && !document.querySelector("dialog[open], .gezogen")
+    && !e.target.closest("input, textarea, select");
+  flaeche.addEventListener("touchstart", (e) => {
+    weg(); const t = e.touches[0];
+    if (e.touches.length === 1 && darf(e) && t.clientX > WISCH_RAND && t.clientX < innerWidth - WISCH_RAND) g = { x: t.clientX, y: t.clientY, dx: 0, quer: false };
+  }, { passive: true });
+  flaeche.addEventListener("touchmove", (e) => {
+    if (!g) return;
+    if (e.touches.length > 1 || document.querySelector(".gezogen")) return weg();
+    const t = e.touches[0], dy = t.clientY - g.y; g.dx = t.clientX - g.x;
+    if (!g.quer) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(g.dx)) return weg();   // hoch oder runter: scrollen
+      if (Math.abs(g.dx) < 16 || Math.abs(g.dx) < Math.abs(dy) * 1.5) return;
+      g.quer = true;
+    }
+    const r = g.dx > 0 ? "rechts" : "links", z = wischZiel(r);
+    if (!z) { schild?.remove(); schild = null; return; }
+    if (!schild) { schild = document.createElement("div"); schild.setAttribute("aria-hidden", "true"); document.body.appendChild(schild); }
+    schild.className = `wisch-schild ${r}${Math.abs(g.dx) >= WISCH_WEG ? " an" : ""}`; schild.textContent = z[1];
+  }, { passive: true });
+  flaeche.addEventListener("touchend", () => {
+    const z = g?.quer && Math.abs(g.dx) >= WISCH_WEG && wischZiel(g.dx > 0 ? "rechts" : "links");
+    weg(); if (z) location.href = z[2];
+  });
+  flaeche.addEventListener("touchcancel", weg);
+}
+function wischWahlRender() {
+  const feld = (r, t) => `<label>${t}<select data-wisch="${r}">${[["aus", "Aus"], ...ZIELE.filter(([, , u]) => !/^https:/.test(u))].map(([k, n]) => `<option value="${k}"${k === (wischZiel(r)?.[0] || "aus") ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+  $("#wisch-wahl").innerHTML = feld("rechts", "Nach rechts wischen") + feld("links", "Nach links wischen");
+  $("#wisch-wahl").querySelectorAll("select").forEach((s) => s.addEventListener("change", () => LS.set("wischen", { ...LS.get("wischen", {}), [s.dataset.wisch]: s.value })));
+}
 // Favoriten wählen und sortieren: gewählte oben in ihrer Reihenfolge, mit Pfeilen verschiebbar
 function favWahlRender() {
   const f = favoriten();
@@ -478,10 +517,12 @@ function mehrRender() {
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen. Zum Verschieben dort festhalten und ziehen.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
+    <div class="mehr-karte"><h2>Wischen auf „Heute“</h2><p>Öffnet direkt ein Modul. Etwas neben dem Bildschirmrand ansetzen, der Rand gehört der Zurück-Geste des Handys.</p>
+      <div class="wisch-wahl" id="wisch-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Darstellung</h2><p>Gilt für die Startseite und alle Module auf diesem Gerät.</p>
       <div class="segment" id="m-thema" role="group" aria-label="Darstellung">${[["hell", "Hell"], ["dunkel", "Dunkel"], ["automatisch", "Wie System"]].map(([w, t]) => `<button type="button" data-thema="${w}" aria-pressed="${(window.RB_THEMA ? RB_THEMA.wert() : "automatisch") === w}">${t}</button>`).join("")}</div></div>`;
-  favWahlRender();
+  favWahlRender(); wischWahlRender();
   $("#mehr").querySelectorAll("[data-thema]").forEach((b) => b.addEventListener("click", () => {
     window.RB_THEMA?.setzen(b.dataset.thema);
     $("#mehr").querySelectorAll("[data-thema]").forEach((x) => x.setAttribute("aria-pressed", x === b));
