@@ -20,7 +20,7 @@ Am Code wird weiter gearbeitet, während die App benutzt wird. Damit dabei keine
 1. **Datenformat nur erweitern.** Neue Felder ja; nie umbenennen, nie löschen, nie den Typ ändern. Muss es doch sein: `DATENFORMAT`/`version` hochzählen und Umwandlung beim Laden (alt → neu) einbauen.
 2. **Nie die ganze Datei neu aufbauen**, immer im Mutator von `speichern(…)` ändern (Kopie des geladenen Stands).
 3. **Vor jedem Push alle Tests** in `tests/` laufen lassen (Testserver auf Port 8780, siehe Kopf der Testdateien). Pflicht: `datenerhalt-test.js`, `datenwaechter-test.js`, `nachholen-test.js`. Kein Push bei FEHL.
-4. **Versionen hochzählen**: geänderte Datei → `?v=` in `index.html` und Cache-Name in `sw.js`, sonst läuft auf den Handys die alte Fassung weiter. Daraus entsteht auch die Versionsnummer oben rechts auf der Startseite (Summe aller `?v=` in Startseite und Modulen, C179); von Hand ist nichts zu pflegen.
+4. **Versionen hochzählen**: geänderte Datei → `?v=` in `index.html` und Cache-Name in `sw.js`, sonst läuft auf den Handys die alte Fassung weiter. Daraus entsteht auch die Versionsnummer oben rechts auf der Startseite (Summe aller `?v=` in Startseite und Modulen, C185); von Hand ist nichts zu pflegen.
 5. **`nachholen.js` ist in allen Modulen gleich** (Kalender, Familie, Real Cash) – nur gemeinsam ändern; `nachholen-test.js` prüft das.
 6. **Keine persönlichen Daten im Repo** (Namen der Kinder, Adressen, Konto-/Kartennummern, Postfächer, Registrierungsnummern). Testdaten sind erfunden.
 7. **Wiederherstellen**: Tagessicherung oder OneDrive-Versionsverlauf der Datei; Real Cash schreibt Claude nie selbst.

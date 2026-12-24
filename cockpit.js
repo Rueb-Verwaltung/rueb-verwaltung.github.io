@@ -696,7 +696,7 @@ function render(module) {
   }));
   postZaehlen();
 }
-/* ---------- Version und Stand der gesamten App, oben rechts (C179) ----------
+/* ---------- Version und Stand der gesamten App, oben rechts (C185) ----------
    Ohne Pflege von Hand: Version = Summe aller ?v= auf der Startseite und den Modulseiten (steigt mit jeder Änderung,
    LIVEBETRIEB.md Regel 4), Stand = jüngste Veröffentlichung davon. Die Startseite zählt so, wie sie gerade läuft.
    Ohne Netz bleibt der zuletzt ermittelte Wert stehen. */
