@@ -821,6 +821,12 @@ async function start() {
 ansicht();
 starthilfeRender();
 start();
+// „überall suchen“ aus einem Modul (suchleiste.js, C188): Begriff übernehmen und gleich suchen
+if (location.hash.startsWith("#suche=")) {
+  let q = ""; try { q = decodeURIComponent(location.hash.slice(7)); } catch {}
+  history.replaceState(history.state, "", location.pathname + "#heute");
+  ansicht(); $("#suche").value = q; suchen(q);
+}
 
 // C116: Zahl „Post: X ungelesen“ bleibt mit Outlook gleich – beim Zurückkehren und jede Minute, solange sichtbar
 document.addEventListener("visibilitychange", () => { if (!document.hidden) postZaehlen(); });

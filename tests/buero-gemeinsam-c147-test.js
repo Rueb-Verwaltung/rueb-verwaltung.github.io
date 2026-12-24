@@ -78,9 +78,9 @@ function pdf(text) {
   pruef('Unter Mails weiter „Ungelesen“ und „Mit Anhang“', nu.join() === 'M1' && na.join() === 'M2', [nu, na]);
   await neu('#eingang'); await p.waitForSelector('[data-pruefen="C1"]'); await p.waitForTimeout(600);
   pruef('Filter wird gemerkt', (await ids()).join() === 'C1,H1,A1,E1', await ids());
-  await p.click('[data-ein-filter=alle]'); await p.fill('#post-suche', 'angebot');
+  await p.click('[data-ein-filter=alle]'); await p.fill('#rb-suche', 'angebot');
   pruef('Suche über beide Arten', (await ids()).join() === 'M2,A1', await ids());
-  await p.fill('#post-suche', '');
+  await p.fill('#rb-suche', '');
   // Wechsel des Ordners mischt keine gesendeten Mails in den Eingang
   pruef('Ein Menüpunkt „Post“ statt Eingang und Post', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Post,Steuer,EÜR,Verträge,Mehr' && await p.innerText('#titel') === 'Post' && p.url().endsWith('#post'), p.url()); await p.click('[data-post-ordner=gesendet]'); await p.waitForSelector('[data-gesendet="X1"]');
   await p.goto(url + '#eingang'); await p.waitForSelector('[data-mail="M1"]');
