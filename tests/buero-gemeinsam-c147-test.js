@@ -68,7 +68,7 @@ function pdf(text) {
   const kat = await p.$$eval('#inhalt .post-liste > li[data-art]', (l) => l.map((x) => [x.dataset.art, x.querySelector('.ein-symbol .ein-kat')?.textContent, !!x.querySelector('.scan-symbol')].join(':')));
   pruef('Unter jedem Symbol steht Mail oder Scan, Scans mit Dokumentsymbol', kat.join() === 'mail:Mail:false,scan:Scan:true,mail:Mail:false,scan:Scan:true,scan:Scan:true,scan:Scan:true', kat);
   pruef('Dokument ist schwarz, keine Marken Handy/Mail-Anhang', await p.$eval('.scan-symbol .blatt-f', (x) => getComputedStyle(x).fill) === 'rgb(17, 17, 17)' && !/Handy|Mail-Anhang/.test(await p.innerText('#inhalt')) && /im Scan-Eingang/.test(await marke('[data-mail="M2"]')));
-  pruef('Zahlen im Filter', /Alle 6\s*Mails 2\s*Scans 4/.test(await p.innerText('.ein-werkzeug .segment')), await p.innerText('.ein-werkzeug .segment'));
+  pruef('Zahlen im Filter', /Alle 6\s*Mails 2\s*Scans 4/.test(await p.innerText('.werkzeug .segment')), await p.innerText('.werkzeug .segment'));
   pruef('Kein Querscrollen auf dem Handy', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'gemeinsam.png'), fullPage: true });
   await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'gemeinsam-dunkel.png') });

@@ -108,12 +108,13 @@
     .titel-module { margin: 0 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     /* Leiste unten: Favoriten (eine Zeile, seitlich wischbar), darunter Heute / KI / Mehr */
     .unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom, 0px); }
-    .reiter { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
-    .reiter a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
+    .reiter { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
+    .reiter button { border: 0; background: none; font: inherit; cursor: pointer; }
+    .reiter a, .reiter button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
     .reiter svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-    .reiter a[aria-current="page"] { color: var(--akzent); font-weight: 600; }
+    .reiter a[aria-current="page"], .reiter button[aria-expanded="true"] { color: var(--akzent); font-weight: 600; }
     .reiter a[aria-current="page"] svg { stroke-width: 2.1; }
-    .reiter a:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+    .reiter a:focus-visible, .reiter button:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
     .installieren { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--marke, var(--akzent)); }
     .installieren[hidden] { display: none; }
     .inst-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
@@ -124,10 +125,11 @@
     body.ansicht-mehr #tag, body.ansicht-mehr #ki, body.ansicht-mehr .titel-module, body.ansicht-mehr .module, body.ansicht-mehr .favoriten { display: none; }
     body:not(.ansicht-mehr) .einrichtung { display: none; }
     body.ansicht-ki .favoriten { display: none; }
-    .suche-feld { margin: 0 0 12px; }
-    .suche-feld input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linie); background: var(--flaeche); color: var(--text); font: inherit; font-size: 16px; }
-    body.ansicht-ki .suche-feld, body.ansicht-mehr .suche-feld { display: none; }
-    body.sucht #tag, body.sucht .favoriten, body.sucht .titel-module, body.sucht .module, body.sucht .installieren { display: none; }
+    .suche-feld { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px; }
+    .suche-feld[hidden] { display: none; }
+    .suche-feld button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--akzent); font: inherit; font-weight: 600; cursor: pointer; }
+    .suche-feld input { flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-size: 16px; }
+    body.sucht #tag, body.sucht #ki, body.sucht #mehr, body.sucht .einrichtung, body.sucht .favoriten, body.sucht .titel-module, body.sucht .module, body.sucht .installieren { display: none; }
     #treffer .gruppe-t { margin: 0 0 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 10px 14px; }
     #treffer h2 { margin: 4px 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     #treffer a { display: block; padding: 10px 0; border-top: 1px solid var(--linie); color: var(--text); text-decoration: none; }
@@ -242,7 +244,6 @@
     </header>
 
     <section id="start-hilfe" class="start-hilfe" aria-label="Starthilfe" hidden></section>
-    <div class="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <section id="treffer" aria-label="Suchergebnisse" hidden></section>
     <p class="post-info" id="post-info"></p>
     <p class="post-info" id="chat-info"></p>
@@ -330,9 +331,11 @@
   </main>
   <!-- Menü und Favoriten unten in Daumennähe (C137) -->
   <div class="unten" id="unten">
+    <div class="suche-feld" id="suche-feld" hidden><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"><button type="button" id="suche-zu">Fertig</button></div>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
     <nav class="reiter" aria-label="Ansicht">
       <a href="#heute" data-ansicht="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8.5 15.5l2.3 2 4.7-4"/></svg><span>Heute</span></a>
+      <button type="button" id="suche-auf" aria-expanded="false" aria-controls="suche-feld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.500 15.500 20 20"/></svg><span>Suche</span></button>
       <a href="#ki" data-ansicht="ki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9zM18.5 16.5v4M16.5 18.5h4"/></svg><span>KI</span></a>
       <a href="#mehr" data-ansicht="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></a>
     </nav>
@@ -340,10 +343,10 @@
   <script>
     // Höhe der Leiste für Seitenabstand und Mikrofon (sprachbefehl.js nutzt --nav-h)
     (function () {
-      var f = document.getElementById("favoriten"), n = f.nextElementSibling;
-      function m() { document.documentElement.style.setProperty("--nav-h", f.offsetHeight + n.offsetHeight + (document.querySelector(".mu-leiste")?.offsetHeight || 0) + "px"); }
+      var f = document.getElementById("favoriten"), n = f.nextElementSibling, s = document.getElementById("suche-feld");
+      function m() { document.documentElement.style.setProperty("--nav-h", s.offsetHeight + f.offsetHeight + n.offsetHeight + (document.querySelector(".mu-leiste")?.offsetHeight || 0) + "px"); }
       window.RB_LEISTE = m;  // Musik-Leiste (musik.js) meldet sich hier
-      m(); if (window.ResizeObserver) { var o = new ResizeObserver(m); o.observe(f); o.observe(n); } else addEventListener("resize", m);
+      m(); if (window.ResizeObserver) { var o = new ResizeObserver(m); o.observe(f); o.observe(n); o.observe(s); } else addEventListener("resize", m);
     })();
   </script>
   <script src="anmeldung-teilen.js?v=3"></script>
@@ -354,11 +357,11 @@
   <script src="medien.js?v=3"></script>
   <script src="erinnerungen.js?v=4"></script>
   <script src="musik.js?v=3"></script>
-  <script src="cockpit.js?v=38"></script>
+  <script src="cockpit.js?v=39"></script>
   <script src="familie/nachholen.js?v=2"></script>
   <script src="chat.js?v=3"></script>
-  <script src="gemeinsam.js?v=8" defer></script>
-  <script src="sprachbefehl.js?v=14" defer></script>
+  <script src="gemeinsam.js?v=9" defer></script>
+  <script src="sprachbefehl.js?v=15" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

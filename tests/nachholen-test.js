@@ -8,7 +8,7 @@ const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if
 /* ---------- 1. Dieselbe Datei in allen drei Modulen ---------- */
 const quelle = fs.readFileSync(W + '/realcash/nachholen.js', 'utf8');
 pruef('nachholen.js in Kalender identisch', fs.readFileSync(W + '/kalender/nachholen.js', 'utf8') === quelle);
-pruef('nachholen.js in Familie identisch', fs.readFileSync(W + '/rueb/familie/nachholen.js', 'utf8') === quelle);
+pruef('nachholen.js in Familie identisch', fs.readFileSync(require('path').join(__dirname, '../familie/nachholen.js'), 'utf8') === quelle);
 
 /* ---------- 2. Zusammenführung ---------- */
 const ctxVm = { window: {}, console, navigator: { onLine: true } }; vm.createContext(ctxVm); vm.runInContext(quelle, ctxVm);

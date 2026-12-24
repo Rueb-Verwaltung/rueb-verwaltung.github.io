@@ -354,6 +354,17 @@ async function suchen(q) {
     zeigen([...lokal, ...mails, ...dateien], false);
   } catch (e) { if (lauf === suchLauf) ziel.innerHTML = `<p class="fehler">Suche nicht möglich: ${esc(e.message || e)}</p>`; }
 }
+// Suche unten im Menü (C122): Antippen öffnet das Feld mit Tastatur, „Fertig“ oder ein anderer Reiter schließt und leert es
+function sucheZeigen(an) {
+  const kasten = $("#suche-feld"), feld = $("#suche"), knopf = $("#suche-auf");
+  kasten.hidden = !an; knopf.setAttribute("aria-expanded", String(an));
+  if (an) { feld.focus(); return; }
+  clearTimeout(suchen.t); feld.value = ""; feld.blur(); suchen("");
+}
+document.getElementById("suche-auf")?.addEventListener("click", () => sucheZeigen($("#suche-feld").hidden));
+document.getElementById("suche-zu")?.addEventListener("click", () => sucheZeigen(false));
+document.getElementById("suche")?.addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+document.querySelectorAll(".reiter a").forEach((a) => a.addEventListener("click", () => { if (!$("#suche-feld").hidden) sucheZeigen(false); }));
 document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeout(suchen.t); suchen.t = setTimeout(() => suchen(e.target.value), 300); });
 
 /* ---------- Favoriten und Mehr ---------- */

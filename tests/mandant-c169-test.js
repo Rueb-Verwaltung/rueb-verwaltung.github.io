@@ -60,7 +60,7 @@ const path = require('path');
   erg('Vertraege', ['01 Haushalt A', '11 Haushalt B', '']); erg('Kredite', ['2.1 Haus']); erg('Mietvertraege', ['11.1 Anlage']);
   await auf(); t = await text();
   const wahl = await p.locator('#vt-mandant option').allInnerTexts();
-  pruef('Mandanten aus allen Tabellen, nach Nummer sortiert', JSON.stringify(wahl) === JSON.stringify(['Alle', '01 Haushalt A', '2.1 Haus', '11 Haushalt B', '11.1 Anlage', '(ohne Mandant)']), wahl);
+  pruef('Mandanten aus allen Tabellen, nach Nummer sortiert', JSON.stringify(wahl) === JSON.stringify(['Alle Mandanten', '01 Haushalt A', '2.1 Haus', '11 Haushalt B', '11.1 Anlage', '(ohne Mandant)']), wahl);
   pruef('Alle: Mandant steht an der Zeile, Lücke fällt auf', (await sicht()) === 3 && /250,00/.test(t) && /Mandant fehlt/.test(t) && /11 Haushalt B/.test(await p.innerText('[data-vt-gruppe] [data-vt="1"]')), t);
   pruef('Kein seitliches Scrollen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await bild(p, '1-alle');

@@ -2,6 +2,7 @@
    1. Update: Neue Version erkannt → lädt von selbst neu (sofort oder nach dem Speichern). Nie neu installieren nötig.
    2. Zurück-Geste (Android): Ebene höher statt letzte Maske – offenes Blatt schließen, im Modul zur Startseite.
    3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
+   4. Tastatur: Eingaben in der unteren Leiste rücken über die Bildschirmtastatur (C122).
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
 (function () {
   "use strict";
@@ -103,6 +104,28 @@
     });
   })();
   window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren, manuell: manuell };
+
+  /* ---------- 4. Tastatur: untere Leiste rückt mit hoch (C122) ----------
+     iPhone und Android verkleinern beim Tippen nur den sichtbaren Ausschnitt; eine fest unten sitzende Leiste läge
+     sonst hinter der Tastatur. Gilt nur, solange ein Feld in dieser Leiste aktiv ist. Menü und Plus sind so lange weg. */
+  (function () {
+    var vv = window.visualViewport, wurzel = document.documentElement;
+    if (!vv) return;
+    var stil = document.createElement("style");
+    stil.textContent = "html.rb-tastatur .unten{bottom:var(--tastatur,0px);padding-bottom:0}" +
+      "html.rb-tastatur .unten>.nav,html.rb-tastatur .unten>.reiter,html.rb-tastatur .unten>.favoriten,html.rb-tastatur .unten>.plus,html.rb-tastatur #rb-mikro{display:none}";
+    document.head.appendChild(stil);
+    function messen() {
+      var a = document.activeElement, feld = a && a.closest && a.closest(".unten") && /^(INPUT|TEXTAREA)$/.test(a.tagName);
+      var h = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      var offen = !!feld && Math.abs(vv.scale - 1) < 0.02 && window.innerHeight - vv.height > 120;
+      wurzel.classList.toggle("rb-tastatur", offen);
+      if (offen) wurzel.style.setProperty("--tastatur", Math.max(0, h) + "px"); else wurzel.style.removeProperty("--tastatur");
+    }
+    vv.addEventListener("resize", messen); vv.addEventListener("scroll", messen);
+    document.addEventListener("focusin", messen);
+    document.addEventListener("focusout", function () { setTimeout(messen, 0); });
+  })();
 
   /* ---------- 2. Zurück = Ebene höher ---------- */
   // Reiter wechseln ersetzt den Verlaufseintrag (kein Hüpfen zwischen Reitern)

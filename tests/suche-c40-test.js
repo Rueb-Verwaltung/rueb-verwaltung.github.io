@@ -29,7 +29,7 @@ const { chromium, devices } = require('playwright');
   await ctx.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'ALT', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.person', '"Peter"'); if (!sessionStorage.getItem('ohnePfad')) localStorage.setItem('rc.dateipfad', '"geheim/rc.json"'); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(1800);
-  await p.fill('#suche', 'Stadtwerke'); await p.waitForTimeout(2500);
+  await p.click('#suche-auf'); await p.fill('#suche', 'Stadtwerke'); await p.waitForTimeout(2500);
   const t = (await p.textContent('#treffer')).replace(/\s+/g, ' ');
   pr('Mails gefunden (Server-Suche)', /Mails · 1/.test(t) && /Ihre Rechnung Dezember/.test(t) && /Stadtwerke Beispielstadt/.test(t), t);
   pr('Real Cash gefunden', /Real Cash · 1/.test(t) && /Stadtwerke Abschlag/.test(t) && /−92,00 €/.test(t), t);
@@ -48,7 +48,7 @@ const { chromium, devices } = require('playwright');
   pr('Kundenkarten gefunden', /Kundenkarten · 1/.test((await p.textContent('#treffer')).replace(/\s+/g, ' ')));
   // ohne Pfad: letzter Stand aus Real Cash auf dem Gerät
   await p.evaluate(() => { sessionStorage.setItem('ohnePfad', '1'); localStorage.removeItem('rc.dateipfad'); localStorage.setItem('rc.cache', JSON.stringify({ daten: { posten: [{ bezeichnung: 'Hundesteuer', betrag: 120, richtung: 'Abgang' }] } })); });
-  await p.reload(); await p.waitForTimeout(1500); await p.fill('#suche', 'Hundesteuer'); await p.waitForTimeout(2000);
+  await p.reload(); await p.waitForTimeout(1500); await p.click('#suche-auf'); await p.fill('#suche', 'Hundesteuer'); await p.waitForTimeout(2000);
   pr('Ohne Pfad: Real Cash aus dem Gerätespeicher', /Hundesteuer/.test(await p.textContent('#treffer')), await p.textContent('#treffer'));
   await p.screenshot({ path: '/tmp/claude-0/s/545963958942/scratchpad/c40-suche.png' });
   pr('Keine JS-Fehler', !errs.length, errs);

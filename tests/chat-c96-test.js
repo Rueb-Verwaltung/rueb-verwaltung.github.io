@@ -100,7 +100,7 @@ const MONAT = berlin(new Date()).slice(0, 7);
   await A.p.click('.chat [data-zu]'); await A.p.waitForTimeout(500);
   pr('Zurück schließt den Chat', await A.p.locator('.chat').count() === 0 && !/#chat/.test(A.p.url()), A.p.url());
   // Globale Suche der Startseite
-  await A.p.fill('#suche', 'Beispielmann');
+  await A.p.click('#suche-auf'); await A.p.fill('#suche', 'Beispielmann');
   pr('Startseiten-Suche findet Chat', await bis(async () => /Chat · 1/i.test(await A.p.innerText('#treffer'))), await A.p.innerText('#treffer'));
   await A.p.click('#treffer a[href^="./#chat/"]');
   pr('Treffer öffnet den Chat an der Stelle', await bis(async () => /Beispielmann/.test(await A.p.innerText('.chat-n.ziel').catch(() => ''))));

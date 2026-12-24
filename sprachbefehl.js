@@ -410,7 +410,7 @@
   /* ---------- Oberfläche ---------- */
   var css = document.createElement("style");
   css.textContent = [
-    "#rb-mikro{position:fixed;left:16px;bottom:calc(var(--nav-h,0px) + env(safe-area-inset-bottom,0px) + 16px);z-index:50;width:56px;height:56px;border-radius:50%;border:1px solid var(--linie,#444);background:var(--flaeche-2,#2a2a2a);color:var(--text,#f2f2ef);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer}",
+    "#rb-mikro{position:fixed;left:16px;bottom:calc(var(--nav-h,0px) + var(--werkzeug-h,0px) + env(safe-area-inset-bottom,0px) + 16px);z-index:50;width:56px;height:56px;border-radius:50%;border:1px solid var(--linie,#444);background:var(--flaeche-2,#2a2a2a);color:var(--text,#f2f2ef);box-shadow:0 4px 16px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer}",
     "#rb-mikro svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}",
     "#rb-sprache{border:0;border-radius:18px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--flaeche,#1c1c1c);color:var(--text,#f2f2ef);font:16px/1.4 system-ui,sans-serif}",
     "#rb-sprache::backdrop{background:rgba(0,0,0,.55)}",
@@ -571,7 +571,7 @@
   function melden(t) {
     var m = document.createElement("div");
     m.textContent = t; m.setAttribute("role", "status");
-    m.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h,0px) + 84px);z-index:9998;padding:12px 16px;border-radius:12px;background:#f2f2ef;color:#111;font:500 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+    m.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h,0px) + var(--werkzeug-h,0px) + 84px);z-index:9998;padding:12px 16px;border-radius:12px;background:#f2f2ef;color:#111;font:500 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
     document.body.appendChild(m); setTimeout(function () { m.remove(); }, 3500);
   }
   // #befehl (Kurzbefehl) oder Schnellzugriff „Sprechen“ (?app=sprechen, C80): Mikrofon gleich starten; ?app bleibt für „Zum Home-Bildschirm“
