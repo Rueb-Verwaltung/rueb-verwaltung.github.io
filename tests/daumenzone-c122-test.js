@@ -72,17 +72,17 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await p.click('.reiter [data-ansicht="heute"]'); await p.waitForTimeout(400); pr(`${name} · Start: Heute beendet die Suche`, !(await p.isVisible('#treffer')) && await p.isVisible('.module'));
 
     // 2. Kalender
-    await auf('kalender/#kalender'); await unten('Monat', '#f-suche'); await bild('kal-monat');
-    await p.click('[data-ansicht="woche"]'); await p.waitForTimeout(300); await unten('Woche', '#f-suche'); await bild('kal-woche');
+    await auf('kalender/#kalender'); await unten('Monat', '#rb-suche'); await bild('kal-monat');
+    await p.click('[data-ansicht="woche"]'); await p.waitForTimeout(300); await unten('Woche', '#rb-suche'); await bild('kal-woche');
     const kw = () => p.innerText('.kal-kopf h2'), k0 = await kw(), vor = await kasten('#w-vor');
     pr(`${name} · Woche: Pfeile unten`, vor.y > H * 0.6, vor);
     await p.click('#w-vor'); await p.waitForTimeout(200); const k1 = await kw(); pr(`${name} · Woche: blättert vor`, k1 !== k0, [k0, k1]);
     await p.click('#k-heute'); await p.waitForTimeout(200); pr(`${name} · Woche: Heute springt zurück`, await kw() === k0);
-    await p.evaluate(() => { document.querySelector('#f-suche').focus(); document.querySelector('#f-suche').dataset.probe = '1'; });
+    await p.evaluate(() => { document.querySelector('#rb-suche').focus(); document.querySelector('#rb-suche').dataset.probe = '1'; });
     await p.keyboard.type('zahn', { delay: 40 }); await p.waitForTimeout(500);
-    pr(`${name} · Kalender: Feld bleibt beim Tippen dasselbe, Tastatur bleibt offen`, await p.evaluate(() => document.activeElement.id === 'f-suche' && document.activeElement.dataset.probe === '1') && /Zahnarzt/.test(await p.innerText('#inhalt')));
-    await p.fill('#f-suche', ''); await p.waitForTimeout(400);
-    await auf('kalender/#aufgaben'); await unten('Aufgaben', '#f-suche'); await tippen('Aufgaben', '#f-suche'); await bild('kal-aufgaben');
+    pr(`${name} · Kalender: Feld bleibt beim Tippen dasselbe, Tastatur bleibt offen`, await p.evaluate(() => document.activeElement.id === 'rb-suche' && document.activeElement.dataset.probe === '1') && /Zahnarzt/.test(await p.innerText('#inhalt')));
+    await p.fill('#rb-suche', ''); await p.waitForTimeout(400);
+    await auf('kalender/#aufgaben'); await unten('Aufgaben', '#rb-suche'); await tippen('Aufgaben', '#rb-suche'); await bild('kal-aufgaben');
     await p.selectOption('#f-bereich', 'Haus'); await p.waitForTimeout(300); pr(`${name} · Aufgaben: Bereich filtert`, !/Zaun 0/.test(await p.innerText('#inhalt')) && /Aufgabe 1/.test(await p.innerText('#inhalt')) && await p.inputValue('#f-bereich') === 'Haus');
     await p.selectOption('#f-bereich', ''); await p.waitForTimeout(300);
     await p.evaluate(() => scrollTo(0, 1e6)); await p.waitForTimeout(200);
@@ -94,12 +94,12 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await p.click('.nav [data-b="mehr"]'); await p.waitForTimeout(400); pr(`${name} · Kalender › Mehr: keine leere Leiste`, !(await p.isVisible('#werkzeug')));
 
     // 3. Büro
-    await auf('scan-eingang/#post'); await unten('Post', '#post-suche'); await tippen('Post', '#post-suche'); await bild('buero-post');
-    await p.fill('#post-suche', 'stadtwerke'); await p.waitForTimeout(200);
+    await auf('scan-eingang/#post'); await unten('Post', '#rb-suche'); await tippen('Post', '#rb-suche'); await bild('buero-post');
+    await p.fill('#rb-suche', 'stadtwerke'); await p.waitForTimeout(200);
     const sicht = () => p.locator('.post-liste > li[data-mail-id]:visible, .post-liste [data-mail]:visible').count();
     pr(`${name} · Post: Suche filtert`, await sicht() === 1, await sicht());
-    await p.click('[data-ein-filter="mail"]'); await p.waitForTimeout(400); pr(`${name} · Post: Suchbegriff bleibt beim Filterwechsel`, await p.inputValue('#post-suche') === 'stadtwerke' && await sicht() === 1);
-    await p.fill('#post-suche', ''); await p.click('[data-post-filter="ungelesen"]'); pr(`${name} · Post: Ungelesen filtert`, await sicht() === 3, await sicht());
+    await p.click('[data-ein-filter="mail"]'); await p.waitForTimeout(400); pr(`${name} · Post: Suchbegriff bleibt beim Filterwechsel`, await p.inputValue('#rb-suche') === 'stadtwerke' && await sicht() === 1);
+    await p.fill('#rb-suche', ''); await p.click('[data-post-filter="ungelesen"]'); pr(`${name} · Post: Ungelesen filtert`, await sicht() === 3, await sicht());
     await p.click('.nav [data-b="steuer"]'); await p.waitForTimeout(400); pr(`${name} · Steuer: keine leere Leiste`, !(await p.isVisible('#werkzeug')));
     pr(`${name}: keine JS-Fehler`, !errs.length, errs);
     await ctx.close();

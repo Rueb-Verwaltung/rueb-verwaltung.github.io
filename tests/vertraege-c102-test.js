@@ -62,8 +62,8 @@ const path = require('path');
   pruef('Gruppen, Frist und fehlende Datei sichtbar', /Versicherung/.test(t) && /Mobilfunk/.test(t) && /in 40 Tagen/.test(t) && /Vertrag fehlt/.test(t), t);
   pruef('Kein seitliches Scrollen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await bild(p, '1-liste');
-  await p.fill('#vt-suche', 'funk uhr'); pruef('Suche findet nur die Uhr', (await p.locator('[data-vt-such]:visible').count()) === 1);
-  await p.fill('#vt-suche', 'xyz'); pruef('Suche ohne Treffer', await p.isVisible('#vt-nichts')); await p.fill('#vt-suche', '');
+  await p.fill('#rb-suche', 'funk uhr'); pruef('Suche findet nur die Uhr', (await p.locator('[data-vt-such]:visible').count()) === 1);
+  await p.fill('#rb-suche', 'xyz'); pruef('Suche ohne Treffer', await p.isVisible('#vt-nichts')); await p.fill('#rb-suche', '');
   // 3. Öffnen über OneDrive
   const zeile = (n) => p.click(`[data-vt-such] [data-vt="${n}"]`);
   await zeile(0); await p.waitForSelector('#vt-link[href]'); await p.waitForTimeout(400);
