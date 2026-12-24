@@ -3,13 +3,14 @@
 (function () {
   const zufall = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 1 | s)), (s ^= s + Math.imul(s ^ (s >>> 7), 61 | s)), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
   const SATZ = ["Sehr geehrte Damen und Herren,", "hiermit stellen wir Ihnen die nachfolgenden Leistungen in Rechnung.", "Bitte überweisen Sie den Betrag bis zum 24.12.2026 auf das unten genannte Konto.", "Die Wartung der Heizungsanlage wurde am 03.12.2026 vollständig durchgeführt.", "Alle Messwerte lagen innerhalb der vorgeschriebenen Grenzen.", "Der nächste Termin ist nach Ablauf von zwölf Monaten vorgesehen.", "Für Rückfragen steht Ihnen unser Kundendienst gerne zur Verfügung.", "Die Gewährleistung beträgt fünf Jahre ab dem Tag der Abnahme."];
-  function brief(verh = Math.SQRT2, voll = 1, papier = "#fbfaf6") {
+  function brief(verh = Math.SQRT2, voll = 1, papier = "#fbfaf6", loch) {
     const W = 1700, H = Math.round(W * verh), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
     g.fillStyle = papier; g.fillRect(0, 0, W, H); g.fillStyle = "#1a1a1c"; const zeilen = [];
     const z = (t, x, y, gr = 34, f = "") => { if (y > H - 90) return; g.font = `${f} ${gr}px "DejaVu Sans"`; g.fillText(t, x, y); zeilen.push(t); };
     z("Beispiel Haustechnik GmbH", 160, 190, 52, "bold"); z("Musterweg 12, 12345 Musterstadt", 160, 250); g.fillStyle = "#b3231d"; g.fillRect(1260, 130, 260, 120); g.fillStyle = "#1a1a1c";
     z("Rechnung Nr. 2026-4711", 160, 480, 46, "bold"); let y = 580;
     for (let k = 0; k < 40 * voll; k++) { z(SATZ[k % SATZ.length], 160, y, 31); y += k % 8 === 7 ? 96 : 54; if (k === 9) { g.lineWidth = 3; g.strokeRect(160, y, 1380, 190); z("Wartung 1 Stück 1.034,50 EUR", 200, y + 70, 31); z("Gesamtbetrag 1.234,56 EUR", 200, y + 145, 34, "bold"); y += 260; } }
+    if (loch) for (const d of [-1, 1]) { g.fillStyle = loch; g.beginPath(); g.arc(12 * W / 210, H / 2 + d * 40 * W / 210, 2.75 * W / 210, 0, 7); g.fill(); }   // Lochung nach DIN: 80 mm Abstand, 12 mm vom Rand
     return { c, text: zeilen.join(" ") };
   }
   // Schlagschatten von Handy und Arm bei Licht von oben: { x, y: Mitte 0..1, weich: Randbreite, tief: Abdunklung, dreh: Grad }
@@ -19,8 +20,8 @@
     const q = Math.min(1, Math.max(0, 0.5 - ab / s.weich)); return 1 - s.tief * q * q * (3 - 2 * q);
   }
   function foto(e) {
-    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier, schatten } = e;
-    const r = zufall(saat), b = brief(verh, voll, papier), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
+    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier, schatten, loch, finger, knick } = e;
+    const r = zufall(saat), b = brief(verh, voll, papier, loch), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
     const px = new Uint8ClampedArray(W * H * 4), U = new Float32Array(W * H).fill(-1), V = new Float32Array(W * H);
     // Tisch
     const farbe = { holz: [128, 88, 56], dunkel: [52, 54, 60], hell: [214, 208, 198], weiss: [232, 231, 229], kariert: [150, 60, 60] }[tisch];
@@ -48,18 +49,23 @@
       const D = (B.p[1] - C.p[1]) * (A.p[0] - C.p[0]) + (C.p[0] - B.p[0]) * (A.p[1] - C.p[1]); if (!D) return;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const l = ((B.p[1] - C.p[1]) * (x - C.p[0]) + (C.p[0] - B.p[0]) * (y - C.p[1])) / D, m = ((C.p[1] - A.p[1]) * (x - C.p[0]) + (A.p[0] - C.p[0]) * (y - C.p[1])) / D, n = 1 - l - m; if (l < -1e-4 || m < -1e-4 || n < -1e-4) continue;
         const z = l * A.p[2] + m * B.p[2] + n * C.p[2], p = y * W + x; if (z >= Z[p]) continue; Z[p] = z; const s = l * A.s + m * B.s + n * C.s, t = l * A.t + m * B.t + n * C.t; U[p] = s; V[p] = t;
-        const u = Math.min(tw - 1.01, Math.max(0, s * tw - 0.5)), v = Math.min(th - 1.01, Math.max(0, t * th - 0.5)), uu = u | 0, vv = v | 0, fx = u - uu, fy = v - vv, q = (vv * tw + uu) * 4, h = 0.004, nx = (hoehe(s + h, t) - hoehe(s - h, t)) / (2 * h), ny = (hoehe(s, t + h) - hoehe(s, t - h)) / (2 * h * verh), sh = Math.max(0.35, 1 - 0.7 * (nx * 0.6 + ny * 0.4));
+        const u = Math.min(tw - 1.01, Math.max(0, s * tw - 0.5)), v = Math.min(th - 1.01, Math.max(0, t * th - 0.5)), uu = u | 0, vv = v | 0, fx = u - uu, fy = v - vv, q = (vv * tw + uu) * 4, h = 0.004, nx = (hoehe(s + h, t) - hoehe(s - h, t)) / (2 * h), ny = (hoehe(s, t + h) - hoehe(s, t - h)) / (2 * h * verh), sh = Math.max(0.35, 1 - 0.7 * (nx * 0.6 + ny * 0.4)) * (knick ? knick.reduce((a, k) => a * (1 - 0.45 * Math.exp(-(((t - k) * verh * 210) ** 2) / 0.12) - 0.12 * Math.exp(-(((t - k) * verh * 210) ** 2) / 12)), 1) : 1);
         for (let k = 0; k < 3; k++) d[p * 4 + k] = sh * ((tex.data[q + k] * (1 - fx) + tex.data[q + 4 + k] * fx) * (1 - fy) + (tex.data[q + tw * 4 + k] * (1 - fx) + tex.data[q + tw * 4 + 4 + k] * fx) * fy); } };
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const e2 = (a, b3) => ({ p: P[b3 * (NX + 1) + a], s: a / NX, t: b3 / NY }), a = e2(i, j), b4 = e2(i + 1, j), c = e2(i + 1, j + 1), o = e2(i, j + 1); dreieck(a, b4, c); dreieck(a, c, o); }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = (y * W + x) * 4, l = (1 - licht * ((x / W) * 0.7 + (y / H) * 0.3)) * 0.92 * (schatten ? handy(x / W, y / H, schatten) : 1), n = (r() + r() - 1) * rausch; d[p] = d[p] * l + n; d[p + 1] = d[p + 1] * l + n; d[p + 2] = d[p + 2] * l * 0.96 + n; }
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.putImageData(new ImageData(d, W, H), 0, 0);
+    if (finger) for (const [s, t2, tiefe, haut] of finger) {   // Daumen vom Blattrand: s = 0 links, 1 rechts
+      const [x, y] = bild(s, t2), mm = Math.hypot(bild(1, t2)[0] - bild(0, t2)[0], bild(1, t2)[1] - bild(0, t2)[1]) / 210, vz = s < 0.5 ? 1 : -1; g.save(); g.translate(x, y); g.scale(vz * mm, mm); g.rotate(0.25);
+      g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 2.5 * mm; g.beginPath(); g.moveTo(-60, -10); g.lineTo(tiefe - 10, -9); g.bezierCurveTo(tiefe + 3, -9, tiefe + 3, 9, tiefe - 10, 9); g.lineTo(-60, 11); g.closePath(); const v = g.createLinearGradient(0, -10, 0, 11); v.addColorStop(0, haut[0]); v.addColorStop(0.45, haut[1]); v.addColorStop(1, haut[2]); g.fillStyle = v; g.fill();
+      g.shadowBlur = 0; g.fillStyle = "rgba(245,205,190,.75)"; g.beginPath(); g.ellipse(tiefe - 8, 0, 7, 5.5, 0, 0, 7); g.fill(); g.restore(); }
     if (unschaerfe) { g.filter = `blur(${unschaerfe}px)`; g.drawImage(c, 0, 0); g.filter = "none"; }
     return { canvas: c, U, V, W, H, ecken: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => bild(s, t).slice(0, 2)), text: b.text, verh };
   }
   const LISTE = {
     "gerade, Holz": { kipp: 12, dreh: 4 }, "schräg, dunkel": { kipp: 32, dreh: -14, neig: 12, tisch: "dunkel" }, "heller Tisch": { kipp: 15, dreh: 7, tisch: "hell" }, "weiß auf weiß": { kipp: 14, dreh: -5, tisch: "weiss" }, "Karodecke": { kipp: 18, dreh: 9, tisch: "kariert" },
     "gewölbt": { kipp: 24, dreh: 3, welle: 0.12, tisch: "dunkel" }, "Buchrücken": { kipp: 26, dreh: -4, welle: 0.2, art: "buch" }, "S-Welle": { kipp: 25, dreh: 5, welle: 0.1, art: "s" }, "schräge Welle": { kipp: 22, dreh: -7, welle: 0.1, art: "schraeg", tisch: "hell" }, "Brieffalten": { kipp: 20, dreh: 3, welle: 0.05, art: "falten" },
-    "Kassenbon": { kipp: 14, dreh: 6, verh: 2.6, tisch: "dunkel", groesse: 0.8 }, "wenig Text": { kipp: 25, dreh: 4, welle: 0.1, voll: 0.25 }, "Schatten stark": { kipp: 16, dreh: -9, licht: 0.75 }, "45° gedreht": { kipp: 10, dreh: 38, groesse: 0.62 },
+    "Kassenbon": { kipp: 14, dreh: 6, verh: 2.6, tisch: "dunkel", groesse: 0.8 }, "wenig Text": { kipp: 25, dreh: 4, welle: 0.1, voll: 0.25 }, "Schatten stark": { kipp: 16, dreh: -9, licht: 0.75 }, "Finger": { kipp: 15, dreh: 4, tisch: "dunkel", finger: [[1, 0.72, 17, ["#c98f72", "#dba487", "#9a6248"]]] }, "Finger dunkel": { kipp: 18, dreh: -5, welle: 0.05, finger: [[0, 0.8, 11, ["#7a4f38", "#8d5d43", "#553322"]], [1, 0.6, 14, ["#7a4f38", "#8d5d43", "#553322"]]] },
+    "Lochung": { kipp: 14, dreh: -3, tisch: "dunkel", loch: "#2e2f34" }, "Knick dunkel": { kipp: 18, dreh: 4, welle: 0.03, art: "falten", knick: [1 / 3, 2 / 3] }, "45° gedreht": { kipp: 10, dreh: 38, groesse: 0.62 },
   };
   window.SZENEN = { foto, brief, LISTE };
 })();
