@@ -444,7 +444,7 @@
     ".rb-ohr i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#8a8a8a;color:#fff}",
     ".rb-ohr i svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}",
     ".rb-ohr small{display:block;font-weight:400;font-size:13px;color:var(--text-2,#aaa)}",
-    ".rb-ohr[data-z=an],.rb-ohr[data-z=spricht]{background:#cf3238;color:#fff}.rb-ohr[data-z=an] small,.rb-ohr[data-z=spricht] small{color:#fff}",
+    ".rb-ohr[data-z=an],.rb-ohr[data-z=spricht]{background:#e5484d;color:#0b0b0b}.rb-ohr[data-z=an] small,.rb-ohr[data-z=spricht] small{color:#0b0b0b}",
     ".rb-ohr[data-z=an] i,.rb-ohr[data-z=spricht] i{background:#fff;color:#e5484d;animation:rb-puls 1.1s ease-in-out infinite}",
     ".rb-ohr[data-z=spricht] i{animation-duration:.5s}",
     ".rb-ohr[data-z=fehler]{outline:2px solid #e5484d}",
