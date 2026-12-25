@@ -56,12 +56,12 @@
       .eri-ordner button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 12px; text-align: left;
         border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); color: var(--text); font: inherit; cursor: pointer; }
       .eri-ordner b { font-size: 15px; overflow-wrap: anywhere; }
-      .eri-ordner span { font-size: 12.5px; color: var(--text-2); }
+      .eri-ordner span { font-size: 13px; color: var(--text-2); }
       .eri-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 3px; }
       .eri-raster button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--flaeche-2); cursor: pointer; }
       .eri-raster img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .eri-raster .v { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; }
-      .eri-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; font-size: 11px; color: var(--text-2); padding: 4px; overflow-wrap: anywhere; }
+      .eri-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; font-size: 12px; color: var(--text-2); padding: 4px; overflow-wrap: anywhere; }
       .eri-mehr { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 18px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; cursor: pointer; }
     `;
     document.head.appendChild(st);

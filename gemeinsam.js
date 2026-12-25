@@ -249,9 +249,9 @@
   }
   if (SPRACHE) {
     var css = document.createElement("style");
-    css.textContent = ".rb-diktat{display:flex;align-items:center;gap:6px;margin:6px 0 0 auto;min-height:36px;padding:0 12px;border:1px solid currentColor;border-radius:18px;background:transparent;color:inherit;opacity:.75;font:500 14px system-ui,sans-serif;cursor:pointer;width:max-content}"
-      + ".rb-diktat.an{opacity:1;background:#c0392b;border-color:#c0392b;color:#fff;font-weight:700;animation:rb-puls 1.2s infinite}"
-      + ".rb-diktat.start{opacity:1;border-style:dashed}.rb-diktat.fehler{opacity:1;border-color:#c0392b;color:#c0392b;font-weight:600}"
+    css.textContent = ".rb-diktat{display:flex;align-items:center;gap:6px;margin:6px 0 0 auto;min-height:36px;padding:0 12px;border:1px solid currentColor;border-radius:18px;background:transparent;color:inherit;font:500 14px system-ui,sans-serif;cursor:pointer;width:max-content}"
+      + ".rb-diktat.an{background:#c0392b;border-color:#c0392b;color:#fff;font-weight:700;animation:rb-puls 1.2s infinite}"
+      + ".rb-diktat.start{border-style:dashed}.rb-diktat.fehler{border-color:var(--marke,#c0392b);color:var(--marke,#c0392b);font-weight:600}"
       + "@keyframes rb-puls{50%{box-shadow:0 0 0 6px rgba(192,57,43,.25)}}@media (prefers-reduced-motion:reduce){.rb-diktat.an{animation:none}}";
     document.head.appendChild(css);
     var geplant = false;

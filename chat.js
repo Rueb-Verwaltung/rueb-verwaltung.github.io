@@ -320,19 +320,19 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       .chat-medien .ton { min-height: 48px; padding: 0 14px; background: var(--grund); border: 1px solid var(--linie); text-align: left; overflow-wrap: anywhere; }
       .chat-wahl { display: flex; gap: 8px; max-width: 720px; width: 100%; margin: 0 auto; padding: 8px 12px; overflow-x: auto; }
       .chat-wahl[hidden] { display: none; }
-      .chat-wahl div { position: relative; flex: none; width: 88px; height: 88px; border-radius: 10px; overflow: hidden; background: var(--flaeche-2); display: grid; place-items: center; font-size: 12px; text-align: center; overflow-wrap: anywhere; }
+      .chat-wahl div { position: relative; flex: none; width: 88px; height: 88px; border-radius: 10px; overflow: hidden; background: var(--flaeche-2); display: grid; place-items: center; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
       .chat-wahl img, .chat-wahl video { width: 100%; height: 100%; object-fit: cover; }
       .chat-wahl button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; padding: 0 0 12px 12px; border: 0; background: none; }
       .chat-wahl button span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; font-size: 14px; }
       .chat-unten .chat-feld { overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
       .chat-feld.leer::before { content: attr(data-platz); float: left; height: 0; color: var(--text-2); pointer-events: none; }
       .chat-unten button:disabled { opacity: .5; }
-      .chat-zeit { display: block; margin-top: 2px; font-size: 12px; color: var(--text-2); text-align: right; }
+      .chat-zeit { display: block; margin-top: 2px; font-size: 13px; color: var(--text-2); text-align: right; }
       .chat-info { margin: auto; color: var(--text-2); text-align: center; line-height: 1.5; }
       .chat-info button, .chat-mehr { min-height: 44px; padding: 0 18px; margin: 6px 4px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); font-weight: 600; }
       .chat-mehr { align-self: center; }
       .chat-treffer { display: block; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); text-align: left; }
-      .chat-treffer small { display: block; color: var(--text-2); }
+      .chat-treffer small { display: block; font-size: 13px; color: var(--text-2); }
       .chat-treffer mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: inherit; border-radius: 3px; }
       .chat-meldung { max-width: 720px; width: 100%; margin: 0 auto; padding: 6px 14px; font-size: 13.5px; color: var(--text-2); }
       .chat-meldung:empty { display: none; }

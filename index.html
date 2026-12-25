@@ -26,7 +26,7 @@
     :root {
       color-scheme: dark;
       --grund: #0b0b0b; --flaeche: #151515; --flaeche-2: #1f1f1f; --linie: #2e2e2e;
-      --text: #f2f1ee; --text-2: #a9a7a2; --akzent: #f2f1ee; --auf-akzent: #0b0b0b; --r: 14px;
+      --text: #f2f1ee; --text-2: #c4c2bd; --akzent: #f2f1ee; --auf-akzent: #0b0b0b; --r: 14px;
       --schrift: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --marke: #f2645f;
       --p-peter: #4a7cff; --p-jana: #7ccf3c; --p-beide: linear-gradient(135deg, #4a7cff 50%, #7ccf3c 50%); --p-kinder: #e5b84b; --p-familie: #a78bfa; --p-geb: #ec5fb0; --p-ohne: #8a8884;
@@ -35,10 +35,11 @@
     :root[data-theme="light"] {
         color-scheme: light;
         --grund: #f1f0ed; --flaeche: #ffffff; --flaeche-2: #f6f5f2; --linie: #dcdad5;
-        --text: #111111; --text-2: #5b5954; --akzent: #111111; --auf-akzent: #ffffff; --marke: #c42f2a;
+        --text: #111111; --text-2: #45433f; --akzent: #111111; --auf-akzent: #ffffff; --marke: #c42f2a;
         --p-peter: #1f5fd6; --p-jana: #3f8a12; --p-beide: linear-gradient(135deg, #1f5fd6 50%, #3f8a12 50%); --p-kinder: #a36f00; --p-familie: #7a52d6; --p-geb: #c22f86; --p-ohne: #757575;
     }
     * { box-sizing: border-box; }
+    ::placeholder { color: var(--text-2); opacity: 1; }
     html { background: var(--grund); -webkit-text-size-adjust: 100%; }
     body { margin: 0; min-height: 100dvh; background: var(--grund); color: var(--text);
       font: 500 15px/1.4 var(--schrift); -webkit-font-smoothing: antialiased; }
@@ -48,7 +49,7 @@
     .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
       -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-    .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 12px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+    .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
     .module { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }  /* C173: zwei Spalten, nur Symbol und Name */
     a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
@@ -89,7 +90,7 @@
     .e-symbol { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--bs); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .etiketten { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
     .chip { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 10px;
-      background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text-2); font-size: 11.5px; white-space: nowrap; }
+      background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text-2); font-size: 12px; white-space: nowrap; }
     .chip-person { position: relative; padding-left: 16px; color: var(--text); font-weight: 600; }
     .chip-person::before { content: ""; position: absolute; left: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--pf); }
     a.eintrag:active { background: var(--flaeche-2); }
@@ -111,7 +112,7 @@
     /* Leiste unten: Favoriten (eine Zeile, seitlich wischbar), darunter Heute / KI / Mehr */
     .unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--flaeche); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom, 0px); }
     .reiter { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
-    .reiter a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 12px; }
+    .reiter a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-size: 13px; }
     .reiter svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
     .reiter a[aria-current="page"] { color: var(--akzent); font-weight: 600; }
     .reiter a[aria-current="page"] svg { stroke-width: 2.1; }
@@ -199,7 +200,7 @@
     .gedaechtnis .sitzungen { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
     .gedaechtnis .sitzungen a { color: var(--text-2); }
     .ki-karte .ausbau { margin: 0; padding: 0; border: 0; background: none; }
-    .ab-chip { display: inline-block; font-size: 12px; color: var(--text-2); border: 1px solid var(--linie); border-radius: 99px; padding: 0 7px; margin: 2px 4px 0 0; }
+    .ab-chip { display: inline-block; font-size: 13px; color: var(--text-2); border: 1px solid var(--linie); border-radius: 99px; padding: 0 7px; margin: 2px 4px 0 0; }
     /* Starthilfe */
     .start-hilfe { margin: 0 0 16px; padding: 16px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .start-hilfe h2 { margin: 0 0 4px; font-size: 19px; }
@@ -366,15 +367,15 @@
   <script src="ordner.js?v=3"></script>
   <script src="push.js?v=3"></script>
   <script src="excel-register.js?v=2"></script>
-  <script src="excel-inhalt.js?v=1"></script>
-  <script src="medien.js?v=4"></script>
-  <script src="erinnerungen.js?v=4"></script>
-  <script src="musik.js?v=3"></script>
+  <script src="excel-inhalt.js?v=2"></script>
+  <script src="medien.js?v=5"></script>
+  <script src="erinnerungen.js?v=5"></script>
+  <script src="musik.js?v=4"></script>
   <script src="cockpit.js?v=46"></script>
   <script src="familie/nachholen.js?v=2"></script>
-  <script src="chat.js?v=4"></script>
-  <script src="gemeinsam.js?v=10" defer></script>
-  <script src="sprachbefehl.js?v=18" defer></script>
+  <script src="chat.js?v=5"></script>
+  <script src="gemeinsam.js?v=11" defer></script>
+  <script src="sprachbefehl.js?v=19" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

@@ -115,17 +115,17 @@
       .med-liste button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: none; text-align: left; }
       .med-liste .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
       .med-liste .ordner { font-weight: 600; }
-      .med-liste small { flex: none; color: var(--text-2); }
+      .med-liste small { flex: none; font-size: 13px; color: var(--text-2); }
       .med-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 3px; margin-bottom: 14px; }
       .med-raster button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--flaeche-2); }
       .med-raster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .med-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; padding: 4px; font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+      .med-raster .ohne { display: grid; place-items: center; width: 100%; height: 100%; padding: 4px; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
       .med-raster .v { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; }
       .med-gross { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); box-sizing: border-box; border: 0; background: #000; color: #fff; }
       .med-gross[open] { display: flex; flex-direction: column; }
       .med-gross .leiste, .med-gross .tasten { display: flex; align-items: center; gap: 8px; }
       .med-gross .leiste { padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
-      .med-gross .leiste span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+      .med-gross .leiste span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .med-gross .tasten { padding: 8px 10px max(10px, env(safe-area-inset-bottom)); }
       .med-gross .tasten button { flex: 1; font-size: 22px; }
       .med-gross button, .med-gross a { min-width: 44px; min-height: 48px; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; text-decoration: none; display: inline-grid; place-items: center; padding: 0 10px; cursor: pointer; }
@@ -139,7 +139,7 @@
       .med-gross .nah img { flex: none; margin: auto; max-width: none; max-height: none; }
       .med-gross img { -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
       .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
-      .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; opacity: .85; }`;
+      .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; }`;
     document.head.appendChild(st);
   }
 

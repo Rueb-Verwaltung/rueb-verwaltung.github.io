@@ -126,13 +126,13 @@
       .mu-liste li + li { border-top: 1px solid var(--linie); }
       .mu-liste button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; background: none; text-align: left; }
       .mu-liste b, .mu-liste .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-      .mu-liste small { flex: none; color: var(--text-2); }
+      .mu-liste small { flex: none; font-size: 13px; color: var(--text-2); }
       .mu-liste [aria-current] { background: var(--flaeche-2); font-weight: 600; }
       .mu-spieler { border-top: 1px solid var(--linie); background: var(--flaeche); padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
       .mu-spieler > * { max-width: 720px; margin: 0 auto; }
       .mu-titel { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mu-meldung { color: var(--text-2); font-size: 13.5px; }
-      .mu-lauf { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+      .mu-lauf { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
       .mu-lauf input { flex: 1; min-width: 0; height: 32px; accent-color: var(--akzent); }
       .mu-tasten { display: flex; justify-content: space-between; align-items: center; }
       .mu-tasten button, .mu-leiste button { min-width: 48px; min-height: 48px; border: 0; border-radius: 999px; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; }

@@ -5,12 +5,12 @@
 :root {
   color-scheme: dark;
   --grund: #0b0b0b; --flaeche: #151515; --flaeche-2: #1f1f1f; --linie: #2e2e2e;
-  --text: #f2f1ee; --text-2: #a9a7a2; --akzent: #f2f1ee; --auf-akzent: #0b0b0b;
+  --text: #f2f1ee; --text-2: #c4c2bd; --akzent: #f2f1ee; --auf-akzent: #0b0b0b;
   --wasser: #444240; --wasser-2: #56534f; --band: #6b6863; --seg-an: #333230;
   --marke: #f2645f; --pos: #86d39a; --schaetz: #f2c94c; --schaetz-grund: rgba(242, 201, 76, .14);
   --serie-1: #d9d7d2; --serie-2: #c89b5c; --serie-3: #86d39a;
   --schatten: 0 6px 24px rgba(0, 0, 0, .5);
-  --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a7a2' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4c2bd' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --r: 14px; --r-klein: 10px;
   --nav-h: 64px; --werkzeug-h: 0px;
   --unten: env(safe-area-inset-bottom, 0px);
@@ -20,8 +20,8 @@
   :root:not([data-theme="dark"]) {
     color-scheme: light;
     --grund: #f1f0ed; --flaeche: #ffffff; --flaeche-2: #f6f5f2; --linie: #dcdad5;
-    --text: #111111; --text-2: #5b5954; --akzent: #111111; --auf-akzent: #ffffff;
-    --wasser: #d4d2cd; --wasser-2: #b9b6b0; --band: #8e8b85; --seg-an: #ffffff; --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b5954' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    --text: #111111; --text-2: #45433f; --akzent: #111111; --auf-akzent: #ffffff;
+    --wasser: #d4d2cd; --wasser-2: #b9b6b0; --band: #8e8b85; --seg-an: #ffffff; --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345433f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     --marke: #c42f2a; --pos: #1d7a3d; --schaetz: #7a5600; --schaetz-grund: #fff1c2;
     --serie-1: #2b2a28; --serie-2: #a8691c; --serie-3: #1d7a3d;
     --schatten: 0 4px 18px rgba(0, 0, 0, .10);
@@ -30,8 +30,8 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --grund: #f1f0ed; --flaeche: #ffffff; --flaeche-2: #f6f5f2; --linie: #dcdad5;
-  --text: #111111; --text-2: #5b5954; --akzent: #111111; --auf-akzent: #ffffff;
-  --wasser: #d4d2cd; --wasser-2: #b9b6b0; --band: #8e8b85; --seg-an: #ffffff; --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b5954' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --text: #111111; --text-2: #45433f; --akzent: #111111; --auf-akzent: #ffffff;
+  --wasser: #d4d2cd; --wasser-2: #b9b6b0; --band: #8e8b85; --seg-an: #ffffff; --pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345433f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --marke: #c42f2a; --pos: #1d7a3d; --schaetz: #7a5600; --schaetz-grund: #fff1c2;
   --serie-1: #2b2a28; --serie-2: #a8691c; --serie-3: #1d7a3d;
   --schatten: 0 4px 18px rgba(0, 0, 0, .10);
@@ -41,6 +41,7 @@
 html { -webkit-text-size-adjust: 100%; background: var(--grund); }
 body { margin: 0; min-height: 100dvh; background: var(--grund); color: var(--text); font: 500 15px/1.4 var(--schrift); -webkit-font-smoothing: antialiased; }
 input, select, textarea, button { font: inherit; color: inherit; }
+::placeholder { color: var(--text-2); opacity: 1; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 6px; }
 [hidden], .vorrat { display: none !important; }
@@ -91,7 +92,7 @@ main { max-width: 720px; margin: 0 auto; padding: 6px 16px calc(var(--unten) + 2
 .werkzeug input { flex: 1.5; }
 .werkzeug select { flex: 1; }
 .nav { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 720px; margin: 0 auto; padding: 4px; }
-.nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border: 0; background: none; color: var(--text-2); font-size: 12px; }
+.nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; border: 0; background: none; color: var(--text-2); font-size: 13px; }
 .nav button[aria-pressed="true"] { color: var(--akzent); }
 .knopf { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font-weight: 600; text-decoration: none; }
 .knopf.primaer { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }

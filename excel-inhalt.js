@@ -125,19 +125,19 @@
       .xls-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--linie); }
       .xls-tabs button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--linie); border-radius: 18px; background: var(--flaeche); color: var(--text-2); font: inherit; cursor: pointer; }
       .xls-tabs button[aria-pressed="true"] { background: var(--akzent); color: var(--grund); border-color: var(--akzent); }
-      .xls-info { padding: 6px 12px; font-size: 12.5px; color: var(--text-2); }
+      .xls-info { padding: 6px 12px; font-size: 13px; color: var(--text-2); }
       .xls-netz { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
       .xls-netz table { border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
       .xls-netz th, .xls-netz td { border: 1px solid var(--linie); padding: 6px 8px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-      .xls-netz th { position: sticky; top: 0; background: var(--flaeche-2); color: var(--text-2); font-weight: 600; font-size: 12px; z-index: 1; }
+      .xls-netz th { position: sticky; top: 0; background: var(--flaeche-2); color: var(--text-2); font-weight: 600; font-size: 13px; z-index: 1; }
       .xls-netz th.z { left: 0; z-index: 2; }
-      .xls-netz td.z { position: sticky; left: 0; background: var(--flaeche-2); color: var(--text-2); font-size: 12px; text-align: right; }
+      .xls-netz td.z { position: sticky; left: 0; background: var(--flaeche-2); color: var(--text-2); font-size: 13px; text-align: right; }
       .xls-netz td.c { background: var(--flaeche); cursor: pointer; }
       .xls-netz td.c.f { color: var(--text-2); }
       .xls-netz td.c:hover, .xls-netz td.c:focus { outline: 2px solid var(--akzent); outline-offset: -2px; }
       .xls-netz td.c.neu { background: color-mix(in srgb, var(--marke) 18%, var(--flaeche)); }
       .xls-edit { display: grid; gap: 8px; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--linie); background: var(--flaeche); }
-      .xls-edit label { font-size: 12.5px; color: var(--text-2); }
+      .xls-edit label { font-size: 13px; color: var(--text-2); }
       .xls-edit input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); color: var(--text); font: inherit; }
       .xls-edit .reihe { display: flex; gap: 8px; }
       .xls-edit button { flex: 1; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche-2); color: var(--text); font: inherit; cursor: pointer; }
@@ -276,7 +276,7 @@
       <input class="xls-suche" type="search" placeholder="Excel suchen …" aria-label="Excel suchen">
       ${Object.keys(gruppen).sort((a, b) => a.localeCompare(b, "de")).map((m) => `<details class="xls-modul"><summary>${escH(m)} (${gruppen[m].length})</summary><div class="xls-liste">${reihen(gruppen[m])}</div></details>`).join("")}
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="xls-scan">Jetzt nach neuen Excel suchen</button></div>
-      <p class="leise" style="font-size:12.5px">Stand Register: ${reg.stand ? new Date(reg.stand).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–"}. Die Suche läuft einmal am Tag von selbst.</p>`;
+      <p class="leise" style="font-size:13px">Stand Register: ${reg.stand ? new Date(reg.stand).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–"}. Die Suche läuft einmal am Tag von selbst.</p>`;
     el.querySelectorAll("[data-oeffne]").forEach((b) => b.addEventListener("click", async () => {
       const id = b.dataset.oeffne, d = reg.dateien[id];
       let webUrl = d.webUrl;
