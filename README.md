@@ -136,3 +136,14 @@ Eigenes Modul (`chat.js`), geöffnet auf der Startseite unter `#chat`. Stufe 1: 
 - Das Eingabefeld ist bewusst `contenteditable`, kein `textarea`: Android-Tastaturen geben GIFs und Sticker nur so weiter. Eingefügter Text wird ohne Formatierung übernommen.
 - Medien: bis 10 je Nachricht, je höchstens 250 MB, nur mit Netz. Über 4 MB in Teilstücken von 5 MB. Die Nachricht trägt `medien[]` (`art` bild/gif/video/ton, `datei`, `breite`, `hoehe`); ohne Text steht z. B. „2 Fotos“ und `ohneText`. Großansicht über `RB_MEDIEN`. Im Archiv steht der Verweis auf die Datei.
 - Tests: `tests/chat-c96-test.js`, `tests/chat-medien-c168-test.js`.
+
+## Großansicht für Fotos und Videos (C118, C203, C205)
+
+Gemeinsamer Betrachter `medien.js` für Startseite, Familie, Kalender und Büro. Er liest nur.
+
+- **Original (C205):** Zuerst steht die Vorschau von Microsoft, dann ersetzt das Original sie an gleicher Stelle und in gleicher Zoomstufe. Geladen wird nur das Original des offenen Fotos (bis 80 MB), beim Weiterblättern wird es abgebrochen und freigegeben. Vorgeladen werden weiter nur Vorschauen.
+- **Hinweis „Vorschau“:** Das Gerät kann das Format nicht anzeigen (z. B. HEIC auf Android, TIFF) oder das Original war nicht abrufbar.
+- **„Original sichern“:** unveränderte Datei mit ihrem Namen, auf dem iPhone über das Teilen-Menü, sonst als Download. Ist der Tipp nach langem Laden abgelaufen, steht am Knopf „Jetzt sichern“. Über 200 MB oder bei gesperrtem Abruf erscheint ein Link, über den der Browser selbst lädt.
+- **Abruf:** Die Download-Adresse von OneDrive wird ohne Anmeldekopf geholt. Mit Kopf stellt der Browser eine Vorabfrage, die OneDrive ablehnt.
+- **Kacheln:** Die Ordnerliste bestellt die Größe `c480x480` gleich mit. Microsoft beschreibt das nur für einzelne Dateien; lehnt OneDrive es ab, nimmt die App wie früher `medium` (176 px).
+- Test: `tests/original-c205-test.js`.

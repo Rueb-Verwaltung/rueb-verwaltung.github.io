@@ -2,8 +2,8 @@
    Nur lesen: Die App legt nichts an, verschiebt, benennt oder löscht nichts.
    Ordnerstruktur bestimmt der Nutzer (z. B. Jahre, Anlässe); die App zeigt Ordner als Kacheln,
    Bilder und Videos als Vorschau-Raster, Antippen öffnet groß (Wischen/Pfeiltasten blättern).
-   Bilder kommen als Vorschaubild von Microsoft (auch HEIC wird so anzeigbar), Videos über einen
-   kurzlebigen Download-Link. Nichts wird auf dem Gerät gespeichert, keine Namen oder Inhalte im Code.
+   Kacheln sind Vorschaubilder von Microsoft (auch HEIC wird so anzeigbar), die Großansicht lädt das Original
+   nach (C205), Videos kommen über einen kurzlebigen Download-Link. Nichts wird auf dem Gerät gespeichert, keine Namen oder Inhalte im Code.
    Die Großansicht kommt aus medien.js (C118). Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
@@ -23,13 +23,12 @@
   const istVideo = (x) => !!(x.video || /^video\//.test(x.file?.mimeType || "") || /\.(mp4|mov|m4v|3gp|avi|mkv|wmv|mts)$/i.test(x.name));
   const datum = (x) => x.photo?.takenDateTime || x.fileSystemInfo?.createdDateTime || x.createdDateTime || "";
   const datumText = (x) => { const d = datum(x); return d ? new Date(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; };
-  const vorschau = (x, g = "medium") => x.thumbnails?.[0]?.[g]?.url || x.thumbnails?.[0]?.large?.url || "";
   const dauer = (ms) => { if (!ms) return ""; const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   /* Eine Seite Ordnerinhalt; weiter = @odata.nextLink */
   async function inhalt(ordnerId, weiter) {
     const pfad = weiter || (ordnerId ? `/items/${encodeURIComponent(ordnerId)}/children` : `/root:/${(window.ORDNER ? window.ORDNER.pfad(ORDNER) : ORDNER).split("/").map(encodeURIComponent).join("/")}:/children`) + "?$top=120&$expand=thumbnails";
-    const d = await api(pfad);
+    const d = await (weiter ? api(pfad) : window.RB_MEDIEN.mitVorschau(api, pfad));   // Kacheln in passender Größe (C205)
     const ordner = [], medien = [];
     for (const x of d.value || []) {
       if (x.folder) ordner.push(x);
@@ -95,8 +94,7 @@
     }
 
     function kachel(x, i) {
-      const u = vorschau(x);
-      return `<button type="button" data-i="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + (datumText(x) || x.name))}">${u ? `<img src="${escH(u)}" alt="" loading="lazy" decoding="async">` : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
+      return `<button type="button" data-i="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + (datumText(x) || x.name))}">${window.RB_MEDIEN.kachelbild(x) ? window.RB_MEDIEN.kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
     }
 
     async function laden() {
