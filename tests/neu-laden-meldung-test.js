@@ -14,7 +14,8 @@ const { chromium } = require('playwright');
   });
   await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); });
   const los = async () => { await p.goto('http://localhost:8780/#mehr'); await p.waitForTimeout(1200); };
-  const klick = async () => { await p.click('#m-update'); await p.waitForTimeout(2500); return (await p.locator('#rb-neu-meldung').count()) ? p.innerText('#rb-neu-meldung') : ''; };
+  // Text lesen, sobald die Meldung erscheint: Erfolg steht nur gut 2 s (C209)
+  const klick = async () => { await p.evaluate(() => document.querySelector('#rb-neu-meldung')?.remove()); await p.click('#m-update'); const m = p.locator('#rb-neu-meldung'); await m.waitFor({ timeout: 8000 }).catch(() => {}); const t = (await m.count()) ? await m.innerText() : ''; await p.waitForTimeout(300); return t; };
   await los(); pruef('Beim normalen Öffnen keine Meldung', await p.locator('#rb-neu-meldung').count() === 0);
   let t = await klick(); pruef('Schon aktuell: „Sie haben die neueste Version“', t.includes('Sie haben die neueste Version'), t);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
