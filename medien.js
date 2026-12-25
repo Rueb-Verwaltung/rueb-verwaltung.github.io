@@ -2,6 +2,7 @@
    Zwei Teile: die Ansicht „Medien“ (#medien) und ein gemeinsamer Betrachter für alle Module:
      RB_MEDIEN.zeigen(liste, i, { mehr })   Fotos/Videos groß, blättern, weiterschauen
      RB_MEDIEN.abspielen(liste, i)          beliebige Mischung; Ton geht an den Musikplayer (musik.js)
+   Dazu gilt für Musik und Videos gemeinsam: Es spielt immer nur einer, und geht ein Mikrofon an, pausiert er (C202).
    Ein Eintrag ist eine OneDrive-Datei (id, name …), { name, typ, url } für eine Datei vom Gerät,
    { name, typ, holen } mit holen() → Blob (z. B. Mail-Anhang) oder { name, finden } mit finden() → OneDrive-id.
    Eingebunden auch in Büro (Anhänge, Scans), Kalender (Unterlage) und Familie (Fotos).
@@ -55,6 +56,24 @@
     try { const d = await (await fetch(url)).blob(); await navigator.share({ files: [new File([d], name, { type: d.type })] }); }
     catch (f) { if (f.name !== "AbortError") window.open(url, "_blank"); }
   }
+
+  /* ---------- Nur einer spielt, das Mikrofon hat Vorrang (C202) ----------
+     Jeder Player meldet sich mit { el, halt() } an; halt() heißt Pause: Titel und Stelle bleiben, weiter geht es per ▶.
+     Die Mikrofone (Sprachbefehl, Diktat, Kalender) werden an einer Stelle abgefangen, kein Modul muss etwas melden.
+     Telefon und andere Apps hält das Handy selbst an, das kommt als gewöhnliche Pause im Player an. */
+  const spieler = new Set(); let pausen = 0;   // pausen zählt mit, damit auch ein noch ladender Player still bleibt
+  const anhalten = (ausser) => { pausen++; for (const s of spieler) if (s !== ausser) s.halt(); };
+  function anmelden(s) {
+    const an = () => anhalten(s); spieler.add(s); s.el.addEventListener("play", an);
+    return () => { spieler.delete(s); s.el.removeEventListener("play", an); };
+  }
+  function vorher(klasse, name, wann) {
+    const p = klasse?.prototype, alt = p?.[name]; if (typeof alt !== "function" || alt.rbPause) return;
+    p[name] = function (...a) { try { if (wann(...a)) anhalten(); } catch {} return alt.apply(this, a); };
+    p[name].rbPause = true;
+  }
+  for (const k of [window.SpeechRecognition, window.webkitSpeechRecognition]) vorher(k, "start", () => true);
+  vorher(window.MediaDevices, "getUserMedia", (w) => !!w?.audio);   // Kamera ohne Ton stört nicht
 
   /* ---------- Zurück-Geste und Zurück-Taste in Ordneransichten (Medien, Musik, Erinnerungen) ----------
      Jede Ordnerebene ist ein Eintrag im Verlauf. Zurück (Wischen vom Rand auf iPhone und Android, Taste, ←)
@@ -144,14 +163,14 @@
   }
 
   /* ---------- Betrachter (Fotos, Videos, einzelne Tondateien) ---------- */
-  let B = null;   // { el, liste, i, mehr, sichern, urls }
+  let B = null;   // { el, liste, i, mehr, sichern, urls, stand, abmelden }
   function zeigen(liste, i = 0, { mehr } = {}) {
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stufe: 1, breite: 0 };
+    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), abmelden: null, stufe: 1, breite: 0 };
     el.addEventListener("close", beendet);   // auch über die Zurück-Geste (gemeinsam.js)
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
@@ -215,8 +234,9 @@
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
-    B.sichern?.(); B.sichern = null;
+    B.sichern?.(); B.sichern = null; B.abmelden?.(); B.abmelden = null;
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    window.RB_MUSIK?.sitzung?.();   // Sperrbildschirm wieder der Musik geben
   }
   async function malen() {
     raeumen(); zoom(1);
@@ -255,28 +275,48 @@
     }
     hinweis(!x.id ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
   }
+  const FRISCH = 45 * 60e3;   // Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
   async function abspieler(x, buehne, aktuell, hinweis) {
+    window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
     const url = await adresse(x); if (!aktuell()) return;
     if (!url) return hinweis("Datei nicht abrufbar.");
-    window.RB_MUSIK?.anhalten?.();
     const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
     if (vorschau(x, "large")) v.poster = vorschau(x, "large");
-    let ab = stellen()[x.id] || 0, erneuert = 0, gesichert = 0;
+    // ab = Stelle, die nach dem Laden angesteuert wird; stelle = zuletzt gesehene
+    let ab = b.stand.get(x) ?? (stellen()[x.id] || 0), stelle = 0, seit = Date.now(), erneuert = 0, gesichert = 0, laedt = false;
     b.sichern = () => { if (v.currentTime > 0) merken(x, v.currentTime, v.duration); };
-    v.addEventListener("loadedmetadata", () => { if (ab && ab < v.duration) v.currentTime = ab; ab = 0; });
-    v.addEventListener("timeupdate", () => { if (Date.now() - gesichert > 5000) { gesichert = Date.now(); b.sichern?.(); } });
+    b.abmelden = anmelden({ el: v, halt: () => v.pause() });
+    // Neuen Link holen und an gleicher Stelle bereitstehen; gespielt wird nur, wenn es vorher lief
+    async function erneuern(spielte) {
+      if (laedt) return; laedt = true; seit = erneuert = Date.now(); ab = ab || stelle; const vor = pausen;
+      try {
+        const neu = await adresse(x); if (!aktuell()) return; if (!neu) throw new Error();
+        v.src = neu; if (spielte && vor === pausen) v.play().catch(() => {});
+      } catch { if (aktuell()) unterbrochen(); }
+      finally { laedt = false; }
+    }
+    function unterbrochen() {
+      b.stand.set(x, ab || stelle); hinweis("Die Wiedergabe wurde unterbrochen.");
+      const k = document.createElement("button"); k.type = "button"; k.textContent = "An derselben Stelle weiter"; k.dataset.weiter = "";
+      k.addEventListener("click", () => malen()); buehne.querySelector(".hinweis").append(document.createElement("br"), k);
+    }
+    v.addEventListener("loadedmetadata", () => { if (ab && ab < v.duration) v.currentTime = stelle = ab; ab = 0; b.stand.delete(x); });
+    v.addEventListener("timeupdate", () => {
+      if (!ab && !laedt && !v.error && v.currentTime > 0) stelle = v.currentTime;
+      if (Date.now() - gesichert > 5000) { gesichert = Date.now(); b.sichern?.(); }
+    });
+    v.addEventListener("seeking", () => { if (!ab && !laedt && !v.error) stelle = v.currentTime; });
     v.addEventListener("pause", () => b.sichern?.());
+    // Nach langer Pause ist der Link abgelaufen: vor dem Weiterspielen einen neuen holen
+    v.addEventListener("play", () => { if (x.id && !x.url && stelle > 0 && Date.now() - seit > FRISCH) { v.pause(); erneuern(true); } });
     v.addEventListener("ended", () => { merken(x, 0, v.duration); if (aktuell() && istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); });
-    v.addEventListener("error", async () => {
-      if (!aktuell() || !v.getAttribute("src")) return;
-      // Der Abruf-Link von OneDrive läuft nach etwa einer Stunde ab: neu holen und an gleicher Stelle weiter
-      if (x.id && v.currentTime > 0 && Date.now() - erneuert > 60e3) {
-        erneuert = Date.now(); ab = v.currentTime;
-        try { const neu = await adresse(x); if (!aktuell()) return; if (neu) { v.src = neu; v.play().catch(() => {}); return; } } catch {}
-      }
+    v.addEventListener("error", () => {
+      if (!aktuell() || !v.getAttribute("src") || laedt) return;
+      if (x.id && !x.url && (ab || stelle) > 0) { if (Date.now() - erneuert > 60e3) erneuern(!v.paused); else unterbrochen(); return; }
       hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses ${istTon(x) ? "Tonformat" : "Videoformat"} kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in ${istTon(x) ? "MP3" : "MP4 (H.264)"} umwandeln.`);
     });
-    v.src = url; buehne.replaceChildren(v); v.play().catch(() => {});   // ohne Erlaubnis bleibt der Startknopf stehen
+    v.src = url; buehne.replaceChildren(v); window.RB_MUSIK?.sitzung?.();
+    if (ruhe === pausen) v.play().catch(() => {});   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
   }
 
   /* Beliebige Mischung: Ton an den Musikplayer, Fotos und Videos in den Betrachter */
@@ -352,5 +392,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, offen: () => !!B, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
+  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
 })();

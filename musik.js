@@ -2,7 +2,8 @@
    verschiebt, teilt oder löscht nichts. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt oder gespielt (eigener, geschützter Bereich folgt).
    Die Musik läuft weiter, wenn die Ansicht geschlossen wird; Bedienung dann über die kleine Leiste unten
-   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN.verlauf (Zurück-Geste), optional ORDNER. */
+   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN (verlauf, anmelden), optional ORDNER und RB_COVER.
+   Unterbrechungen (Telefon, andere App, Mikrofon, Video) sind immer nur eine Pause (C202): Reihe, Titel und Stelle bleiben. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
   const ORTE = ["Musik", "To Do/Musik"], HOECHSTENS = 1000;
@@ -47,30 +48,45 @@
 
   /* ---------- Spieler ---------- */
   const ton = new Audio(); ton.preload = "auto";
-  const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0 };
+  // stelle = zuletzt gehört, ab = nach dem Laden anzusteuern, quelle = womit ton gerade geladen ist, halt = beim Laden angehalten
+  const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0, stelle: 0, ab: 0, quelle: null, laedt: false, halt: false, erneuert: 0, cover: null, abruf: null };
+  const FRISCH = 45 * 60e3;   // Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
   const jetzt = () => S.reihe[S.i] || null;
+  // Safari meldet Telefon und andere Apps als „interrupted“; überall sonst kommt schlicht eine Pause
+  const unterbrochen = () => navigator.audioSession?.state === "interrupted";
+  const laeuft = () => !ton.paused && !ton.ended && !ton.error && !unterbrochen();
   const mischen = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const adresse = async (x) => { if (x.url) return x.url; const u = (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]; if (!u) throw new Error("Datei nicht abrufbar"); return u; };
 
-  async function spiele(i) {
+  // ab > 0: angefangenen Titel mit neuer Adresse an dieser Stelle fortsetzen
+  async function spiele(i, ab = 0) {
     if (i < 0 || i >= S.reihe.length) return;
-    const lauf = ++S.lauf; S.i = i; S.meldung = ""; const x = jetzt(); zeigen();
+    const lauf = ++S.lauf; S.i = i; S.meldung = ""; S.stelle = S.ab = ab; S.halt = false; S.laedt = true; const x = jetzt();
+    if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
+    zeigen();
     try {
-      const url = S.vorab && S.vorab.id === x.id && Date.now() - S.vorab.seit < 20 * 60e3 ? S.vorab.url : (ton.pause(), await adresse(x));
+      let url, seit = Date.now();
+      if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
+      else { ton.pause(); url = await adresse(x); }
       if (lauf !== S.lauf) return;
-      S.vorab = null; ton.src = url; await ton.play(); S.fehler = 0;
-      if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: titel(x), artist: x.audio?.artist || "", album: x.audio?.album || "Musik", artwork: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] });
+      S.vorab = null; S.quelle = { x, seit }; ton.src = url;
+      const los = S.halt ? null : ton.play(); coverHolen(x, url);
+      await los; if (lauf !== S.lauf) return;
+      S.fehler = 0; S.quelle.lief = !!los;
     } catch (e) {
-      if (lauf !== S.lauf || e.name === "AbortError") return;
-      if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
+      if (lauf !== S.lauf) return;
+      if (e.name === "AbortError") { /* beim Laden angehalten: ▶ macht weiter */ }
+      else if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
       else if (e.offline || e.status || e.message === "Nicht angemeldet") S.meldung = e.offline ? "Keine Verbindung – Musik gibt es nur online." : e.message;
+      else if (ab || S.halt) S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen.";   // der Titel lief schon: nie überspringen
       else {
         // Nicht abspielbar: überspringen, nach drei Fehlern in Folge anhalten
-        S.fehler++; const m = `„${titel(x)}“ lässt sich nicht abspielen.`;
+        S.laedt = false; S.fehler++; const m = `„${titel(x)}“ lässt sich nicht abspielen.`;
         if (S.fehler < 3 && i + 1 < S.reihe.length) { await spiele(i + 1); if (!S.meldung) S.meldung = m; } else S.meldung = m;
+        return zeigen();
       }
     }
-    zeigen();
+    S.laedt = false; zeigen();
   }
   function starten(liste, i, gemischt) {
     S.zufall = !!gemischt; S.fehler = 0; S.vorab = null;
@@ -84,15 +100,37 @@
     else { nachName(S.reihe); S.i = S.reihe.indexOf(x); }
     zeigen();
   }
-  const pause = () => { if (!jetzt()) return; if (!ton.src) return spiele(S.i); if (ton.paused) ton.play().catch(() => spiele(S.i)); else ton.pause(); };
+  // Pause von innen (Knopf, Mikrofon, Video); auch ein noch ladender Titel startet dann nicht
+  function anhalten() { S.halt = true; ton.pause(); }
+  // Weiter an derselben Stelle. Ist die Adresse alt oder defekt, wird sie neu geholt.
+  async function weiter() {
+    const x = jetzt(); if (!x) return;
+    const ab = S.ab || S.stelle;
+    if (S.quelle?.x !== x || ton.error || (!x.url && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
+    const lauf = S.lauf; S.halt = false; S.meldung = "";
+    try { await ton.play(); if (S.quelle) S.quelle.lief = true; }
+    catch (e) {
+      if (lauf !== S.lauf || e.name === "AbortError") return;
+      if (e.name === "NotAllowedError") { S.meldung = "Zum Abspielen auf ▶ tippen."; zeigen(); } else return spiele(S.i, ab);
+    }
+  }
+  const pause = () => (laeuft() ? anhalten() : weiter());
   const vor = () => spiele(S.i + 1);
-  const zurueck = () => { if (ton.currentTime > 4 || S.i === 0) ton.currentTime = 0; else spiele(S.i - 1); };
-  function stopp() { S.lauf++; ton.pause(); ton.removeAttribute("src"); ton.load(); S.reihe = []; S.i = -1; S.meldung = ""; if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; zeigen(); }
+  const zurueck = () => { if (ton.currentTime > 4 || S.i === 0) springen(0); else spiele(S.i - 1); };
+  // Während eine neue Adresse geladen wird, gilt der Sprung danach
+  function springen(s) { S.stelle = s; if (S.ab || ton.error) S.ab = s; else ton.currentTime = s; }
+  function stopp() {
+    S.lauf++; S.abruf?.abort(); ton.pause(); ton.removeAttribute("src"); ton.load();
+    Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); zeigen();
+  }
 
   ton.addEventListener("ended", () => { if (S.i + 1 < S.reihe.length) vor(); else zeigen(); });
-  ["play", "pause", "loadedmetadata"].forEach((n) => ton.addEventListener(n, () => zeigen()));
+  ["play", "pause"].forEach((n) => ton.addEventListener(n, () => zeigen()));
+  ton.addEventListener("loadedmetadata", () => { if (S.ab && S.ab < ton.duration) ton.currentTime = S.ab; S.ab = 0; zeigen(); });
+  const merken = () => { if (!S.ab && !S.laedt && !ton.error && S.quelle?.x === jetzt()) S.stelle = ton.currentTime; };
+  ton.addEventListener("seeking", merken);
   ton.addEventListener("timeupdate", () => {
-    fortschritt();
+    merken(); fortschritt();
     // Nächsten Titel rechtzeitig holen, damit es auch bei gesperrtem Bildschirm weitergeht
     const n = S.reihe[S.i + 1];
     if (n && ton.duration - ton.currentTime < 30 && S.vorab?.id !== n.id) {
@@ -100,12 +138,45 @@
       adresse(n).then((url) => { v.url = url; v.seit = Date.now(); }, () => { if (S.vorab === v) S.vorab = null; });
     }
   });
-  if ("mediaSession" in navigator) for (const [k, f] of [["play", () => ton.play()], ["pause", () => ton.pause()], ["nexttrack", vor], ["previoustrack", zurueck], ["seekto", (d) => { ton.currentTime = d.seekTime; }]]) try { navigator.mediaSession.setActionHandler(k, f); } catch {}
+  // Abbruch mitten im Titel (Adresse abgelaufen, Verbindung weg): neue Adresse, gleiche Stelle. Beim Start meldet spiele() den Fehler.
+  ton.addEventListener("error", () => {
+    if (S.laedt || !S.quelle?.lief || S.quelle.x !== jetzt()) return;
+    if (!ton.paused && Date.now() - S.erneuert > 60e3) { S.erneuert = Date.now(); spiele(S.i, S.stelle); return; }
+    S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen."; zeigen();
+  });
+  window.RB_MEDIEN?.anmelden({ el: ton, halt: anhalten });
+  navigator.audioSession?.addEventListener?.("statechange", () => zeigen());
+
+  /* Cover: kommt nach, die Wiedergabe wartet nie darauf; ein überholter Abruf wird abgebrochen */
+  async function coverHolen(x, url) {
+    if (!window.RB_COVER || S.cover?.x === x || S.abruf) return;
+    const a = (S.abruf = new AbortController());
+    try { const c = await window.RB_COVER.holen(x.id || x.url, url, a.signal); if (S.abruf === a && jetzt() === x) { S.cover = { x, ...c }; zeigen(); } }
+    catch {} finally { if (S.abruf === a) S.abruf = null; }
+  }
+
+  /* Sperrbildschirm und Kopfhörer. Solange ein Video oder eine Tondatei im Betrachter offen ist, gehören sie dorthin. */
+  let angezeigt = "";
+  const GRIFFE = { play: weiter, pause: anhalten, nexttrack: vor, previoustrack: zurueck, seekto: (d) => springen(d.seekTime) };
+  function sitzung() {
+    const ms = navigator.mediaSession; if (!ms) return;
+    const x = window.RB_MEDIEN?.spielt() ? null : jetzt(), c = x && S.cover?.url ? S.cover : null, neu = x ? [S.i, x.id || x.url, c?.url].join("|") : "";
+    if (neu !== angezeigt) {
+      if (!x !== !angezeigt) for (const k in GRIFFE) try { ms.setActionHandler(k, x ? GRIFFE[k] : null); } catch {}
+      angezeigt = neu;
+      if (window.MediaMetadata) ms.metadata = x ? new MediaMetadata({ title: titel(x), artist: x.audio?.artist || "", album: x.audio?.album || "Musik", artwork: [c ? { src: c.url, sizes: "512x512", type: c.typ } : { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] }) : null;
+    }
+    ms.playbackState = !x ? "none" : laeuft() ? "playing" : "paused";
+  }
 
   /* ---------- Anzeige ---------- */
-  const BILD = { spiel: "M8 5.5v13l10-6.5z", halt: "M8 5.5v13M16 5.5v13", vor: "M6 6v12l8.5-6zM18 6v12", zurueck: "M18 6v12l-8.5-6zM6 6v12", zufall: "M4 7h3.5l8 10H20M4 17h3.5l2.3-2.9M13.4 9.6 15.500 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500", zu: "M6 6l12 12M18 6 6 18" };
+  const BILD = { spiel: "M8 5.5v13l10-6.5z", halt: "M8 5.5v13M16 5.5v13", vor: "M6 6v12l8.5-6zM18 6v12", zurueck: "M18 6v12l-8.5-6zM6 6v12", zufall: "M4 7h3.5l8 10H20M4 17h3.5l2.3-2.9M13.4 9.6 15.500 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500", zu: "M6 6l12 12M18 6 6 18", note: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z" };
   const symbol = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BILD[n]}"/></svg>`;
   const knopf = (tat, name, bild, mehr = "") => `<button type="button" data-mu="${tat}" aria-label="${name}" ${mehr}>${symbol(bild)}</button>`;
+
+  const coverFeld = () => `<span class="mu-cover" aria-hidden="true">${symbol("note")}<img alt="" hidden></span>`;
+  const bedienung = () => `<div class="mu-lauf"><span data-ist></span><input type="range" min="0" max="1000" value="0" aria-label="Stelle im Titel"><span data-soll></span></div>
+      <div class="mu-tasten">${knopf("zufall", "Zufällige Reihenfolge", "zufall")}${knopf("zurueck", "Vorheriger Titel", "zurueck")}${knopf("pause", "Abspielen", "spiel")}${knopf("vor", "Nächster Titel", "vor")}${knopf("stopp", "Musik beenden", "zu")}</div>`;
 
   function stil() {
     if (document.getElementById("mu-stil")) return;
@@ -141,54 +212,117 @@
       .mu-tasten svg, .mu-leiste svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
       .mu-tasten button:disabled { opacity: .35; }
       .mu-leiste { display: flex; align-items: center; max-width: 720px; margin: 0 auto; padding: 2px 8px 2px 16px; border-bottom: 1px solid var(--linie); }
-      .mu-leiste a { flex: 1; min-width: 0; padding: 12px 0; color: var(--text); font-weight: 600; font-size: 14.5px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`;
+      .mu-leiste a { flex: 1; min-width: 0; padding: 12px 0; color: var(--text); font-weight: 600; font-size: 14.5px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mu-cover { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; background: var(--flaeche-2); color: var(--text-2); }
+      .mu-cover svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .mu-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--flaeche-2); }
+      .mu-cover img[hidden] { display: none; }
+      .mu-leiste .mu-cover { width: 40px; height: 40px; margin: 0 10px 0 -6px; border-radius: 6px; }
+      .mu-was { position: relative; display: flex; align-items: center; gap: 12px; }
+      .mu-was > div { min-width: 0; }
+      .mu-was .mu-oeffnen { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 8px; background: none; -webkit-tap-highlight-color: transparent; }
+      .mu-voll { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; background: var(--grund); overscroll-behavior: none; touch-action: none; }
+      .mu-voll > * { width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; }
+      .mu-voll-kopf { padding: max(10px, env(safe-area-inset-top)) 12px 0; }
+      .mu-voll-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
+      .mu-voll-bild { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px 24px; container-type: size; }
+      .mu-voll-bild .mu-cover { width: min(78vw, 46vh); height: min(78vw, 46vh); width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 14px; }
+      .mu-voll-bild .mu-cover, .mu-voll-bild .mu-cover img { background: var(--flaeche); }
+      .mu-voll-bild .mu-cover svg { width: 34%; height: 34%; stroke-width: 1.1; }
+      .mu-voll-unten { padding: 0 24px max(20px, env(safe-area-inset-bottom)); }
+      .mu-voll .mu-titel { font-size: 21px; line-height: 1.3; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+      .mu-voll .mu-meldung { min-height: 20px; margin: 4px 0 12px; font-size: 15px; }
+      .mu-voll .mu-lauf input { height: 44px; touch-action: none; }
+      .mu-voll .mu-tasten [data-mu="pause"] { width: 72px; height: 72px; }
+      .mu :focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+      @media (orientation: landscape) and (max-height: 520px) {
+        .mu-voll { display: grid; grid-template: auto 1fr / 40% 60%; }
+        .mu-voll > * { max-width: none; }
+        .mu-voll-kopf { grid-column: 1 / 3; }
+        .mu-voll-unten { align-self: center; }
+      }`;
     document.head.appendChild(st);
   }
   const taten = { pause, vor, zurueck, zufall, stopp };
-  const verbinden = (el) => el.querySelectorAll("[data-mu]").forEach((b) => b.addEventListener("click", () => taten[b.dataset.mu]()));
+  function verbinden(el) {
+    el.querySelectorAll("[data-mu]").forEach((b) => b.addEventListener("click", () => taten[b.dataset.mu]()));
+    const r = el.querySelector(".mu-lauf input"); if (!r) return;
+    r.addEventListener("input", () => { r.dataset.zieht = "1"; });
+    r.addEventListener("change", () => { delete r.dataset.zieht; if (isFinite(ton.duration)) springen((r.value / 1000) * ton.duration); });
+  }
+
+  // Player, Leiste und Großansicht werden einmal gebaut und dann nur beschriftet: Cover flackert nicht, Fokus bleibt
+  const setzen = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+  function beschriften(el, x) {
+    const an = laeuft(), p = el.querySelector('[data-mu="pause"]'), bild = an ? "halt" : "spiel", c = S.cover?.url || "", img = el.querySelector(".mu-cover img");
+    setzen(el.querySelector(".mu-titel"), titel(x));
+    if (p.dataset.bild !== bild) { p.dataset.bild = bild; p.innerHTML = symbol(bild); p.setAttribute("aria-label", an ? "Pause" : "Abspielen"); }
+    if ((img.getAttribute("src") || "") !== c) { img.hidden = !c; if (c) img.src = c; else img.removeAttribute("src"); }
+    const v = el.querySelector('[data-mu="vor"]'); if (v) v.disabled = S.i + 1 >= S.reihe.length;
+    el.querySelector('[data-mu="zufall"]')?.setAttribute("aria-pressed", String(S.zufall));
+  }
 
   function zeigen() {
-    stil();
-    const x = jetzt(), laeuft = !ton.paused && !ton.ended;
+    stil(); sitzung();
+    const x = jetzt();
     // Kleine Leiste über dem Menü
     // In „Medien“ sitzt die Leiste in dessen Fußzeile, sonst über dem Menü
     const unten = document.querySelector("[data-mu-leiste]") || document.getElementById("unten"); let l = document.querySelector(".mu-leiste");
     if (l && l.parentElement !== unten) { l.remove(); l = null; }
     if (!x) l?.remove();
     else if (unten) {
-      if (!l) { l = document.createElement("div"); l.className = "mu-leiste"; l.setAttribute("role", "group"); l.setAttribute("aria-label", "Musik"); unten.prepend(l); }
-      l.innerHTML = `<a href="#musik">${escH(S.meldung || titel(x))}</a>${knopf("pause", laeuft ? "Pause" : "Abspielen", laeuft ? "halt" : "spiel")}${knopf("stopp", "Musik beenden", "zu")}`;
-      verbinden(l);
+      if (!l) {
+        l = document.createElement("div"); l.className = "mu-leiste"; l.setAttribute("role", "group"); l.setAttribute("aria-label", "Musik");
+        l.innerHTML = `${coverFeld()}<a href="#musik"></a>${knopf("pause", "Abspielen", "spiel")}${knopf("stopp", "Musik beenden", "zu")}`; verbinden(l); unten.prepend(l);
+      }
+      setzen(l.querySelector("a"), S.meldung || titel(x)); beschriften(l, x);
     }
     window.RB_LEISTE?.();
     const box = document.querySelector(".mu"); if (!box) return;
     box.querySelectorAll("[data-titel]").forEach((b) => (b.dataset.titel === x?.id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
-    const sp = box.querySelector(".mu-spieler"); sp.hidden = !x; if (!x) return;
-    sp.innerHTML = `<div class="mu-titel">${escH(titel(x))}</div><div class="mu-meldung" role="status">${escH(S.meldung || [x.audio?.artist, `Titel ${S.i + 1} von ${S.reihe.length}`].filter(Boolean).join(" · "))}</div>
-      <div class="mu-lauf"><span data-ist></span><input type="range" min="0" max="1000" value="0" aria-label="Stelle im Titel"><span data-soll></span></div>
-      <div class="mu-tasten">${knopf("zufall", "Zufällige Reihenfolge", "zufall", `aria-pressed="${S.zufall}"`)}${knopf("zurueck", "Vorheriger Titel", "zurueck")}${knopf("pause", laeuft ? "Pause" : "Abspielen", laeuft ? "halt" : "spiel")}${knopf("vor", "Nächster Titel", "vor", S.i + 1 < S.reihe.length ? "" : "disabled")}${knopf("stopp", "Musik beenden", "zu")}</div>`;
-    verbinden(sp);
-    const r = sp.querySelector("input");
-    r.addEventListener("input", () => { r.dataset.zieht = "1"; });
-    r.addEventListener("change", () => { delete r.dataset.zieht; if (isFinite(ton.duration)) ton.currentTime = (r.value / 1000) * ton.duration; });
+    const sp = box.querySelector(".mu-spieler"), voll = box.querySelector(".mu-voll"); sp.hidden = !x; if (!x) return;
+    const nr = `Titel ${S.i + 1} von ${S.reihe.length}`;
+    setzen(sp.querySelector(".mu-meldung"), S.meldung || [x.audio?.artist, nr].filter(Boolean).join(" · ")); beschriften(sp, x);
+    if (voll) { setzen(voll.querySelector(".mu-meldung"), S.meldung || x.audio?.artist || nr); beschriften(voll, x); }
     fortschritt();
   }
   function fortschritt() {
-    const sp = document.querySelector(".mu-spieler"), r = sp?.querySelector("input"); if (!r) return;
-    if (!r.dataset.zieht) r.value = ton.duration ? (ton.currentTime / ton.duration) * 1000 : 0;
-    sp.querySelector("[data-ist]").textContent = zeit(ton.currentTime); sp.querySelector("[data-soll]").textContent = zeit(ton.duration);
+    const ist = S.ab || (S.laedt && S.stelle) || ton.currentTime;
+    document.querySelectorAll(".mu-lauf").forEach((el) => {
+      const r = el.querySelector("input"); if (!r.dataset.zieht) r.value = ton.duration ? (ist / ton.duration) * 1000 : 0;
+      setzen(el.querySelector("[data-ist]"), zeit(ist)); setzen(el.querySelector("[data-soll]"), zeit(ton.duration));
+    });
+  }
+
+  /* Großansicht: liegt in der Musik-Ansicht und ist dort eine Ebene im Verlauf. zu() geht über den Verlauf zurück. */
+  function grossBauen(box, zu) {
+    const v = document.createElement("div"); v.className = "mu-voll"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Laufender Titel");
+    v.innerHTML = `<div class="mu-voll-kopf"><button type="button" data-klein aria-label="Zurück">←</button></div><div class="mu-voll-bild">${coverFeld()}</div>
+      <div class="mu-voll-unten"><div class="mu-titel"></div><div class="mu-meldung" role="status"></div>${bedienung()}</div>`;
+    verbinden(v); v.querySelector("[data-klein]").addEventListener("click", zu);
+    // Nach unten wischen schließt; die Ansicht hängt dabei am Finger. Der Rand gehört der Zurück-Geste des Handys.
+    let g = null; const ruhe = () => { g = null; v.style.transform = ""; };
+    v.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = e.touches.length === 1 && !e.target.closest("input") && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    v.addEventListener("touchmove", (e) => { if (!g) return; if (e.cancelable) e.preventDefault(); v.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - g.y)}px)`; }, { passive: false });
+    v.addEventListener("touchend", (e) => { if (!g) return; const t = e.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y; g = null; if (dy > 90 && dy > 1.5 * Math.abs(dx)) { zu(); setTimeout(ruhe, 300); } else ruhe(); });
+    v.addEventListener("touchcancel", ruhe);
+    const rest = [...box.children]; rest.forEach((e) => { e.inert = true; }); box.appendChild(v); zeigen(); v.querySelector("[data-klein]").focus();
+    return () => { v.remove(); rest.forEach((e) => { e.inert = false; }); box.querySelector(".mu-oeffnen").focus(); };
   }
 
   function oeffnen() {
     stil();
     if (document.querySelector(".mu")) return;
     const box = document.createElement("div"); box.className = "mu"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Musik");
-    box.innerHTML = `<div class="mu-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Musik</h2></div><div class="mu-flaeche"><div class="mu-innen"></div></div><div class="mu-spieler" hidden></div>`;
-    document.body.appendChild(box);
-    const fl = box.querySelector(".mu-innen"); let stapel = [{ id: null, name: "Musik" }], ladung = 0;
+    box.innerHTML = `<div class="mu-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Musik</h2></div><div class="mu-flaeche"><div class="mu-innen"></div></div><div class="mu-spieler" hidden>
+      <div class="mu-was">${coverFeld()}<div><div class="mu-titel"></div><div class="mu-meldung" role="status"></div></div><button type="button" class="mu-oeffnen" aria-label="Laufenden Titel groß anzeigen"></button></div>${bedienung()}</div>`;
+    document.body.appendChild(box); verbinden(box.querySelector(".mu-spieler"));
+    const fl = box.querySelector(".mu-innen"); let stapel = [{ id: null, name: "Musik" }], ladung = 0, grossZu = null;   // grossZu: gesetzt, solange die Großansicht offen ist
     // Zurück-Geste (iPhone, Android), Taste und ←: eine Ebene höher, zuletzt zu (medien.js)
-    const weg = window.RB_MEDIEN.verlauf("#musik", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
-    const zurueckOderZu = () => weg.zuTiefe(stapel.length - 1);
+    const weg = window.RB_MEDIEN.verlauf("#musik", { tiefe: () => stapel.length + (grossZu ? 1 : 0), auf: (n) => { if (grossZu) { grossZu(); grossZu = null; if (n >= stapel.length) return; } stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
+    const zurueckOderZu = () => weg.zuTiefe(stapel.length - (grossZu ? 0 : 1));
+    box.querySelector(".mu-oeffnen").addEventListener("click", () => { if (grossZu) return; grossZu = grossBauen(box, zurueckOderZu); weg.tiefer(); });
+    box.addEventListener("click", (e) => { if (grossZu && e.target.closest('[data-mu="stopp"]')) zurueckOderZu(); });   // beendet: nichts mehr groß zu zeigen
     const taste = (e) => { if (e.key === "Escape") zurueckOderZu(); };
     addEventListener("keydown", taste); box.querySelector("[data-zu]").addEventListener("click", zurueckOderZu);
 
@@ -224,5 +358,5 @@
   }
   const ausAdresse = () => { if (location.hash === "#musik") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
-  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten: () => ton.pause(), laeuft: () => !ton.paused, stand: () => ({ i: S.i, namen: S.reihe.map((x) => x.name), zufall: S.zufall }) };
+  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall }) };
 })();
