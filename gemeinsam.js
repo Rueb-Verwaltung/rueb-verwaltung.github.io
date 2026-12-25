@@ -173,15 +173,50 @@
     // Startseite ist die oberste Ebene: Zurück bleibt hier, statt in alten Seiten (z. B. Microsoft-Anmeldung) zu landen
     if (istHub && e.state && e.state.rbEbene === "wurzel") { history.pushState({ rbEbene: "start" }, ""); obenHinweis(); }
   });
+  // Hinweis oben, damit Suche und Favoriten frei bleiben. Weg: von selbst, per Kreuz oder seitlich gewischt.
+  // Hängt direkt am body, deshalb löst Wischen hier keinen Seitenwechsel aus (wischen.js: nur main, .kopf, .unten).
   function obenHinweis() {
     var h = document.getElementById("rb-oben");
     if (!h) {
       h = document.createElement("div"); h.id = "rb-oben"; h.setAttribute("role", "status");
-      h.textContent = "Startseite – weiter zurück geht es nicht. Zum Schließen die App wechseln.";
-      h.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:9999;padding:12px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center";
-      document.body.appendChild(h);
+      h.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:9999;box-sizing:border-box;min-height:48px;padding:14px 52px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none";
+      var text = document.createElement("span"); text.textContent = "Sie sind schon auf der Startseite.";
+      var x = document.createElement("button"); x.type = "button"; x.setAttribute("aria-label", "Hinweis schließen");
+      x.style.cssText = "position:absolute;top:0;right:0;width:48px;height:48px;padding:0;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer";
+      x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+      x.addEventListener("click", function () { hinweisWeg(h); });
+      h.appendChild(text); h.appendChild(x); document.body.appendChild(h);
+      hinweisWischen(h);
     }
-    h.hidden = false; clearTimeout(obenHinweis.t); obenHinweis.t = setTimeout(function () { h.hidden = true; }, 2500);
+    h.style.transition = "none"; h.style.transform = ""; h.style.opacity = "";
+    h.hidden = false; hinweisUhr(h);
+  }
+  function hinweisUhr(h) { clearTimeout(obenHinweis.t); obenHinweis.t = setTimeout(function () { hinweisWeg(h); }, 1800); }
+  function hinweisWeg(h) { clearTimeout(obenHinweis.t); h.hidden = true; }
+  function hinweisWischen(h) {
+    var start = null, dx = 0, ruhig = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    h.addEventListener("pointerdown", function (e) {
+      if (!e.isPrimary || e.button || e.target.closest("button")) return;   // nur der erste Finger zählt
+      start = e.clientX; dx = 0; clearTimeout(obenHinweis.t);   // Finger liegt auf: Zeit anhalten
+      h.style.transition = "none"; h.style.transform = ""; h.style.opacity = "";
+      try { h.setPointerCapture(e.pointerId); } catch (f) {}
+    });
+    h.addEventListener("pointermove", function (e) {
+      if (start === null || !e.isPrimary) return;
+      dx = e.clientX - start;
+      h.style.transform = "translateX(" + dx + "px)"; h.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / h.offsetWidth));
+    });
+    function los(e) {
+      if (start === null || !e.isPrimary) return;
+      start = null;
+      var weit = e.type === "pointerup" && Math.abs(dx) > 60;
+      if (weit && ruhig) return hinweisWeg(h);
+      h.style.transition = ruhig ? "none" : "transform .18s ease-out, opacity .18s ease-out";
+      if (!weit) { h.style.transform = ""; h.style.opacity = ""; return hinweisUhr(h); }
+      h.style.transform = "translateX(" + (dx > 0 ? 110 : -110) + "%)"; h.style.opacity = "0";
+      obenHinweis.t = setTimeout(function () { hinweisWeg(h); }, 180);
+    }
+    h.addEventListener("pointerup", los); h.addEventListener("pointercancel", los);
   }
 
   /* ---------- 3. Diktieren (C16) ---------- */
