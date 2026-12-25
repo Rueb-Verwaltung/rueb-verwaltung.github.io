@@ -83,12 +83,12 @@ const fs = require('fs');
 
   // 3. Formular: Datei anhängen, vorhandene Unterlagen sichtbar
   await laden('aufgaben');
-  await p.click('[data-aufgabe="A2"]'); await p.waitForTimeout(400);
+  await p.click('[data-aufgabe="A2"]'); await p.waitForTimeout(400); await p.click('#la-bearbeiten');
   await p.setInputFiles('#e-anlage-datei', { name: 'Foto: Lampe.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('FOTO') }); await p.waitForTimeout(200);
   pruef('Neue Datei wartet aufs Sichern', /Wird beim Sichern angehängt/.test(await p.innerText('#e-unterlagen')) && !kind(anh, 'Foto Lampe.jpg'));
   await p.click('#eform [type=submit]'); await p.waitForTimeout(1500);
   pruef('Datei hochgeladen und an der Aufgabe', kal().aufgaben.find((a) => a.id === 'A2').bezug?.id === kind(anh, 'Foto Lampe.jpg')?.id, kal().aufgaben.find((a) => a.id === 'A2'));
-  await p.click('[data-aufgabe="A1"]'); await p.waitForTimeout(400);
+  await p.click('[data-aufgabe="A1"]'); await p.waitForTimeout(400); await p.click('#la-bearbeiten');
   pruef('Alle fünf Unterlagen im Formular', (await p.locator('#e-unterlagen .bezug').count()) === 5);
   await p.locator('#e-anlage').scrollIntoViewIfNeeded(); await bild('2-aufgabe');
   await p.click('#eform [type=submit]'); await p.waitForTimeout(1200);
@@ -117,7 +117,7 @@ const fs = require('fs');
   pruef('Rückgängig und Müll: nichts abgelegt', !inhalt(`Haus/Erledigt/${jahr}`).some((n) => /Versehen|Restmüll/.test(n)) && kal().aufgaben.some((a) => a.id === 'A3'), inhalt(`Haus/Erledigt/${jahr}`));
 
   // 6. App sofort geschlossen: wird beim nächsten Öffnen nachgeholt; Ablageordner inzwischen verschoben; eigener Ordner je Aufgabe
-  await p.click('[data-aufgabe="A3"]'); await p.waitForTimeout(400);
+  await p.click('[data-aufgabe="A3"]'); await p.waitForTimeout(400); await p.click('#la-bearbeiten');
   await p.click('#e-ablage-feld summary'); await p.waitForTimeout(700);
   await p.fill('#e-ablage', 'Haus/Belege'); await p.click('#eform [type=submit]'); await p.waitForTimeout(1300);
   pruef('Eigener Ordner gespeichert', kal().aufgaben.find((a) => a.id === 'A3').ablageOrdner?.id === belege, kal().aufgaben.find((a) => a.id === 'A3'));

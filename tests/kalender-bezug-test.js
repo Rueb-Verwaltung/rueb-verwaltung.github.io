@@ -43,7 +43,7 @@ const { chromium, devices } = require('playwright');
   pruef('Öffnen holt webUrl und öffnet die Datei', geholt.length === 1 && /onedrive\.test\/D1/.test(neu.url()), [geholt, neu.url()]);
   await neu.close();
   // Sichern erhält den Bezug
-  await p.fill('#e-titel', 'Bescheid prüfen und Einspruch erwägen'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(1500);
+  await p.click('#la-bearbeiten'); await p.fill('#e-titel', 'Bescheid prüfen und Einspruch erwägen'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(1500);
   const a2 = kal.aufgaben.find((x) => x.id === a.id);
   pruef('Nach Bearbeiten bleibt der Bezug', a2 && a2.titel.startsWith('Bescheid prüfen und') && a2.bezug?.id === 'D1', a2);
   // C121: Bereiche mit Farbe
