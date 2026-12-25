@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- C208: Testseite, vorübergehend. Prüft auf einem echten Gerät, wie Dateien ohne die Download-Adressen von OneDrive geladen werden können
+     (Microsoft schafft sie ab 01.04.2027 ab). Liest nur, speichert nichts im OneDrive, zeigt keine Namen, Inhalte oder Adressen.
+     Nutzt die Anmeldung der Startseite. Von keiner Seite verlinkt, nach dem Test entfernen. -->
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Test C208</title>
+<style>
+  :root { color-scheme: light dark; } body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 640px; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+  h1 { font-size: 21px; } button, a.knopf { display: block; box-sizing: border-box; width: 100%; min-height: 50px; margin: 12px 0; padding: 12px; font: inherit; font-weight: 600; text-align: center; border-radius: 12px; border: 1px solid #8888; background: #8882; color: inherit; text-decoration: none; }
+  ul { list-style: none; padding: 0; } li { padding: 9px 0; border-top: 1px solid #8884; } small { display: block; } #fazit { font-weight: 600; }
+</style></head><body>
+<h1>Test: Dateien künftig anders laden</h1>
+<p>Der Test liest eine App-Datei, ein Foto und den Anfang eines Videos aus eurem OneDrive. Er ändert nichts und zeigt keine Namen oder Inhalte. Datenmenge: höchstens etwa 60 MB, am besten im WLAN.</p>
+<button id="los">Test starten</button><p id="fazit" role="status"></p><ul id="liste"></ul><button id="kopieren" hidden>Ergebnis kopieren</button>
+<script>
+"use strict";
+const V1 = "https://graph.microsoft.com/v1.0/me/drive", BETA = "https://graph.microsoft.com/beta/me/drive", MB = 1048576, zeilen = [], gut = {};
+const $ = (s) => document.querySelector(s), kb = (n) => (n >= MB ? (n / MB).toFixed(1) + " MB" : Math.round(n / 1024) + " KB");
+const lies = (k) => { try { return JSON.parse(localStorage.getItem("rb." + k)); } catch { return null; } };
+
+// Anmeldung der Startseite mitbenutzen, abgelaufene wie dort erneuern
+async function anmeldung() {
+  const t = lies("token"); if (!t) return null; if (t.access && Date.now() < t.ablauf) return t.access; if (!t.refresh) return null;
+  const r = await fetch("https://login.microsoftonline.com/6340eda6-50c9-41ee-97fc-6651dae5e2a6/oauth2/v2.0/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: "d6c8954f-e242-407e-a7d3-45919bc259c7", scope: "openid profile offline_access Files.Read", grant_type: "refresh_token", refresh_token: t.refresh }) });
+  if (!r.ok) return null; const j = await r.json();
+  localStorage.setItem("rb.token", JSON.stringify({ access: j.access_token, refresh: j.refresh_token || t.refresh, ablauf: Date.now() + (j.expires_in - 60) * 1000 })); return j.access_token;
+}
+function zeile(zeichen, name, info) { zeilen.push(`${zeichen} ${name}: ${info}`); const l = document.createElement("li"), s = document.createElement("small"); l.textContent = `${zeichen} ${name}`; s.textContent = info; l.append(s); $("#liste").append(l); }
+const grund = (e) => (e.status ? "Antwort " + e.status : e instanceof TypeError ? "vom Browser blockiert oder kein Netz" : e.name === "TimeoutError" ? "Zeit abgelaufen" : e.message);
+
+let kopf = {};
+const holen = async (url, mehr = {}) => { const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(60000), ...mehr }); if (!r.ok) throw Object.assign(new Error(), { status: r.status }); return r; };
+const api = async (pfad) => (await holen(V1 + pfad, { headers: kopf })).json();
+// Höchstens max Bytes lesen, damit ein großes Video nie ganz geladen wird
+async function lesen(r, max) { const t = []; let n = 0; for (const l = r.body.getReader(); ;) { const { done, value } = await l.read(); if (done) break; t.push(value); n += value.length; if (n > max) { l.cancel().catch(() => {}); break; } } return new Blob(t); }
+const hash = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer()))].join();
+async function probe(schluessel, name, f) { const t = performance.now(); try { const info = await f(); gut[schluessel] = true; zeile("✅", name, `${info}, ${Math.round(performance.now() - t)} ms`); } catch (e) { gut[schluessel] = false; zeile("❌", name, grund(e)); } }
+
+async function erstes(pfade) { for (const p of pfade) try { return await api(`/root:/${p.split("/").map(encodeURIComponent).join("/")}`); } catch (e) { if (e.status !== 404) throw e; } return null; }
+// Ein Foto und ein Video in „Erinnerungen“ suchen, höchstens 25 Ordner
+async function medien() {
+  const wurzel = await erstes(["Rüb/Erinnerungen", "Erinnerungen", "Rüb-Verwaltung App/Erinnerungen"]), f = { foto: null, video: null }; if (!wurzel) return f;
+  for (const offen = [wurzel.id], n = { x: 0 }; offen.length && n.x++ < 25 && !(f.foto && f.video);) {
+    for (const x of (await api(`/items/${encodeURIComponent(offen.shift())}/children?$top=100`)).value) {
+      if (/privat/i.test(x.name)) continue; if (x.folder) offen.push(x.id);
+      else if (/\.jpe?g$/i.test(x.name) && x.size < 25 * MB) f.foto ||= x; else if (/\.(mp4|mov|m4v)$/i.test(x.name) && x.size > 3 * MB) f.video ||= x;
+    }
+  }
+  return f;
+}
+const strom = (basis, x) => `${basis}/items/${encodeURIComponent(x.id)}/contentStream`;
+const masse = (b) => new Promise((ok, nein) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { ok([i.naturalWidth, i.naturalHeight]); URL.revokeObjectURL(u); }; i.onerror = () => { nein(new Error("Bild nicht lesbar")); URL.revokeObjectURL(u); }; i.src = u; });
+
+async function test() {
+  const tok = await anmeldung().catch(() => null); if (!tok) { $("#fazit").innerHTML = 'Hier ist noch niemand angemeldet. Erst die <a href="/">Startseite</a> öffnen, dort anmelden, dann diese Seite neu laden.'; return; }
+  kopf = { Authorization: "Bearer " + tok };
+  const datei = await erstes(["Rüb/Rüb-Verwaltung App/Startseite/ausbau.json", "Rüb-Verwaltung App/Startseite/ausbau.json", "Rüb Cockpit/ausbau.json"]), { foto, video } = await medien();
+  zeile("ℹ️", "Gefunden", `App-Datei ${datei ? "ja" : "nein"}, Foto ${foto ? kb(foto.size) : "nein"}, Video ${video ? kb(video.size) : "nein"}`);
+  for (const [k, name, x] of [["daten", "App-Datei", datei], ["foto", "Foto", foto]]) {
+    if (!x) continue; let alt = null;
+    await probe(k + "Heute", `${name}, Weg heute`, async () => { const b = await lesen(await holen((await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]), 40 * MB); alt = await hash(b); return kb(b.size); });
+    await probe(k, `${name}, neuer Weg`, async () => { const b = await lesen(await holen(strom(BETA, x), { headers: kopf }), 40 * MB); if (alt && await hash(b) !== alt) throw new Error("Inhalt weicht ab"); return kb(b.size) + (alt ? ", Inhalt gleich" : "") + (k === "foto" ? `, ${(await masse(new Blob([b], { type: "image/jpeg" }))).join(" x ")} Pixel` : ""); });
+  }
+  if (video) for (const [k, name, von] of [["anfang", "Video, neuer Weg, Anfang", 0], ["mitte", "Video, neuer Weg, Sprung in die Mitte", Math.floor(video.size / 2)]])
+    await probe(k, name, async () => { const r = await holen(strom(BETA, video), { headers: { ...kopf, Range: `bytes=${von}-${von + MB - 1}` } }), b = await lesen(r, 2 * MB); if (r.status !== 206 || b.size !== MB) throw new Error(`Teilabruf nicht möglich (Antwort ${r.status}, ${kb(b.size)})`); return `Teilstück ${kb(b.size)}, Bereich ${r.headers.get("content-range") ? "lesbar" : "nicht lesbar"}`; });
+  if (datei) {
+    await probe("v1", "Neuer Weg in der festen Fassung (v1.0)", async () => kb((await lesen(await holen(strom(V1, datei), { headers: kopf }), 5 * MB)).size));
+    await probe("content", "Klassischer Weg mit Anmeldung (/content)", async () => kb((await lesen(await holen(`${V1}/items/${encodeURIComponent(datei.id)}/content`, { headers: kopf }), 5 * MB)).size));
+    // Erlaubt SharePoint einen Anmeldekopf? Mit Platzhalter statt echter Anmeldung: Jede Antwort, auch 401, heißt ja
+    await probe("sharepoint", "SharePoint nimmt Anmeldekopf an", async () => { const u = new URL((await api(`/items/${encodeURIComponent(datei.id)}`))["@microsoft.graph.downloadUrl"]); u.searchParams.delete("tempauth"); const r = await fetch(u, { cache: "no-store", headers: { Authorization: "Bearer test" }, signal: AbortSignal.timeout(20000) }); return "Antwort " + r.status; });
+  }
+  if (foto) {
+    let t = null; const bild = async (u, h) => (await masse(await lesen(await holen(u, h), 20 * MB))).join(" x ") + " Pixel";
+    await probe("kachel", "Schärfere Kacheln in der Ordnerliste (C205)", async () => {
+      const l = await api(`/items/${encodeURIComponent(foto.parentReference.id)}/children?$top=100&$expand=thumbnails($select=medium,large,c480x480)`); t = l.value.find((x) => x.id === foto.id)?.thumbnails?.[0];
+      if (!t?.c480x480?.url) throw new Error("Größe wird nicht geliefert, Kacheln bleiben wie früher"); return bild(t.c480x480.url);
+    });
+    await probe("gross", "Vorschau in der Großansicht", async () => bild((await api(`/items/${encodeURIComponent(foto.id)}/thumbnails/0/c2048x2048`)).url));
+    await probe("vorschau", "Vorschaubild mit Anmeldung (/content)", async () => bild(`${V1}/items/${encodeURIComponent(foto.id)}/thumbnails/0/c480x480/content`, { headers: kopf }));
+  }
+  const kern = gut.daten && (!foto || gut.foto), film = gut.anfang && gut.mitte;
+  $("#fazit").textContent = !datei ? "App-Datei nicht gefunden, bitte Ergebnis schicken." : kern && (!video || film) ? "Der neue Weg funktioniert auf diesem Gerät." : kern ? "Der neue Weg funktioniert für Daten und Fotos, bei Videos noch nicht." : "Der neue Weg funktioniert hier nicht ohne Weiteres.";
+}
+$("#los").addEventListener("click", async () => {
+  const k = $("#los"); k.disabled = true; k.textContent = "Test läuft …"; zeilen.length = 0; $("#liste").textContent = ""; $("#fazit").textContent = "";
+  try { await test(); } catch (e) { $("#fazit").textContent = "Test abgebrochen: " + grund(e); }
+  k.disabled = false; k.textContent = "Test wiederholen"; $("#kopieren").hidden = !zeilen.length;
+});
+$("#kopieren").addEventListener("click", async () => { const t = [$("#fazit").textContent, ...zeilen].join("\n"); try { await navigator.clipboard.writeText(t); $("#kopieren").textContent = "Kopiert"; } catch { prompt("Text kopieren:", t); } });
+</script></body></html>
