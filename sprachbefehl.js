@@ -589,8 +589,9 @@
   function melden(t) {
     var m = document.createElement("div");
     m.textContent = t; m.setAttribute("role", "status");
-    m.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h,0px) + var(--werkzeug-h,0px) + 84px);z-index:9998;padding:12px 16px;border-radius:12px;background:#f2f2ef;color:#111;font:500 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
-    document.body.appendChild(m); setTimeout(function () { m.remove(); }, 3500);
+    m.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h,0px) + var(--werkzeug-h,0px) + 84px);z-index:9998;box-sizing:border-box;min-height:48px;padding:12px 52px 12px 16px;border-radius:12px;background:#f2f2ef;color:#111;font:500 15px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+    document.body.appendChild(m);
+    if (window.RB_MELDUNG) RB_MELDUNG.zeigen(m, { dauer: RB_MELDUNG.dauer(t) }); else setTimeout(function () { m.remove(); }, 3500);
   }
   // #befehl (Kurzbefehl) oder Schnellzugriff „Sprechen“ (?app=sprechen, C80): Mikrofon gleich starten; ?app bleibt für „Zum Home-Bildschirm“
   if (location.hash === "#befehl" || /[?&]app=sprechen/.test(location.search)) { history.replaceState(history.state, "", location.pathname + location.search); setTimeout(function () { knopf.click(); }, 300); }

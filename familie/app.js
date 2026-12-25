@@ -538,7 +538,8 @@ function cockpitBald() {
 function status(t, istFehler = false) {
   const el = $("#meldung");
   el.textContent = t; el.classList.toggle("fehler", istFehler); el.classList.add("an");
-  clearTimeout(status.t); status.t = setTimeout(() => el.classList.remove("an"), istFehler ? 6000 : 2800);
+  clearTimeout(status.t);
+  if (window.RB_MELDUNG) RB_MELDUNG.unten(el, t, istFehler); else status.t = setTimeout(() => el.classList.remove("an"), istFehler ? 6000 : 2800);
 }
 function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLogin("Bitte erneut anmelden."); else status(e.message || String(e), true); }
 function zeigeLogin(text) {

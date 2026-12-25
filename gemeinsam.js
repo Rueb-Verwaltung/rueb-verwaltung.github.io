@@ -4,6 +4,7 @@
    3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
    4. Tastatur: Eingaben in der unteren Leiste rücken über die Bildschirmtastatur (C122).
    5. Hinweisfeld: Fehlt eine Pflichtangabe, steht der Grund im offenen Blatt direkt über den Knöpfen.
+   6. Kurze Meldungen: überall gleich schließbar – Kreuz, seitlich wegwischen oder von selbst (RB_MELDUNG).
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
 (function () {
   "use strict";
@@ -33,17 +34,19 @@
     return fetch(seite + "?pruefen=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; })
       .then(function (t) { return t ? versionen(new DOMParser().parseFromString(t, "text/html")) : null; }).catch(function () { return null; });
   }
-  function leiste() {
-    if (document.getElementById("rb-update")) return;
+  var leisteZu = null;   // weggewischte Fassung: Leiste kommt erst bei einer noch neueren wieder, geladen wird trotzdem
+  function leiste(stand) {
+    if (document.getElementById("rb-update") || leisteZu === stand) return;
     var d = document.createElement("div");
     d.id = "rb-update";
     d.setAttribute("role", "status");
     d.innerHTML = '<span>Neue Version – wird nach dem Speichern geladen</span><button type="button">Jetzt</button>';
-    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;display:flex;align-items:center;gap:12px;padding:10px 52px 10px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
     var b = d.querySelector("button");
     b.style.cssText = "margin-left:auto;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#111;color:#fff;font:600 15px system-ui,sans-serif";
     b.onclick = aktualisieren;
     document.body.appendChild(d);
+    kurz(d, { weg: function () { leisteZu = stand; d.remove(); } });
   }
   function aktualisieren() {
     var weiter = function () { location.reload(); };
@@ -61,18 +64,18 @@
     return !(window.RB_MUSIK && window.RB_MUSIK.stand().i >= 0) && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
   }
   var wartet = false;
-  function neuLadenWennRuhig() {
+  function neuLadenWennRuhig(stand) {
     // Schutz gegen Endlosschleife: höchstens einmal je Minute automatisch neu laden
     var zuletzt = +(sessionStorage.getItem("rb-auto-neu") || 0);
-    if (Date.now() - zuletzt < 60000) { leiste(); return; }
+    if (Date.now() - zuletzt < 60000) { leiste(stand); return; }
     if (ruhig()) { sessionStorage.setItem("rb-auto-neu", String(Date.now())); aktualisieren(); return; }
-    leiste();
+    leiste(stand);
     if (wartet) return;
     wartet = true;
     var t = setInterval(function () { if (ruhig()) { clearInterval(t); sessionStorage.setItem("rb-auto-neu", String(Date.now())); aktualisieren(); } }, 1500);
   }
   function pruefen() {
-    serverVersionen().then(function (fern) { if (fern && veraltet(fern)) neuLadenWennRuhig(); });
+    serverVersionen().then(function (fern) { if (fern && veraltet(fern)) neuLadenWennRuhig(JSON.stringify(fern)); });
   }
   pruefen();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) pruefen(); });
@@ -82,10 +85,9 @@
     var alt = document.getElementById("rb-neu-meldung"); if (alt) alt.remove();
     var d = document.createElement("div");
     d.id = "rb-neu-meldung"; d.setAttribute("role", "status"); d.textContent = (gut ? "✓ " : "") + text;
-    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;max-width:480px;margin:0 auto;padding:14px 16px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#fff;background:" + (gut ? "#1f7a43" : "#a3332e");
-    d.onclick = function () { d.remove(); };
+    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;max-width:480px;margin:0 auto;padding:14px 52px 14px 16px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#fff;background:" + (gut ? "#1f7a43" : "#a3332e");
     document.body.appendChild(d);
-    setTimeout(function () { d.remove(); }, gut ? 5000 : 10000);
+    kurz(d, { dauer: dauer(text, !gut) });
   }
   var KEINE_VERBINDUNG = "Nicht geladen: keine Verbindung zum Server. Bitte später noch einmal versuchen.";
   function manuell() {   // Ergebnis false = nicht neu geladen
@@ -173,51 +175,89 @@
     // Startseite ist die oberste Ebene: Zurück bleibt hier, statt in alten Seiten (z. B. Microsoft-Anmeldung) zu landen
     if (istHub && e.state && e.state.rbEbene === "wurzel") { history.pushState({ rbEbene: "start" }, ""); obenHinweis(); }
   });
-  // Hinweis oben, damit Suche und Favoriten frei bleiben. Weg: von selbst, per Kreuz oder seitlich gewischt.
-  // Hängt direkt am body, deshalb löst Wischen hier keinen Seitenwechsel aus (wischen.js: nur main, .kopf, .unten).
+  // Hinweis oben, damit Suche und Favoriten frei bleiben
   function obenHinweis() {
     var h = document.getElementById("rb-oben");
     if (!h) {
       h = document.createElement("div"); h.id = "rb-oben"; h.setAttribute("role", "status");
-      h.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:9999;box-sizing:border-box;min-height:48px;padding:14px 52px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none";
+      h.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:9999;box-sizing:border-box;min-height:48px;padding:14px 52px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center";
       var text = document.createElement("span"); text.textContent = "Sie sind schon auf der Startseite.";
-      var x = document.createElement("button"); x.type = "button"; x.setAttribute("aria-label", "Hinweis schließen");
-      x.style.cssText = "position:absolute;top:0;right:0;width:48px;height:48px;padding:0;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer";
-      x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
-      x.addEventListener("click", function () { hinweisWeg(h); });
-      h.appendChild(text); h.appendChild(x); document.body.appendChild(h);
-      hinweisWischen(h);
+      h.appendChild(text); document.body.appendChild(h);
     }
-    h.style.transition = "none"; h.style.transform = ""; h.style.opacity = "";
-    h.hidden = false; hinweisUhr(h);
+    h.hidden = false; kurz(h, { dauer: 1800, weg: function () { h.hidden = true; } });
   }
-  function hinweisUhr(h) { clearTimeout(obenHinweis.t); obenHinweis.t = setTimeout(function () { hinweisWeg(h); }, 1800); }
-  function hinweisWeg(h) { clearTimeout(obenHinweis.t); h.hidden = true; }
-  function hinweisWischen(h) {
-    var start = null, dx = 0, ruhig = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- 6. Kurze Meldungen: Kreuz, seitlich wegwischen, von selbst ----------
+     kurz(el, { dauer, fest, weg }): dauer in ms (ohne: bleibt stehen), weg blendet aus (ohne: entfernt das Element).
+     fest: Frist läuft auch unter dem Finger weiter – für „Rückgängig“, danach wird schon abgelegt (C157).
+     Kreuz und Wischen schließen nur, sie lösen nie den Knopf in der Meldung aus. */
+  (function () {
+    var stil = document.createElement("style");
+    stil.textContent = ".rb-kurz{touch-action:pan-y;user-select:none;-webkit-user-select:none}" +
+      ".rb-kurz>.rb-zu{position:absolute;top:0;bottom:0;right:0;width:48px;padding:0;border:0;background:none;color:inherit;display:grid;place-items:center;cursor:pointer}" +
+      "#meldung.rb-kurz{box-sizing:border-box;display:flex;align-items:center;width:max-content;min-height:44px;padding-right:48px;white-space:normal;border-radius:14px}" +
+      "#meldung.rb-kurz.an{pointer-events:auto}#meldung.rb-kurz>.meldung-aktion{flex:none}";
+    document.head.appendChild(stil);
+  })();
+  function dauer(text, fehler) { var n = String(text || "").length; return fehler ? Math.min(10000, Math.max(6000, n * 80)) : Math.min(3500, Math.max(2000, n * 50)); }
+  function kurz(h, o) {
+    h.rbKurz = o; clearTimeout(h.rbRaus);
+    if (!h.classList.contains("rb-kurz")) { h.classList.add("rb-kurz"); kurzWischen(h); }
+    if (!h.querySelector(".rb-zu")) {
+      var x = document.createElement("button"); x.type = "button"; x.className = "rb-zu"; x.setAttribute("aria-label", "Meldung schließen");
+      x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+      x.addEventListener("click", function () { kurzWeg(h); });
+      h.appendChild(x);
+    }
+    kurzKnoepfe(h, false);
+    h.style.transition = h.style.transform = h.style.opacity = "";
+    kurzUhr(h);
+  }
+  function kurzKnoepfe(h, aus) { [].forEach.call(h.querySelectorAll("button"), function (b) { b.disabled = aus; }); }   // unsichtbar: auch nicht per Tastatur erreichbar
+  function kurzUhr(h) { clearTimeout(h.rbUhr); if (h.rbKurz.dauer) h.rbUhr = setTimeout(function () { kurzWeg(h); }, h.rbKurz.dauer); }
+  function kurzWeg(h) {
+    clearTimeout(h.rbUhr); clearTimeout(h.rbRaus);
+    if (h.rbKurz.weg) h.rbKurz.weg(); else h.remove();
+    kurzKnoepfe(h, true); h.style.transition = h.style.transform = h.style.opacity = "";
+  }
+  function kurzWischen(h) {
+    var start = null, dx = 0, basis = "";
+    function lage(x) { return "translateX(" + x + ") " + basis; }   // die Meldung unten ist selbst per transform zentriert
+    function ruhe() { return !!window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+    h.addEventListener("touchstart", function (e) { e.stopPropagation(); }, { passive: true });   // kein Seitenwechsel (wischen.js hört am document)
     h.addEventListener("pointerdown", function (e) {
       if (!e.isPrimary || e.button || e.target.closest("button")) return;   // nur der erste Finger zählt
-      start = e.clientX; dx = 0; clearTimeout(obenHinweis.t);   // Finger liegt auf: Zeit anhalten
-      h.style.transition = "none"; h.style.transform = ""; h.style.opacity = "";
+      start = e.clientX; dx = 0; clearTimeout(h.rbRaus); if (!h.rbKurz.fest) clearTimeout(h.rbUhr);   // Finger liegt auf: Zeit anhalten
+      h.style.transition = "none"; h.style.transform = h.style.opacity = "";
+      basis = getComputedStyle(h).transform; if (basis === "none") basis = "";
       try { h.setPointerCapture(e.pointerId); } catch (f) {}
     });
     h.addEventListener("pointermove", function (e) {
       if (start === null || !e.isPrimary) return;
       dx = e.clientX - start;
-      h.style.transform = "translateX(" + dx + "px)"; h.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / h.offsetWidth));
+      h.style.transform = lage(dx + "px"); h.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / h.offsetWidth));
     });
     function los(e) {
       if (start === null || !e.isPrimary) return;
       start = null;
-      var weit = e.type === "pointerup" && Math.abs(dx) > 60;
-      if (weit && ruhig) return hinweisWeg(h);
+      var weit = e.type === "pointerup" && Math.abs(dx) > 60, ruhig = ruhe();
+      if (weit && ruhig) return kurzWeg(h);
       h.style.transition = ruhig ? "none" : "transform .18s ease-out, opacity .18s ease-out";
-      if (!weit) { h.style.transform = ""; h.style.opacity = ""; return hinweisUhr(h); }
-      h.style.transform = "translateX(" + (dx > 0 ? 110 : -110) + "%)"; h.style.opacity = "0";
-      obenHinweis.t = setTimeout(function () { hinweisWeg(h); }, 180);
+      if (!weit) { h.style.transform = h.style.opacity = ""; if (!h.rbKurz.fest) kurzUhr(h); return; }
+      h.style.transform = lage((dx > 0 ? 1 : -1) * innerWidth + "px"); h.style.opacity = "0";
+      h.rbRaus = setTimeout(function () { kurzWeg(h); }, 180);
     }
     h.addEventListener("pointerup", los); h.addEventListener("pointercancel", los);
   }
+  window.RB_MELDUNG = {
+    zeigen: kurz, dauer: dauer,
+    // #meldung der Module: Text und Klassen setzt status() im Modul, hier Frist und Schließen
+    unten: function (el, text, fehler, aktion) {
+      var plus = el.parentNode.querySelector(".plus");
+      el.style.bottom = plus && !plus.hidden ? "calc(100% + 82px)" : "";   // sonst läge das Kreuz unter dem Plus
+      kurz(el, { dauer: aktion ? 6000 : dauer(text, fehler), fest: !!aktion, weg: function () { el.classList.remove("an"); } });
+    },
+  };
 
   /* ---------- 3. Diktieren (C16) ---------- */
   // In jedem Blatt bekommen Textfelder (Notiz, Kommentar, To-do, Antwort …) ein Mikrofon. Der gesprochene Text wird angehängt.
