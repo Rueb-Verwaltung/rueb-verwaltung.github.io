@@ -46,6 +46,8 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 | `Kalender App/Eingang` | `eintraege` | titel, datum, zeit, person, bereich, notiz, mitHaken (false = Termin) |
 | `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `darlehen`, `zaehler`, `fristen`, `tagebuch`, `maengel`, `wiki` | wie im Modul |
 
+Im Eingang des Kalenders liegt daneben das Format `rueb-ergaenzung` 1 (C204): Es ergänzt eine bestehende Aufgabe über ihre `id`, statt eine neue anzulegen. Aufbau siehe `ergaenzen.js` im Kalender.
+
 ## Familie (`/familie/`)
 
 Listen, Routinen je Person (täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
