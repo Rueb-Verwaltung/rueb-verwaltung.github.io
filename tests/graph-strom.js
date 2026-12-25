@@ -26,6 +26,7 @@ function erweitern(ctx) {
   async function ausliefern(url, route) {
     gezaehlt.push(url); const w = wege.filter((x) => passt(x.m, url)).at(-1);
     if (w) { const o = await fragen(w.h, url, route); return o ? route.fulfill({ ...o, headers: { ...o.headers, ...CORS } }).catch(() => {}) : route.abort().catch(() => {}); }
+    if (url.startsWith('data:')) { const r = await fetch(url); return route.fulfill({ status: 200, headers: CORS, contentType: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer()) }).catch(() => {}); }
     // Eigener Server des Tests: weiterleiten, damit Tempo, Abbruch und Teilabruf echt bleiben
     return route.fulfill({ status: 302, headers: { ...CORS, location: url } }).catch(() => {});
   }
@@ -35,6 +36,7 @@ function erweitern(ctx) {
     if (/\/contentStream$/.test(u)) {
       for (const frage of ['', '?select=id,' + DL]) if (!adr.has(id)) { const o = await fragen(h, basis + frage, route), j = o && (o.status || 200) < 400 && lesen(o); if (j) { if (j[DL]) j.id = id; merken(j); } }
       if (adr.has(id)) return ausliefern(adr.get(id), route);
+      const kennt = await fragen(h, u, route); if (kennt && (kennt.status || 200) < 400) { gezaehlt.push(basis); return route.fulfill(kennt); }   // Test beschreibt den neuen Weg selbst
       const o = await fragen(h, basis + '/content', route); if (o) gezaehlt.push(basis); return o ? route.fulfill(o) : route.abort();
     }
     const t = /\/thumbnails\/0\/(\w+)\/content$/.exec(u); if (t) {

@@ -450,6 +450,7 @@
   function sichernEnde(b) { b.sicher?.abbruch.abort(); b.sicher = null; sichernText(b); b.el.querySelector(".tafel").hidden = true; }
   // direkt: true = über den Service Worker, false = nur die alte Adresse
   function tafel(b, text, url, x, direkt) {
+    if (!direkt && !url) text = text.replace(/„Direkt laden“ übergibt.*$/, x.webUrl ? "Sie lässt sich nur in OneDrive öffnen." : "");
     const t = b.el.querySelector(".tafel"), link = (u, n) => `<a href="${escH(u)}" target="_blank" rel="noopener">${n}</a>`;
     t.innerHTML = `<p>${escH(text)}</p><div>${direkt ? `<button type="button" data-direkt>Direkt laden</button>` : url ? link(url, "Direkt laden") : ""}${x.webUrl ? link(x.webUrl, "In OneDrive öffnen") : ""}<button type="button" data-weg>Schließen</button></div>`;
     t.querySelector("[data-weg]").addEventListener("click", () => { t.hidden = true; });

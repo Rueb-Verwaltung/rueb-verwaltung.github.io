@@ -90,7 +90,7 @@
     if (i < 0 || i >= S.reihe.length) return;
     const lauf = ++S.lauf; S.i = i; S.meldung = ""; S.stelle = S.ab = ab; S.halt = false; S.laedt = true; const x = jetzt();
     if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
-    zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(), blob = !!url;
+    zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(), blob = !!url, ganz = false;   // ganz = gerade eben vollständig geladen
     try {
       if (!blob) abbrechen();   // der gewünschte Titel hat die Leitung für sich
       if (blob) { /* liegt schon da */ }
@@ -99,7 +99,7 @@
       if (lauf !== S.lauf) return;
       if (!url) {   // weder Service Worker noch alte Adresse: den Titel ganz laden
         const v = { url: "", a: new AbortController() }; verwerfen(x); vorrat.set(x, v);
-        try { v.url = url = URL.createObjectURL(await inSpeicher(x, v.a.signal, 200 * 1024 * 1024)); blob = true; } catch (e) { if (vorrat.get(x) === v) vorrat.delete(x); throw e; }
+        try { v.url = url = URL.createObjectURL(await inSpeicher(x, v.a.signal, 200 * 1024 * 1024)); blob = ganz = true; } catch (e) { if (vorrat.get(x) === v) vorrat.delete(x); throw e; }
         if (lauf !== S.lauf || vorrat.get(x) !== v) { if (vorrat.get(x) !== v) URL.revokeObjectURL(url); return; }
       }
       S.vorab = null; S.quelle = { x, seit, blob, strom: LADEN.istStrom(url) }; ton.src = url; aufraeumen();
@@ -110,7 +110,7 @@
       if (lauf !== S.lauf) return;
       if (e.name === "AbortError") { /* beim Laden angehalten: ▶ macht weiter */ }
       else if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
-      else if (blob) { verwerfen(x); pech.set(x, Date.now()); return spiele(i, ab); }   // Vorgeladenes taugt nicht: direkt abspielen
+      else if (blob && !ganz) { verwerfen(x); pech.set(x, Date.now()); return spiele(i, ab); }   // Vorgeladenes taugt nicht: direkt abspielen
       else if (S.quelle?.x === x && S.quelle.strom && !ohneStrom.has(x) && navigator.onLine !== false) { ohneStrom.add(x); return spiele(i, ab); }   // neuer Weg ging nicht: der bisherige
       else if (e.offline || e.status || e.message === "Nicht angemeldet") S.meldung = e.offline ? "Keine Verbindung – Musik gibt es nur online." : e.message;
       else if (ab || S.halt) S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen.";   // der Titel lief schon: nie überspringen
@@ -170,7 +170,7 @@
     const n = S.reihe[S.i + 1];
     if (n && !vorrat.get(n)?.url && ton.duration - ton.currentTime < 30 && S.vorab?.id !== n.id) {
       const v = (S.vorab = { id: n.id, seit: 0, url: "" });
-      adresse(n).then((url) => { if (!url) throw 0; v.url = url; v.seit = Date.now(); }, () => { if (S.vorab === v) S.vorab = null; });
+      adresse(n).then((url) => { if (url) { v.url = url; v.seit = Date.now(); } }, () => { if (S.vorab === v) S.vorab = null; });
     }
   });
   // Abbruch mitten im Titel (Adresse abgelaufen, Verbindung weg): neue Adresse, gleiche Stelle. Beim Start meldet spiele() den Fehler.

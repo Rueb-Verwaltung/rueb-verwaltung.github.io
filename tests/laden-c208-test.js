@@ -10,7 +10,7 @@ lauf('openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '
 lauf('ffmpeg', '-y', '-f', 'lavfi', '-i', 'nullsrc=s=320x240:r=25,geq=random(1)*255:128:128', '-t', '60', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '6M', '-minrate', '6M', '-maxrate', '6M', '-bufsize', '6M', '-g', '25', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', TMP + '/v.mp4');
 const film = fs.readFileSync(TMP + '/v.mp4'), bild = H.farbe('b.jpg', 'orange', '2048x1536'), large = H.farbe('l.jpg', 'gray', '800x600'), kachel = H.farbe('k.jpg', 'green', '480x360'), orig = H.farbe('o.jpg', 'teal', '3000x2000');
 const lied = Buffer.concat([H.tag(3, [H.titelText(3, 'Lied'), H.rahmen(3, 'APIC', H.apic(kachel))]), H.ton(120)]);
-const DATEIEN = { F1: { name: 'Foto.jpg', d: orig }, F2: { name: 'Zwei.jpg', d: orig }, G1: { name: 'Bild.gif', d: kachel }, V1: { name: 'Film.mp4', d: film }, V2: { name: 'Zweiter (1) „ü“.mp4', d: film }, T1: { name: 'Lied.mp3', d: lied }, T2: { name: 'Lied2.mp3', d: lied }, J1: { name: 'daten.json', d: Buffer.from('{"a":"ä"}') } };
+const DATEIEN = { F1: { name: 'Foto.jpg', d: orig }, F2: { name: 'Zwei.jpg', d: orig }, G1: { name: 'Bild.gif', d: kachel }, V1: { name: 'Film.mp4', d: film }, V2: { name: 'Zweiter (1) „ü“.mp4', d: film }, T1: { name: 'Lied.mp3', d: lied }, T2: { name: 'Lied2.mp3', d: lied }, K1: { name: 'Kaputt.mp3', d: Buffer.alloc(3000, 7) }, J1: { name: 'daten.json', d: Buffer.from('{"a":"ä"}') } };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 (async () => {
@@ -106,7 +106,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
     pruef('Adresse gehört der App und enthält kein Token', await p.$eval(V, (v) => /^http:\/\/localhost:8780\/od-strom\/V1\?typ=video%2Fmp4$/.test(v.src)));
     await p.$eval(V, (v) => v.pause()); await p.waitForTimeout(1000); const vor = o.bytes.V1; pruef('Großes Video wird nicht ganz geladen', vor < film.length * 0.7, [vor, film.length]);
     const t = await p.$eval(V, (v) => new Promise((f) => { v.onseeked = () => f(v.currentTime); v.currentTime = 50; })); pruef('Spulen: Stück aus der Mitte per Range', t === 50 && graph(/V1\/contentStream/).some((x) => +/bytes=(\d+)/.exec(x.range)?.[1] > film.length * 0.6), graph(/V1\/contentStream/).map((x) => x.range));
-    o.gueltig = 'abgelaufen'; o.erneuert = 0; const t2 = await p.$eval(V, (v) => new Promise((f) => { v.onseeked = () => f(v.currentTime); setTimeout(() => f(-1), 8000); v.currentTime = 25; v.play(); })); pruef('Token läuft beim Ansehen ab: erneuert, spielt weiter', Math.abs(t2 - 25) < 0.3 && o.erneuert === 1 && await bis((v) => document.querySelector(v)?.currentTime > 25.3, V), [t2, o.erneuert]);
+    o.gueltig = 'abgelaufen'; o.erneuert = 0; const t2 = await p.$eval(V, (v) => new Promise((f) => { v.onseeked = () => f(v.currentTime); setTimeout(() => f(-1), 8000); v.currentTime = 25; v.play().catch(() => {}); })); pruef('Token läuft beim Ansehen ab: erneuert, spielt weiter', Math.abs(t2 - 25) < 0.3 && o.erneuert === 1 && await bis((v) => document.querySelector(v)?.currentTime > 25.3, V), [t2, o.erneuert]);
     await p.click('.med-gross [data-zu]'); await p.waitForTimeout(300);
 
     // Bereiche, wie Safari sie stellt: erst 2 Byte, dann alles mit festem Ende
@@ -134,6 +134,7 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
   for (const [n, sw, strom, alt] of [['Service Worker fehlt, alte Adresse da', false, 'gut', true], ['Service Worker fehlt, keine alte Adresse', false, 'gut', false], ['Neuer Weg gestört, alte Adresse da', true, 'fehler', true]]) {
     neu(); o.alt = alt; o.strom = strom; const { p, ctx, bis } = await seite({ sw });
     await p.evaluate(() => RB_MEDIEN.zeigen([{ id: 'V1', name: 'Film.mp4' }])); pruef(n + ': Video spielt', await bis(() => document.querySelector('.med-gross video')?.currentTime > 0.2, null, 15000), await p.evaluate(() => document.querySelector('.med-gross .buehne')?.innerHTML)); await p.click('.med-gross [data-zu]');
+    await p.evaluate(() => RB_MUSIK.starten([{ id: 'K1', name: 'Kaputt.mp3', file: {} }, { id: 'T1', name: 'Lied.mp3', file: {} }], 0)); const kaputt = await bis(() => RB_MUSIK.stand().i === 1); await p.waitForTimeout(400); const wie = graph(/K1\/contentStream/).length; pruef(n + ': defektes Lied wird übersprungen, keine Schleife', kaputt && wie <= 6, wie);
     await p.evaluate(() => RB_MUSIK.starten([{ id: 'T1', name: 'Lied.mp3', file: {} }], 0)); pruef(n + ': Musik spielt', await bis(() => RB_MUSIK.stand().stelle > 0.2, null, 15000), await p.evaluate(() => RB_MUSIK.stand()));
     await ctx.close();
   }
