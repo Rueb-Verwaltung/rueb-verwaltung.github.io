@@ -166,7 +166,9 @@
   const holen = (id, seite, bereich, signal) => abruf(itemUrl(id) + "/contentStream", { bereich, signal, token: vonSeite(seite) });
 
   async function abspielen(e, id, typ) {
-    const r = e.request, seite = e.clientId && await self.clients.get(e.clientId);
+    const r = e.request;
+    // Fehlt die Kennung der Seite, zählt die sichtbare. Fremde Seiten erreichen diesen Service Worker mit <video> und <audio> nie
+    const seite = e.clientId ? await self.clients.get(e.clientId) : (await self.clients.matchAll({ type: "window" })).find((c) => c.visibilityState === "visible");
     // Nur für Video und Ton der eigenen Seiten, nie als Seite, Skript oder Rahmen
     if (!seite || r.mode === "navigate" || !["video", "audio", ""].includes(r.destination)) return leer(403);
     const bereich = r.headers.get("range") || "", res = await holen(id, seite, bereich, r.signal);
