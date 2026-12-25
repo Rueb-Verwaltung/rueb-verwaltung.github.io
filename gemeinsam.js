@@ -4,7 +4,7 @@
    3. Diktieren: Textfelder in Blättern bekommen ein Mikrofon (Spracherkennung des Browsers).
    4. Tastatur: Eingaben in der unteren Leiste rücken über die Bildschirmtastatur (C122).
    5. Hinweisfeld: Fehlt eine Pflichtangabe, steht der Grund im offenen Blatt direkt über den Knöpfen.
-   6. Logo oben links: überall die Taste ins Hauptmenü, die Kopfzeile bleibt beim Scrollen stehen (C213).
+   6. Weg ins Hauptmenü: In den Modulen die ←-Taste oben links, auf der Startseite das Logo; die Kopfzeile bleibt stehen (C213).
    Eingebunden mit <script src="/gemeinsam.js" defer></script>. Kein Zugriff auf Daten. */
 (function () {
   "use strict";
@@ -341,18 +341,15 @@
     window.RB_HINWEIS = zeigen;
   })();
 
-  /* ---------- 6. Logo = Taste ins Hauptmenü (C213) ----------
-     Im Modul ist das Logo ein Link zur Startseite, der kleine Pfeil davor steht im Seitenrand und verschiebt nichts.
-     Auf der Startseite führt es aus KI, Mehr und Suche zurück auf „Heute“ und nach oben. Passwörter: eigenes app.css. */
+  /* ---------- 6. Weg ins Hauptmenü (C213) ----------
+     Im Modul steht oben links die ←-Taste (app.css), wie in Chat und Medien. Hier nur: Kopfzeile bleibt beim Scrollen stehen.
+     Auf der Startseite führt das Logo aus KI, Mehr und Suche zurück auf „Heute“ und nach oben. Passwörter: eigenes app.css. */
   (function () {
     var stil = document.createElement("style"), rand = "calc(env(safe-area-inset-top,0px) + 14px)";
     stil.textContent = ".kopf{position:sticky;top:0;z-index:10;background:var(--grund)}"
       + "html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 56px)}"
       + (istHub ? "main>.kopf{margin-top:calc(-1*" + rand + ");padding-top:" + rand + ";padding-bottom:10px;margin-bottom:8px}" : "")
-      + ".logo-link{position:relative;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
-      + ".logo-link:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}"
-      + "@media (hover:hover){.logo-link:hover{background:var(--flaeche-2,var(--flaeche))}}"
-      + (istHub ? "" : ".logo-link::before{content:\"\";position:absolute;left:3px;top:50%;width:6px;height:6px;margin-top:-4px;border-left:2px solid var(--text-2);border-bottom:2px solid var(--text-2);transform:rotate(45deg)}");
+      + (istHub ? ".logo-link{border-radius:12px;-webkit-tap-highlight-color:transparent}.logo-link:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}@media (hover:hover){.logo-link:hover{background:var(--flaeche)}}" : "");
     document.head.appendChild(stil);
     var logo = document.querySelector(".kopf .logo-link");
     if (!istHub || !logo) return;

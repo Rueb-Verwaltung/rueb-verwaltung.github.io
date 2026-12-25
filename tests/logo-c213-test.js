@@ -1,5 +1,5 @@
 // Start: Testseite auf Port 8780 wie bei ordner-test.js, dann: node tests/logo-c213-test.js
-// C213 Logo oben links führt überall ins Hauptmenü, auch nach dem Scrollen, am Computer und am Handy. Daten erfunden.
+// C213 ←-Taste in den Modulen und Logo auf der Startseite führen ins Hauptmenü, auch nach dem Scrollen, am Computer und am Handy. Daten erfunden.
 const { chromium, devices } = require('playwright');
 const B = process.env.ADRESSE || 'http://localhost:8780/', BILD = process.env.BILDER;
 const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
@@ -43,7 +43,7 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
       const s = await p.evaluate(() => { const l = document.querySelector('.kopf .logo-link').getBoundingClientRect(), t = document.elementFromPoint(l.left + l.width / 2, l.top + l.height / 2); return { y: scrollY, oben: l.top, trifft: !!t?.closest('.logo-link'), grund: getComputedStyle(document.querySelector('.kopf')).backgroundColor }; });
       if (BILD && m.startsWith('kal')) await p.screenshot({ path: `${BILD}/${art}-kalender-gescrollt.png` });
       const k = await klick();
-      pr(`${art} ${m}: Logo steht nach dem Scrollen oben und führt ins Hauptmenü`, s.y > 1000 && s.oben >= 0 && s.oben < 60 && s.trifft && s.grund !== 'rgba(0, 0, 0, 0)' && k.width >= 44 && k.height >= 44 && wo().split('#')[0] === '/', { s, k, wo: wo() });
+      pr(`${art} ${m}: ←-Taste steht nach dem Scrollen oben und führt ins Hauptmenü`, s.y > 1000 && s.oben >= 0 && s.oben < 60 && s.trifft && s.grund !== 'rgba(0, 0, 0, 0)' && k.width >= 44 && k.height >= 44 && wo().split('#')[0] === '/', { s, k, wo: wo() });
       pr(`${art} ${m}: nichts ragt seitlich heraus`, breit <= 0, breit);
     }
     await auf(''); if (BILD) await p.screenshot({ path: `${BILD}/${art}-start.png` });
