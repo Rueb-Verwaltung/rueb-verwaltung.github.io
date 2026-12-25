@@ -179,7 +179,7 @@ const waehle = async (p, feld, id) => { await p.click(`${feld} [data-eg=da]`); a
   pruef('„Trotzdem ergänzen“ verschiebt die Serie, Wiederholung bleibt', A('A3').faellig === tag(8) && A('A3').rhythmus?.einheit === 'jahr' && !dateien().length, A('A3'));
 
   console.log('--- Bearbeiten-Fenster offen, während eine Ergänzung ankommt');
-  neuerStand(); await kalender(p); await p.click('[data-aufgabe="A1"]'); await p.waitForTimeout(400);
+  neuerStand(); await kalender(p); await p.click('[data-aufgabe="A1"]'); await p.click('#la-bearbeiten'); await p.waitForTimeout(400);
   { const h = kopie(W.kal), x = h.aufgaben[0]; x.notiz += `\n${de(tag(0))}: Vom anderen Handy`; x.faellig = tag(21); x.anlagen = [{ art: 'mail', id: 'N3', name: 'Neu.eml' }]; x.ergaenzt = ['fremd']; W.kal = h; W.etag++; }
   await p.fill('#e-titel', 'Stromvertrag neu'); await p.click('#e-sichern'); await p.waitForTimeout(1500);
   a1 = A('A1'); pruef('Sichern überschreibt die Ergänzung nicht', a1.titel === 'Stromvertrag neu' && a1.notiz === `Zähler im Keller\n${de(tag(0))}: Vom anderen Handy` && a1.faellig === tag(21) && a1.anlagen?.[0]?.id === 'N3' && a1.bezug.id === 'ALT1', a1);
