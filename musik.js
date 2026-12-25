@@ -35,7 +35,7 @@
     throw Object.assign(new Error("Ordner fehlt"), { status: 404 });
   }
   async function inhalt(id) {
-    let url = `/items/${encodeURIComponent(id || await wurzel())}/children?$select=id,name,folder,file,audio&$top=200`, alle = [];
+    let url = `/items/${encodeURIComponent(id || await wurzel())}/children?$select=id,name,size,folder,file,audio&$top=200`, alle = [];
     while (url) { const d = await api(url); alle = alle.concat(d.value || []); url = d["@odata.nextLink"]; }
     alle = nachName(alle.filter((x) => !privat(x)));
     return { ordner: alle.filter((x) => x.folder), titel: alle.filter(istTon), fremd: alle.filter(istFremd).length };
@@ -58,18 +58,46 @@
   const mischen = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   const adresse = async (x) => { if (x.url) return x.url; const u = (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]; if (!u) throw new Error("Datei nicht abrufbar"); return u; };
 
+  /* Vorladen (C203): die Tondaten der nächsten 2 Titel, damit es auch bei Funkloch weitergeht. Nur im Arbeitsspeicher.
+     Erst wenn der laufende Titel genug Vorsprung hat, und immer nur einer nach dem anderen. Klappt es nicht,
+     bleibt es still und der Titel spielt wie sonst direkt von OneDrive (S.vorab holt dafür weiter die Adresse). */
+  const VORAUS = 2, MAX = 20 * 1024 * 1024, vorrat = new Map(), pech = new WeakMap();   // Titel → { url, a }; url leer = lädt noch
+  const TYP = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" };
+  const naechste = () => S.reihe.slice(S.i + 1, S.i + 1 + VORAUS);
+  function verwerfen(x) { const v = vorrat.get(x); if (!v) return; vorrat.delete(x); v.a.abort(); if (v.url) URL.revokeObjectURL(v.url); }
+  const abbrechen = () => { for (const [x, v] of vorrat) if (!v.url) verwerfen(x); };
+  const aufraeumen = () => { const gut = [jetzt(), ...naechste()]; for (const x of [...vorrat.keys()]) if (!gut.includes(x)) verwerfen(x); };
+  function genugVorsprung() {
+    if (S.quelle?.blob) return true;
+    for (let k = 0; k < ton.buffered.length; k++) if (ton.buffered.start(k) <= ton.currentTime + 0.5 && ton.buffered.end(k) >= Math.min(ton.currentTime + 30, ton.duration - 0.5)) return true;
+    return false;
+  }
+  async function vorladen() {
+    if (S.laedt || !S.quelle?.lief || [...vorrat.values()].some((v) => !v.url) || !genugVorsprung()) return;
+    const x = naechste().find((y) => !vorrat.has(y) && !y.url && !privat(y) && !(y.size > MAX) && !(Date.now() - pech.get(y) < 5 * 60e3)); if (!x) return;
+    const v = { url: "", a: new AbortController() }; vorrat.set(x, v);
+    try {
+      const res = await fetch(await adresse(x), { signal: v.a.signal, credentials: "omit" }); if (!res.ok) throw new Error();
+      const l = res.body.getReader(), teile = []; let da = 0;
+      for (;;) { const { done, value } = await l.read(); if (done) break; teile.push(value); if ((da += value.length) > MAX) { l.cancel().catch(() => {}); throw new Error(); } }
+      if (vorrat.get(x) !== v) return;
+      v.url = URL.createObjectURL(new Blob(teile, { type: TYP[x.name.split(".").pop().toLowerCase()] || "" })); vorladen();
+    } catch { if (vorrat.get(x) === v) { vorrat.delete(x); pech.set(x, Date.now()); } }
+  }
+
   // ab > 0: angefangenen Titel mit neuer Adresse an dieser Stelle fortsetzen
   async function spiele(i, ab = 0) {
     if (i < 0 || i >= S.reihe.length) return;
     const lauf = ++S.lauf; S.i = i; S.meldung = ""; S.stelle = S.ab = ab; S.halt = false; S.laedt = true; const x = jetzt();
     if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
-    zeigen();
+    zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(); const blob = !!url;
     try {
-      let url, seit = Date.now();
-      if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
+      if (!blob) abbrechen();   // der gewünschte Titel hat die Leitung für sich
+      if (blob) { /* liegt schon da */ }
+      else if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
       else { ton.pause(); url = await adresse(x); }
       if (lauf !== S.lauf) return;
-      S.vorab = null; S.quelle = { x, seit }; ton.src = url;
+      S.vorab = null; S.quelle = { x, seit, blob }; ton.src = url; aufraeumen();
       const los = S.halt ? null : ton.play(); coverHolen(x, url);
       await los; if (lauf !== S.lauf) return;
       S.fehler = 0; S.quelle.lief = !!los;
@@ -77,6 +105,7 @@
       if (lauf !== S.lauf) return;
       if (e.name === "AbortError") { /* beim Laden angehalten: ▶ macht weiter */ }
       else if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
+      else if (blob) { verwerfen(x); pech.set(x, Date.now()); return spiele(i, ab); }   // Vorgeladenes taugt nicht: direkt abspielen
       else if (e.offline || e.status || e.message === "Nicht angemeldet") S.meldung = e.offline ? "Keine Verbindung – Musik gibt es nur online." : e.message;
       else if (ab || S.halt) S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen.";   // der Titel lief schon: nie überspringen
       else {
@@ -98,7 +127,7 @@
     S.zufall = !S.zufall; S.vorab = null; const x = jetzt();
     if (S.zufall) { S.reihe = [x, ...mischen(S.reihe.filter((y) => y !== x))]; S.i = 0; }
     else { nachName(S.reihe); S.i = S.reihe.indexOf(x); }
-    zeigen();
+    aufraeumen(); zeigen();
   }
   // Pause von innen (Knopf, Mikrofon, Video); auch ein noch ladender Titel startet dann nicht
   function anhalten() { S.halt = true; ton.pause(); }
@@ -106,7 +135,7 @@
   async function weiter() {
     const x = jetzt(); if (!x) return;
     const ab = S.ab || S.stelle;
-    if (S.quelle?.x !== x || ton.error || (!x.url && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
+    if (S.quelle?.x !== x || ton.error || (!x.url && !S.quelle.blob && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
     const lauf = S.lauf; S.halt = false; S.meldung = "";
     try { await ton.play(); if (S.quelle) S.quelle.lief = true; }
     catch (e) {
@@ -121,7 +150,7 @@
   function springen(s) { S.stelle = s; if (S.ab || ton.error) S.ab = s; else ton.currentTime = s; }
   function stopp() {
     S.lauf++; S.abruf?.abort(); ton.pause(); ton.removeAttribute("src"); ton.load();
-    Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); zeigen();
+    Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); aufraeumen(); zeigen();
   }
 
   ton.addEventListener("ended", () => { if (S.i + 1 < S.reihe.length) vor(); else zeigen(); });
@@ -130,10 +159,10 @@
   const merken = () => { if (!S.ab && !S.laedt && !ton.error && S.quelle?.x === jetzt()) S.stelle = ton.currentTime; };
   ton.addEventListener("seeking", merken);
   ton.addEventListener("timeupdate", () => {
-    merken(); fortschritt();
+    merken(); fortschritt(); vorladen();
     // Nächsten Titel rechtzeitig holen, damit es auch bei gesperrtem Bildschirm weitergeht
     const n = S.reihe[S.i + 1];
-    if (n && ton.duration - ton.currentTime < 30 && S.vorab?.id !== n.id) {
+    if (n && !vorrat.get(n)?.url && ton.duration - ton.currentTime < 30 && S.vorab?.id !== n.id) {
       const v = (S.vorab = { id: n.id, seit: 0, url: "" });
       adresse(n).then((url) => { v.url = url; v.seit = Date.now(); }, () => { if (S.vorab === v) S.vorab = null; });
     }
@@ -141,9 +170,11 @@
   // Abbruch mitten im Titel (Adresse abgelaufen, Verbindung weg): neue Adresse, gleiche Stelle. Beim Start meldet spiele() den Fehler.
   ton.addEventListener("error", () => {
     if (S.laedt || !S.quelle?.lief || S.quelle.x !== jetzt()) return;
+    if (S.quelle.blob) { const x = jetzt(); verwerfen(x); pech.set(x, Date.now()); }
     if (!ton.paused && Date.now() - S.erneuert > 60e3) { S.erneuert = Date.now(); spiele(S.i, S.stelle); return; }
     S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen."; zeigen();
   });
+  ton.addEventListener("waiting", () => { if (!S.quelle?.blob) abbrechen(); });   // laufender Titel stockt: Leitung frei machen
   window.RB_MEDIEN?.anmelden({ el: ton, halt: anhalten });
   navigator.audioSession?.addEventListener?.("statechange", () => zeigen());
 
@@ -358,5 +389,5 @@
   }
   const ausAdresse = () => { if (location.hash === "#musik") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
-  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall }) };
+  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: [...vorrat].filter(([, v]) => v.url).map(([x]) => x.name) }) };
 })();

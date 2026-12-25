@@ -163,14 +163,14 @@
   }
 
   /* ---------- Betrachter (Fotos, Videos, einzelne Tondateien) ---------- */
-  let B = null;   // { el, liste, i, mehr, sichern, urls, stand, abmelden }
+  let B = null;   // { el, liste, i, mehr, sichern, urls, stand, bilder, abmelden }
   function zeigen(liste, i = 0, { mehr } = {}) {
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), abmelden: null, stufe: 1, breite: 0 };
+    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0 };
     el.addEventListener("close", beendet);   // auch über die Zurück-Geste (gemeinsam.js)
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
@@ -184,7 +184,7 @@
     gesten(el, el.querySelector(".buehne"));
     el.showModal(); malen();
   }
-  function beendet() { if (!B) return; const b = B; raeumen(); B = null; b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
+  function beendet() { if (!B) return; const b = B; raeumen(); B = null; bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
   function schliessen() { if (!B) return; B.el.close(); beendet(); }
   // Foto stufenlos vergrößern (Knopf, Doppeltipp, zwei Finger), z. B. um ein abfotografiertes Schreiben zu lesen.
   // (mx, my) ist die Stelle, die unter dem Finger stehen bleibt.
@@ -239,8 +239,8 @@
     window.RB_MUSIK?.sitzung?.();   // Sperrbildschirm wieder der Musik geben
   }
   async function malen() {
-    raeumen(); zoom(1);
-    const b = B, i = b.i, x = b.liste[i], q = (s) => b.el.querySelector(s), buehne = q(".buehne");
+    raeumen(); zoom(1); bilderRaeumen(B, B.liste.slice(Math.max(0, B.i - 1), B.i + 1 + VORAUS), B.liste[B.i]);
+    const b = B, i = b.i, x = b.liste[i]; b.gezeigt = false; const q = (s) => b.el.querySelector(s), buehne = q(".buehne");
     const aktuell = () => B === b && b.i === i;
     // Anhänge lassen sich bei unbekanntem Format herunterladen; Dateien aus OneDrive dort öffnen
     const hinweis = (t) => {
@@ -254,15 +254,37 @@
     q("[data-vor]").disabled = i === 0; q("[data-nach]").disabled = i === b.liste.length - 1; q(".tasten").hidden = b.liste.length < 2;
     buehne.innerHTML = `<p class="hinweis">Wird geladen …</p>`; knoepfe();
     // Nächste Seite nachladen; die Liste gehört dem Aufrufer und wächst mit
-    if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
+    if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) vorladen(b); if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
     try {
       if (!x.id && x.finden) { x.id = await x.finden(); if (!aktuell()) return; }
       await (istBild(x) ? foto : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
     } catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.status === 404 ? "Datei nicht gefunden – evtl. verschoben oder gelöscht." : e.message); }
   }
+  /* Vorladen (C203): die nächsten 5 Fotos und das vorherige, in der verkleinerten Fassung der Großansicht, einzeln
+     nacheinander und erst, wenn das angezeigte da ist. Nur im Arbeitsspeicher; Videos, GIFs und Anhänge nie. */
+  const VORAUS = 5;
+  const gross = async (x) => (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url;
+  // Alles außerhalb von „behalten“ verwerfen, ebenso noch Ladendes, das gerade nicht gebraucht wird
+  function bilderRaeumen(b, behalten, jetzt) { for (const [x, v] of b.bilder) if (!behalten.includes(x) || (!v.da && x !== jetzt)) { b.bilder.delete(x); v.weg = true; if (!v.da) v.img.removeAttribute("src"); v.ende(false); } }
+  async function vorladen(b) {
+    if (B !== b || !b.gezeigt || [...b.bilder.values()].some((v) => !v.da)) return;
+    const i = b.i, x = [...b.liste.slice(i + 1, i + 1 + VORAUS), ...b.liste.slice(Math.max(0, i - 1), i)].find((y) => y.id && !b.pech?.has(y) && istBild(y) && !/\.gif$/i.test(y.name) && !privat(y) && !b.bilder.has(y)); if (!x) return;
+    const v = { img: new Image(), da: false, weg: false }; v.fertig = new Promise((f) => { v.ende = f; }); b.bilder.set(x, v);
+    try {
+      const url = await gross(x); if (v.weg) return;
+      v.img.alt = datumText(x) || x.name; v.img.onload = () => v.ende(true); v.img.onerror = () => v.ende(false); v.img.src = url;
+      v.da = await v.fertig;
+    } catch {}
+    if (v.weg) return;
+    if (!v.da) { b.bilder.delete(x); (b.pech ||= new Set()).add(x); v.ende(false); }
+    vorladen(b);
+  }
   async function foto(x, buehne, aktuell, hinweis) {
     // GIF im Original, damit es sich bewegt; sonst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
-    const quellen = !x.id || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [async () => (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url];
+    const quellen = !x.id || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [() => gross(x)];
+    const b = B, v = b.bilder.get(x);
+    if (v && await v.fertig) { if (aktuell()) { buehne.replaceChildren(v.img); b.gezeigt = true; vorladen(b); } return; }
+    if (!aktuell()) return;
     if (x.id) quellen.push(async () => vorschau(x, "large"), () => adresse(x));
     for (const hole of quellen) {
       let url = ""; try { url = await hole(); } catch (e) { if (e.offline || !x.id || hole === quellen[quellen.length - 1]) throw e; }
@@ -271,7 +293,11 @@
       const img = new Image(); img.alt = datumText(x) || x.name; img.src = url;
       const ok = await new Promise((f) => { img.onload = () => f(true); img.onerror = () => f(false); });
       if (!aktuell()) return;
-      if (ok) { buehne.replaceChildren(img); return; }
+      if (ok) {
+        buehne.replaceChildren(img); b.gezeigt = true;
+        if (x.id && !/\.gif$/i.test(x.name)) b.bilder.set(x, { img, da: true, ende() {}, fertig: Promise.resolve(true) });   // für den Weg zurück
+        vorladen(b); return;
+      }
     }
     hinweis(!x.id ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
   }

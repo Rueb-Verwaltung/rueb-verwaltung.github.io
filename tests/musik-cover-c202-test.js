@@ -17,7 +17,7 @@ const TON = H.ton(120), mit = (t) => Buffer.concat([t, TON]);
     T5: { name: '05 Kaputt.mp3', inhalt: mit(Buffer.concat([Buffer.from([73, 68, 51, 3, 0, 0]), H.sync(400), Buffer.from('APIC'), H.be(2 ** 31 - 5), Buffer.alloc(392, 0xff)])) },
     T6: { name: '06 Kaputtes Bild.mp3', inhalt: mit(H.tag(3, [H.rahmen(3, 'APIC', H.apic(Buffer.concat([rot.subarray(0, 12), Buffer.alloc(300, 7)])))])) },
     T7: { name: '07 Ein sehr langer Titel, der im Player abgeschnitten und in der Großansicht auf zwei Zeilen steht.mp3', inhalt: mit(H.tag(3, [T(3, 'kein Bild')])) },
-    T8: { name: '08 Großer Kopf.mp3', inhalt: mit(H.tag(3, [H.rahmen(3, 'APIC', H.apic(gelb, { mime: 'image/png' }))], { rand: 600000 })) },
+    T8: { name: '08 Großer Kopf.mp3', groesse: 30e6, inhalt: mit(H.tag(3, [H.rahmen(3, 'APIC', H.apic(gelb, { mime: 'image/png' }))], { rand: 600000 })) },
   });
   const start = async () => { await p.goto('about:blank'); await p.goto('http://localhost:8780/'); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = '#musik'; }); await p.waitForSelector('[data-titel="T1"]'); };
   await H.anmelden(p); await start();

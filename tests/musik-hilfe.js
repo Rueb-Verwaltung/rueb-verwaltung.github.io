@@ -1,4 +1,4 @@
-// C202: Gemeinsames für musik-cover-c202-test.js und pause-c202-test.js. Bilder und Töne entstehen hier selbst (braucht ffmpeg), nichts davon ist echt.
+// C202/C203: Gemeinsames für musik-cover-c202-, pause-c202- und vorladen-c203-test.js. Bilder und Töne entstehen hier selbst (braucht ffmpeg), nichts davon ist echt.
 const { execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'musik-'));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -20,17 +20,18 @@ const tag = (v, teile, { flags = 0, rand = 200, erweitert = null } = {}) => { le
 /* ---------- Nachgestelltes OneDrive ----------
    Download-Server wie SharePoint: eigene Herkunft, CORS nur für einfache Abrufe, keine Vorabfrage, Adressen laufen ab. */
 async function onedrive(ctx, dateien) {
-  const o = { links: 0, gueltigAb: 0, anfragen: [], gesendet: {}, langsam: {}, hoechstens: {}, dateien, schreib: [], offline: false };
+  const o = { links: 0, gueltigAb: 0, anfragen: [], gesendet: {}, langsam: {}, hoechstens: {}, dateien, schreib: [], offline: false, netzWeg: false };
   const srv = http.createServer(async (q, a) => {
     const u = new URL(q.url, 'http://x'), id = u.pathname.slice(1), d = dateien[id];
     o.anfragen.push({ id, art: q.method, auth: q.headers.authorization, range: q.headers.range, wofuer: q.headers['sec-fetch-dest'] });
+    if (o.netzWeg) return a.destroy();
     if (q.method !== 'GET') { a.writeHead(405); return a.end(); }
     const kopf = { 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-type': d?.typ || 'audio/mpeg' };
     if (!d || +u.searchParams.get('n') < o.gueltigAb) { a.writeHead(401, kopf); return a.end(); }
     if (o.langsam[id]) await new Promise((r) => setTimeout(r, o.langsam[id]));
     const g = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), von = g ? +g[1] : 0, bis = g && g[2] ? Math.min(+g[2], d.inhalt.length - 1) : d.inhalt.length - 1;
     a.writeHead(g ? 206 : 200, { ...kopf, 'content-length': bis - von + 1, ...(g ? { 'content-range': `bytes ${von}-${bis}/${d.inhalt.length}` } : {}) });
-    const cover = q.headers['sec-fetch-dest'] === 'empty'; let p = von, offen = true; a.on('close', () => { offen = false; });
+    const cover = q.headers['sec-fetch-dest'] === 'empty' && !o.schnell; let p = von, offen = true; a.on('close', () => { offen = false; });
     while (offen && p <= bis) {
       if (!cover && o.hoechstens[id] && p >= o.hoechstens[id]) { a.destroy(); return; }   // Verbindung reißt mitten im Titel ab
       const s = d.inhalt.subarray(p, Math.min(bis + 1, p + 16384)); a.write(s); p += s.length; if (cover) { o.gesendet[id] = p; await new Promise((r) => setTimeout(r, 4)); } else if (o.hoechstens[id]) await new Promise((r) => setTimeout(r, 20));
@@ -44,7 +45,7 @@ async function onedrive(ctx, dateien) {
     const json = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
     if (u.includes('/root:/Musik?')) return json({ id: 'M' });
     if (u.includes('/items/root/children')) return json({ value: [{ id: 'M', name: 'Alles', folder: { childCount: 9 } }] });
-    if (u.includes('/items/M/children')) return json({ value: Object.entries(dateien).map(([id, d]) => ({ id, name: d.name, file: {}, ...(d.audio ? { audio: d.audio } : {}) })) });
+    if (u.includes('/items/M/children')) return json({ value: Object.entries(dateien).map(([id, d]) => ({ id, name: d.name, size: d.groesse ?? d.inhalt.length, file: {}, ...(d.audio ? { audio: d.audio } : {}) })) });
     const t = u.match(/\/items\/([A-Z]+\d+)$/); if (t) return json({ id: t[1], '@microsoft.graph.downloadUrl': `${basis}/${t[1]}?n=${++o.links}` });
     return json({}, 404);
   });
