@@ -333,7 +333,7 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       .chat-mehr { align-self: center; }
       .chat-treffer { display: block; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); text-align: left; }
       .chat-treffer small { display: block; font-size: 13px; color: var(--text-2); }
-      .chat-treffer mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: inherit; border-radius: 3px; }
+      .chat-treffer mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: var(--text); border-radius: 3px; }
       .chat-meldung { max-width: 720px; width: 100%; margin: 0 auto; padding: 6px 14px; font-size: 13.5px; color: var(--text-2); }
       .chat-meldung:empty { display: none; }
       .chat-meldung.fehler { color: var(--marke); }
