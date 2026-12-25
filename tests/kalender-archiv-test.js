@@ -36,7 +36,7 @@ const { chromium, devices } = require('playwright');
   const a = kal.aufgaben.find((x) => x.titel === 'Fenstergriffe tauschen');
   pruef('Anleitung gespeichert', a && a.anleitung === '1. Griffe im Baumarkt\n2. Schraubendreher im Keller', a);
   pruef('Zeile zeigt Chip „Anleitung“', /Anleitung/.test(await p.innerText('main')));
-  await p.click(`[data-aufgabe="${a.id}"]`); await p.waitForTimeout(400);
+  await p.click(`[data-aufgabe="${a.id}"]`); await p.waitForTimeout(400); await p.click('#la-bearbeiten');
   pruef('Blatt: Anleitung aufgeklappt, Knopf heißt Archivieren', await p.$eval('#e-anleitung-feld', (d) => d.open) && (await p.innerText('#e-loeschen')) === 'Archivieren');
   await p.click('dialog[open] button[data-zu], #eform [type=submit]'); await p.waitForTimeout(800);
 
