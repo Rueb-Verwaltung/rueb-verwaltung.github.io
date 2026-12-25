@@ -63,8 +63,9 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   pruef('Kalender: Video-Unterlage spielt in der App', await laeuft(p, 'video') && await p.getAttribute('.med-gross [data-od]', 'href') === 'https://od.test/KV'); await bild(p, 'kalender');
   await p.click('.med-gross [data-zu]'); await p.waitForTimeout(400); pruef('Kalender: Aufgabe bleibt offen', await p.isVisible('#e-bezug'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.click('[data-aufgabe="a2"]'); await da(p, '#e-bezug');
-  const [neu] = await Promise.all([p.context().waitForEvent('page'), p.click('#e-bezug')]); await neu.waitForURL('https://od.test/KP', { timeout: 5000 }).catch(() => {});
-  pruef('Kalender: PDF wie bisher in OneDrive', neu.url() === 'https://od.test/KP', neu.url()); await p.context().close();
+  await p.click('#e-bezug'); await p.waitForSelector('dialog.anz');   // seit C207 in der App, OneDrive als Ausweg
+  const [neu] = await Promise.all([p.context().waitForEvent('page'), p.click('.anz-od')]); await neu.waitForURL('https://od.test/KP', { timeout: 5000 }).catch(() => {});
+  pruef('Kalender: PDF über den Knopf in OneDrive', neu.url() === 'https://od.test/KP', neu.url()); await p.context().close();
   // Familie: Fotos der Mängel
   p = await seite('familie/#haus'); await da(p, 'main a[data-foto]'); await p.click('main a[data-foto]');
   pruef('Familie: Mangel-Foto in der App, 2 zum Durchwischen', await da(p, '.med-gross img') && (await p.innerText('.med-gross .leiste')).includes('(1/2)') && geholt.some((u) => /Fotos\/2026-12-02 aa\.jpg/.test(u)));

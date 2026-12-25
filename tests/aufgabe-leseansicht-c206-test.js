@@ -83,8 +83,9 @@ const stand = () => ({ version: 1, zukunft: 7, export: null, bereiche: [], archi
   pruef('Zurück schließt nur das Video, Aufgabe bleibt offen', await p.locator('.med-gross').count() === 0 && await p.isVisible('#laform'));
   await p.click('[data-bezug="2"]'); pruef('Ton spielt in der App', await laeuft(p, 'audio')); await p.click('.med-gross [data-zu]'); await p.waitForTimeout(400);
   for (const [i, name, ziel] of [[3, 'PDF', 'https://od.test/P1'], [4, 'Abgelegte Mail', 'https://od.test/E1'], [5, 'Alter Eintrag nur mit Link', 'https://outlook.test/mail/1'], [13, 'Letzte Unterlage', 'https://od.test/D7']]) {
-    const [f] = await Promise.all([p.context().waitForEvent('page'), p.click(`[data-bezug="${i}"]`)]); await f.waitForURL(ziel, { timeout: 5000 }).catch(() => {});
-    pruef(`${name} öffnet ${new URL(ziel).host}`, f.url() === ziel, f.url()); await f.close();
+    const app = i !== 5; if (app) { await p.click(`[data-bezug="${i}"]`); await p.waitForSelector('dialog.anz'); }   // seit C207 in der App, OneDrive als Ausweg
+    const [f] = await Promise.all([p.context().waitForEvent('page'), p.click(app ? '.anz-od' : `[data-bezug="${i}"]`)]); await f.waitForURL(ziel, { timeout: 5000 }).catch(() => {});
+    pruef(`${name} öffnet ${new URL(ziel).host}`, f.url() === ziel, f.url()); await f.close(); if (app) { await p.click('.anz-zu'); await p.waitForTimeout(400); }
   }
   pruef('Knopf heißt bei altem Eintrag „In Outlook öffnen“', (await p.innerText('[data-bezug="5"]')) === 'In Outlook öffnen');
 

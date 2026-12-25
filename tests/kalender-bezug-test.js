@@ -38,10 +38,11 @@ const { chromium, devices } = require('playwright');
   await p.click(`[data-aufgabe="${a.id}"]`); await p.waitForTimeout(600);
   const dt = await p.innerText('dialog[open]');
   pruef('Blatt zeigt Unterlage mit Ordner', /Unterlage · Datei/.test(dt) && /Steuerbescheid/.test(dt) && /in Steuer\/2025/.test(dt), dt);
-  const [neu] = await Promise.all([ctx.waitForEvent('page'), p.click('#e-bezug')]);
+  await p.click('#e-bezug'); await p.waitForSelector('dialog.anz'); 
+  const [neu] = await Promise.all([ctx.waitForEvent('page'), p.click('.anz-od')]);   // seit C207 in der App, OneDrive als Ausweg
   await neu.waitForLoadState().catch(() => {}); await p.waitForTimeout(800);
   pruef('Öffnen holt webUrl und öffnet die Datei', geholt.length === 1 && /onedrive\.test\/D1/.test(neu.url()), [geholt, neu.url()]);
-  await neu.close();
+  await neu.close(); await p.click('.anz-zu'); await p.waitForTimeout(400);
   // Sichern erhält den Bezug
   await p.click('#la-bearbeiten'); await p.fill('#e-titel', 'Bescheid prüfen und Einspruch erwägen'); await p.click('dialog[open] button[type=submit]'); await p.waitForTimeout(1500);
   const a2 = kal.aufgaben.find((x) => x.id === a.id);
