@@ -2,6 +2,7 @@
 // Bilder und Dateien entstehen hier selbst (braucht ffmpeg), nichts davon ist echt. Das Teilen-Menü des iPhones ist nachgestellt, Safari selbst prüft das nicht.
 // Start: Testserver auf 8780, dann node tests/original-c205-test.js (SHOT=pfad.png speichert Bilder)
 const { chromium, devices } = require('playwright'), fs = require('fs'), path = require('path'), http = require('http'), H = require('./musik-hilfe.js');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const klein = H.farbe('klein.jpg', 'gray', '1024x768'), gross = H.farbe('gross.jpg', 'orange', '4032x3024'), kachel = H.farbe('k.jpg', 'green', '480x360');
 const clip = fs.readFileSync(path.join(__dirname, 'medien-clip.webm'));
 const ORIG = () => document.querySelector('.med-gross .buehne img')?.naturalWidth === 4032, MARKE = (t) => { const m = document.querySelector('.med-gross .marke'); return m && (t ? !m.hidden && m.textContent === t : m.hidden); };

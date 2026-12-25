@@ -43,7 +43,8 @@
     await window.ORDNER?.klaeren(await AUTH.token());
     const meta = await api(`${dateiUrl()}?$select=id,eTag,@microsoft.graph.downloadUrl`);
     if (!meta) return { reg: { format: "rueb-excel-register", version: 1, stand: "", dateien: {} }, etag: null };
-    const reg = await (await fetch(meta["@microsoft.graph.downloadUrl"])).json();
+    const res = await window.RB_LADEN.datei(meta); if (!res.ok) throw new Error(`Register laden: ${res.status}`);
+    const reg = await res.json();
     return { reg, etag: meta.eTag };
   }
   async function speichern(reg, etag) {

@@ -1,6 +1,7 @@
 // C157: Abgehakte Aufgaben mit Aufgabenblatt (PDF) und allen Unterlagen im OneDrive ablegen (Graph nachgestellt, erfundene Daten)
 // Start: Testserver auf 8780, dann: node tests/aufgaben-ablage-c157-test.js (AUSGABE=Ordner speichert PDF und Bilder)
 const { chromium, devices } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const fs = require('fs');
 (async () => {
   const b = await chromium.launch(); let ok = true;

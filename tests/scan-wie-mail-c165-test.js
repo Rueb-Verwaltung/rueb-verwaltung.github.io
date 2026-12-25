@@ -1,6 +1,7 @@
 // C165: Alles aus dem Scan-Ordner öffnet sich wie eine Mail – Name, Absender, Datum, darunter das ganze Dokument zum Durchscrollen; Office und HEIC über OneDrive.
 // Start: Testserver auf 8780, dann: node tests/scan-wie-mail-c165-test.js
 const { chromium, devices } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 function pdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null,
@@ -68,7 +69,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   pruef('Bis zur letzten Seite, Name und Tasten bleiben stehen', await p.innerText('.az-seite') === 'Seite 5 von 5' && await p.isVisible('.az-kopf b') && await p.isVisible('#az-aktion') && await p.evaluate(() => document.querySelector('.az-vorspann').getBoundingClientRect().bottom < 0));
   await p.click('[data-az=groesser]'); await p.waitForTimeout(400); const m2 = await mass(); pruef('Vergrößern: breiter und seitlich verschiebbar', m2.blatt > m1.blatt * 1.4 && m2.quer > 100, m2); await zu();
   await auf('B1', 'img.az-blatt'); await foto('c165-bild'); const m3 = await mass(); pruef('Hohes Bild in voller Breite, scrollbar', m3.weit > 400 && m3.blatt === m3.b, m3); await zu();
-  await auf('H1', 'img.az-blatt'); pruef('Bildformat ohne Browser-Unterstützung (HEIC): Bild von OneDrive', await p.$eval('.mit-aktion img.az-blatt', (i) => i.src === 'https://dl.test/klein' && i.naturalWidth > 0)); await zu();
+  await auf('H1', 'img.az-blatt'); pruef('Bildformat ohne Browser-Unterstützung (HEIC): Bild von OneDrive', await p.$eval('.mit-aktion img.az-blatt', (i) => /^blob:/.test(i.src) && i.naturalWidth > 0)); await zu();
   await auf('W1', '.az-blatt canvas'); pruef('Word: als PDF mit allen Seiten', await p.locator('.az-blatt').count() === 4); await zu();
   await auf('W2', 'img.az-blatt'); pruef('Umwandlung scheitert: erste Seite als Bild und Hinweis', /Nur die erste Seite/.test(await p.innerText('.az-flaeche')) && await p.getAttribute('.az-info a', 'href') === 'https://o.test/W2'); await zu();
   await auf('Z1', '.az-inhalt > a.knopf'); pruef('Nicht darstellbar: Ausweg OneDrive', /nicht anzeigen/.test(await p.innerText('.az-flaeche')) && await p.isVisible('.az-vorspann')); await zu();

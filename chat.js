@@ -69,10 +69,8 @@
     return meta ? inhaltLesen(meta, monat) : null;
   }
   async function inhaltLesen(meta, monat) {
-    const adr = meta["@microsoft.graph.downloadUrl"];
-    let daten;
-    if (adr) { const r = await fetch(adr, { cache: "no-store" }); if (!r.ok) throw new Error(`Chat ${monat} konnte nicht geladen werden (${r.status})`); daten = await r.json(); }
-    else daten = await ruf(`${LAUFWERK}/items/${encodeURIComponent(meta.id)}/content`);
+    const r = await window.RB_LADEN.datei(meta); if (!r.ok) throw new Error(`Chat ${monat} konnte nicht geladen werden (${r.status})`);
+    const daten = await r.json();
     if (daten?.format !== "rueb-chat" || !Array.isArray(daten.nachrichten)) throw new Error(`Die Chat-Datei ${monat} ist beschädigt. Es wurde nichts überschrieben.`);
     return { etag: meta.eTag, daten };
   }
@@ -142,13 +140,19 @@
     } else {
       const s = await ruf(`${ziel}:/createUploadSession`, { method: "POST", schreiben: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "fail" } }) });
       if (!s?.uploadUrl) throw new Error("Der Chat-Ordner im OneDrive wurde nicht gefunden.");
-      for (let ab = 0; ab < w.datei.size; ab += STUECK) {
+      teile: for (let ab = 0; ab < w.datei.size; ab += STUECK) {
         const bis = Math.min(ab + STUECK, w.datei.size);
         for (let versuch = 1; ; versuch++) {
           // Die Adresse ist selbst der Schlüssel, eine Anmeldung darf hier nicht mitgeschickt werden
           let res = null, f = null;
           try { res = await fetch(s.uploadUrl, { method: "PUT", body: w.datei.slice(ab, bis), headers: { "Content-Range": `bytes ${ab}-${bis - 1}/${w.datei.size}` } }); } catch (e) { f = e; }
           if (res?.ok) break;
+          // C208: Nimmt OneDrive die Teilstück-Adresse gar nicht an, geht die Datei in einem Stück mit Anmeldung
+          if (!ab && (res ? [401, 403].includes(res.status) : versuch >= 4 && navigator.onLine !== false)) {
+            const g = await window.RB_LADEN.ganzHochladen(`${ziel}:/content?@microsoft.graph.conflictBehavior=fail`, w.datei, { token: schreibToken });
+            if (!g.ok) throw new Error(`Hochladen abgebrochen (${g.status}). Bitte noch einmal senden.`);
+            fortschritt(1); break teile;
+          }
           if (res && res.status < 500 && res.status !== 429) throw new Error(`Hochladen abgebrochen (${res.status}). Bitte noch einmal senden.`);
           if (versuch >= 4) throw f || new Error(`Hochladen abgebrochen (${res.status}). Bitte noch einmal senden.`);
           await new Promise((r) => setTimeout(r, 700 * versuch));
@@ -158,15 +162,19 @@
     }
     return { art: w.art, datei: name, breite: w.breite, hoehe: w.hoehe };
   }
-  // OneDrive-Eintrag mit kurzlebigen Adressen, nur im Arbeitsspeicher
-  const eintraege = new Map(), FRISCH = 40 * 60000;
+  // OneDrive-Eintrag mit Vorschaubild, nur im Arbeitsspeicher. Das Bild kommt mit Anmeldung (C208), die alten Adressen sind der Rückfall
+  const eintraege = new Map(), FRISCH = 40 * 60000, BILDER_MAX = 80;
+  const bildWeg = (pfad) => { const x = eintraege.get(pfad); eintraege.delete(pfad); if (/^blob:/.test(x?.bild)) URL.revokeObjectURL(x.bild); };
   const frisch = (pfad) => { const x = eintraege.get(pfad); return x && Date.now() - x.zeit < FRISCH ? x : null; };
   async function eintrag(pfad) {
     const da = frisch(pfad); if (da) return da;
     const m = await ruf(`${url(`${MEDIEN}/${pfad}`)}?$expand=thumbnails`);
     if (!m) throw new Error("Datei nicht gefunden – evtl. verschoben oder gelöscht.");
     // GIF im Original, damit es sich bewegt; sonst Microsofts Vorschaubild (kleiner, zeigt auch HEIC)
-    const klein = m.thumbnails?.[0]?.large?.url || "", x = { id: m.id, zeit: Date.now(), bild: /\.gif$/i.test(pfad) ? m["@microsoft.graph.downloadUrl"] : klein || (/\.(jpe?g|png|webp)$/i.test(pfad) ? m["@microsoft.graph.downloadUrl"] : "") };
+    const L = window.RB_LADEN, gif = /\.gif$/i.test(pfad), alt = m["@microsoft.graph.downloadUrl"] || "", ganz = async () => L.lesen(await L.datei(m), { max: 40 * MB });
+    const b = await (gif ? ganz() : L.bild(m.id, "large").catch((e) => { if (netzweg(e) && navigator.onLine === false) throw e; return m.thumbnails?.[0]?.large?.url || !/\.(jpe?g|png|webp)$/i.test(pfad) ? null : ganz(); })).catch(() => null);
+    const x = { id: m.id, zeit: Date.now(), bild: b ? URL.createObjectURL(b) : gif ? alt : m.thumbnails?.[0]?.large?.url || (/\.(jpe?g|png|webp)$/i.test(pfad) ? alt : "") };
+    bildWeg(pfad); for (const p of eintraege.keys()) { if (eintraege.size < BILDER_MAX) break; bildWeg(p); }
     if (x.bild) eintraege.set(pfad, x);   // Vorschau entsteht erst kurz nach dem Hochladen: sonst beim nächsten Mal neu fragen
     return x;
   }
@@ -425,7 +433,7 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
       if (!adr || b.querySelector("img")) return;
       const img = new Image(); img.alt = "";
       img.onload = () => b.querySelector(".ohne")?.replaceWith(img);
-      img.onerror = () => eintraege.delete(b.dataset.pfad);   // Adresse abgelaufen: beim nächsten Zeichnen neu holen
+      img.onerror = () => bildWeg(b.dataset.pfad);   // Adresse abgelaufen: beim nächsten Zeichnen neu holen
       img.src = adr;
     }
     // Vorschaubilder erst laden, wenn sie in die Nähe des sichtbaren Bereichs kommen (spart Datenvolumen)

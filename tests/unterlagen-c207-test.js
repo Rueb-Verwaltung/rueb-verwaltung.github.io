@@ -2,6 +2,7 @@
 // Start: Testserver auf 8780 (siehe datenerhalt-test.js), dann: node tests/unterlagen-c207-test.js
 // Bilder: SHOT=/pfad/bild.png. Graph nachgestellt, alle Namen, Mails und Adressen erfunden.
 const { chromium } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const zlib = require('zlib');
 const b64 = (b) => Buffer.from(b).toString('base64').replace(/.{76}/g, '$&\r\n');
 const q = (s, z = 'utf8') => [...Buffer.from(s, z)].map((c) => (c > 126 || c === 61 ? '=' + c.toString(16).toUpperCase().padStart(2, '0') : String.fromCharCode(c))).join('');

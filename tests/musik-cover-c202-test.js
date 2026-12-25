@@ -1,6 +1,7 @@
 // C202: Cover aus der Musikdatei, im Player, in der Leiste, auf dem Sperrbildschirm und groß (OneDrive nachgestellt, nur lesen).
 // Braucht ffmpeg. Start: Testserver auf 8780, dann node tests/musik-cover-c202-test.js (BILD=Ordner speichert Bilder)
 const { chromium, devices } = require('playwright'), path = require('path');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const H = require('./musik-hilfe.js');
 const rot = H.farbe('r.jpg', 'red'), blau = H.farbe('b.png', 'blue'), gruen = H.farbe('g.jpg', 'green'), gelb = H.farbe('y.png', 'yellow');
 const TON = H.ton(120), mit = (t) => Buffer.concat([t, TON]);

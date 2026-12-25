@@ -77,7 +77,8 @@ window.TRESOR = (function () {
     await ortKlar();
     const m = await ruf(`${url(DATEI)}?select=id,eTag,@microsoft.graph.downloadUrl`);
     if (!m) return null;
-    const res = await netz(m["@microsoft.graph.downloadUrl"], { cache: "no-store" });
+    // laden.js (C208): mit dem Token dieser Seite, das nur im Arbeitsspeicher liegt
+    const res = await window.RB_LADEN.datei(m, { netz, token: (abgelehnt) => { if (abgelehnt) TOKEN = null; return token(); } });
     if (!res.ok) throw fehler(`Der Tresor konnte nicht geladen werden (${res.status}).`);
     return { bytes: await res.arrayBuffer(), etag: m.eTag };
   }

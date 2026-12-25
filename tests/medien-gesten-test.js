@@ -1,6 +1,7 @@
 // C118: Gesten im Medien-Player auf iPhone- und Android-Profil (Wischen, zwei Finger, Doppeltipp, Zurück). Graph gemockt.
 // Echte Berührungen über das DevTools-Protokoll in Chromium; Safari selbst prüft das nicht. Start: Testserver auf 8780.
 const { chromium, devices } = require('playwright'), fs = require('fs'), path = require('path');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const clip = fs.readFileSync(path.join(__dirname, 'medien-clip.webm'));
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#6a8"/></svg>');
 (async () => {

@@ -2,7 +2,7 @@
    verschiebt, teilt oder löscht nichts. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt oder gespielt (eigener, geschützter Bereich folgt).
    Die Musik läuft weiter, wenn die Ansicht geschlossen wird; Bedienung dann über die kleine Leiste unten
-   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN (verlauf, anmelden), optional ORDNER und RB_COVER.
+   und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token(), RB_LADEN und RB_MEDIEN (verlauf, anmelden), optional ORDNER und RB_COVER.
    Unterbrechungen (Telefon, andere App, Mikrofon, Video) sind immer nur eine Pause (C202): Reihe, Titel und Stelle bleiben. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
@@ -50,13 +50,15 @@
   const ton = new Audio(); ton.preload = "auto";
   // stelle = zuletzt gehört, ab = nach dem Laden anzusteuern, quelle = womit ton gerade geladen ist, halt = beim Laden angehalten
   const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0, stelle: 0, ab: 0, quelle: null, laedt: false, halt: false, erneuert: 0, cover: null, abruf: null };
-  const FRISCH = 45 * 60e3;   // Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
+  const FRISCH = 45 * 60e3;   // alte Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
   const jetzt = () => S.reihe[S.i] || null;
   // Safari meldet Telefon und andere Apps als „interrupted“; überall sonst kommt schlicht eine Pause
   const unterbrochen = () => navigator.audioSession?.state === "interrupted";
   const laeuft = () => !ton.paused && !ton.ended && !ton.error && !unterbrochen();
   const mischen = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  const adresse = async (x) => { if (x.url) return x.url; const u = (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"]; if (!u) throw new Error("Datei nicht abrufbar"); return u; };
+  const LADEN = window.RB_LADEN, ohneStrom = new WeakSet();   // Titel, bei denen der Weg über den Service Worker nicht ging
+  // Adresse zum Abspielen (C208): über den Service Worker, sonst die alte von OneDrive; "" = nur noch aus dem Arbeitsspeicher
+  const adresse = async (x) => x.url || (!ohneStrom.has(x) && await LADEN.strom(x)) || (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"] || "";
 
   /* Vorladen (C203): die Tondaten der nächsten 2 Titel, damit es auch bei Funkloch weitergeht. Nur im Arbeitsspeicher.
      Erst wenn der laufende Titel genug Vorsprung hat, und immer nur einer nach dem anderen. Klappt es nicht,
@@ -77,28 +79,31 @@
     const x = naechste().find((y) => !vorrat.has(y) && !y.url && !privat(y) && !(y.size > MAX) && !(Date.now() - pech.get(y) < 5 * 60e3)); if (!x) return;
     const v = { url: "", a: new AbortController() }; vorrat.set(x, v);
     try {
-      const res = await fetch(await adresse(x), { signal: v.a.signal, credentials: "omit" }); if (!res.ok) throw new Error();
-      const l = res.body.getReader(), teile = []; let da = 0;
-      for (;;) { const { done, value } = await l.read(); if (done) break; teile.push(value); if ((da += value.length) > MAX) { l.cancel().catch(() => {}); throw new Error(); } }
-      if (vorrat.get(x) !== v) return;
-      v.url = URL.createObjectURL(new Blob(teile, { type: TYP[x.name.split(".").pop().toLowerCase()] || "" })); vorladen();
+      const d = await inSpeicher(x, v.a.signal, MAX); if (vorrat.get(x) !== v) return;
+      v.url = URL.createObjectURL(d); vorladen();
     } catch { if (vorrat.get(x) === v) { vorrat.delete(x); pech.set(x, Date.now()); } }
   }
+  const inSpeicher = async (x, signal, max) => LADEN.lesen(await LADEN.datei(x, { signal }), { max, typ: TYP[x.name.split(".").pop().toLowerCase()] });
 
   // ab > 0: angefangenen Titel mit neuer Adresse an dieser Stelle fortsetzen
   async function spiele(i, ab = 0) {
     if (i < 0 || i >= S.reihe.length) return;
     const lauf = ++S.lauf; S.i = i; S.meldung = ""; S.stelle = S.ab = ab; S.halt = false; S.laedt = true; const x = jetzt();
     if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
-    zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(); const blob = !!url;
+    zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(), blob = !!url;
     try {
       if (!blob) abbrechen();   // der gewünschte Titel hat die Leitung für sich
       if (blob) { /* liegt schon da */ }
       else if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
       else { ton.pause(); url = await adresse(x); }
       if (lauf !== S.lauf) return;
-      S.vorab = null; S.quelle = { x, seit, blob }; ton.src = url; aufraeumen();
-      const los = S.halt ? null : ton.play(); coverHolen(x, url);
+      if (!url) {   // weder Service Worker noch alte Adresse: den Titel ganz laden
+        const v = { url: "", a: new AbortController() }; verwerfen(x); vorrat.set(x, v);
+        try { v.url = url = URL.createObjectURL(await inSpeicher(x, v.a.signal, 200 * 1024 * 1024)); blob = true; } catch (e) { if (vorrat.get(x) === v) vorrat.delete(x); throw e; }
+        if (lauf !== S.lauf || vorrat.get(x) !== v) { if (vorrat.get(x) !== v) URL.revokeObjectURL(url); return; }
+      }
+      S.vorab = null; S.quelle = { x, seit, blob, strom: LADEN.istStrom(url) }; ton.src = url; aufraeumen();
+      const los = S.halt ? null : ton.play(); coverHolen(x, x.id && !blob ? (signal) => LADEN.datei(x, { signal }) : url);
       await los; if (lauf !== S.lauf) return;
       S.fehler = 0; S.quelle.lief = !!los;
     } catch (e) {
@@ -106,6 +111,7 @@
       if (e.name === "AbortError") { /* beim Laden angehalten: ▶ macht weiter */ }
       else if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
       else if (blob) { verwerfen(x); pech.set(x, Date.now()); return spiele(i, ab); }   // Vorgeladenes taugt nicht: direkt abspielen
+      else if (S.quelle?.x === x && S.quelle.strom && !ohneStrom.has(x) && navigator.onLine !== false) { ohneStrom.add(x); return spiele(i, ab); }   // neuer Weg ging nicht: der bisherige
       else if (e.offline || e.status || e.message === "Nicht angemeldet") S.meldung = e.offline ? "Keine Verbindung – Musik gibt es nur online." : e.message;
       else if (ab || S.halt) S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen.";   // der Titel lief schon: nie überspringen
       else {
@@ -135,7 +141,7 @@
   async function weiter() {
     const x = jetzt(); if (!x) return;
     const ab = S.ab || S.stelle;
-    if (S.quelle?.x !== x || ton.error || (!x.url && !S.quelle.blob && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
+    if (S.quelle?.x !== x || ton.error || (!x.url && !S.quelle.blob && !S.quelle.strom && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
     const lauf = S.lauf; S.halt = false; S.meldung = "";
     try { await ton.play(); if (S.quelle) S.quelle.lief = true; }
     catch (e) {
@@ -164,7 +170,7 @@
     const n = S.reihe[S.i + 1];
     if (n && !vorrat.get(n)?.url && ton.duration - ton.currentTime < 30 && S.vorab?.id !== n.id) {
       const v = (S.vorab = { id: n.id, seit: 0, url: "" });
-      adresse(n).then((url) => { v.url = url; v.seit = Date.now(); }, () => { if (S.vorab === v) S.vorab = null; });
+      adresse(n).then((url) => { if (!url) throw 0; v.url = url; v.seit = Date.now(); }, () => { if (S.vorab === v) S.vorab = null; });
     }
   });
   // Abbruch mitten im Titel (Adresse abgelaufen, Verbindung weg): neue Adresse, gleiche Stelle. Beim Start meldet spiele() den Fehler.
@@ -179,10 +185,10 @@
   navigator.audioSession?.addEventListener?.("statechange", () => zeigen());
 
   /* Cover: kommt nach, die Wiedergabe wartet nie darauf; ein überholter Abruf wird abgebrochen */
-  async function coverHolen(x, url) {
+  async function coverHolen(x, quelle) {
     if (!window.RB_COVER || S.cover?.x === x || S.abruf) return;
     const a = (S.abruf = new AbortController());
-    try { const c = await window.RB_COVER.holen(x.id || x.url, url, a.signal); if (S.abruf === a && jetzt() === x) { S.cover = { x, ...c }; zeigen(); } }
+    try { const c = await window.RB_COVER.holen(x.id || x.url, quelle, a.signal); if (S.abruf === a && jetzt() === x) { S.cover = { x, ...c }; zeigen(); } }
     catch {} finally { if (S.abruf === a) S.abruf = null; }
   }
 

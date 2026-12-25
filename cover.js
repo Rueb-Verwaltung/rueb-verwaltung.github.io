@@ -1,7 +1,8 @@
 /* Coverbild (C202): liest das eingebettete Bild aus dem ID3-Kopf einer Musikdatei (ID3v2.2 bis v2.4). Nur lesen.
-     RB_COVER.holen(kennung, url, signal) → { url, typ } oder null (kein Bild); nur Netzfehler und Abbruch werfen
-   Geladen wird nur der Kopf der Datei: Der Abruf endet, sobald er vollständig ist. Bewusst ohne Range-Header
-   (der könnte bei OneDrive eine CORS-Vorabfrage auslösen) und ohne Anmeldung, denn die Adresse gilt für sich.
+     RB_COVER.holen(kennung, quelle, signal) → { url, typ } oder null (kein Bild); nur Netzfehler und Abbruch werfen
+     quelle = Adresse oder Funktion(signal) → Response (laden.js, C208)
+   Geladen wird nur der Kopf der Datei: Der Abruf endet, sobald er vollständig ist. Ohne Range-Header,
+   denn wie lang der Kopf ist, steht erst in der Datei.
    Bilder in den Ordnern (Folder.jpg) zählen nicht: Die Ordner sind gemischt, das Bild gehört oft zu einem anderen Lied.
    Die letzten Cover bleiben im Arbeitsspeicher, auf dem Gerät wird nichts abgelegt. */
 (function () {
@@ -66,8 +67,8 @@
 
   /* ---------- Laden ---------- */
   // Nur den Kopf der Datei holen, dann abbrechen
-  async function kopfLaden(url, signal) {
-    const res = await fetch(url, { signal, credentials: "omit" });
+  async function kopfLaden(quelle, signal) {
+    const res = await (typeof quelle === "function" ? quelle(signal) : fetch(quelle, { signal, credentials: "omit" }));
     if (!res.ok) throw new Error("Cover " + res.status);
     const l = res.body.getReader(), teile = []; let da = 0, soll = 10, geprueft = false;
     const zusammen = () => { const z = new Uint8Array(da); let p = 0; for (const t of teile) { z.set(t, p); p += t.length; } return z; };
@@ -83,9 +84,9 @@
   const zeigbar = (url) => new Promise((f) => { const i = new Image(); i.onload = () => f(true); i.onerror = () => f(false); i.src = url; });
 
   const fertig = new Map();   // Kennung → { url, typ } oder null; zuletzt benutzte hinten
-  async function holen(kennung, url, signal) {
+  async function holen(kennung, quelle, signal) {
     if (fertig.has(kennung)) { const c = fertig.get(kennung); fertig.delete(kennung); fertig.set(kennung, c); return c; }
-    const d = await kopfLaden(url, signal); let c = null, b = null;
+    const d = await kopfLaden(quelle, signal); let c = null, b = null;
     try { b = d && lesen(d); } catch {}                                                // kaputter Kopf: wie ohne Bild
     if (b) { c = { url: URL.createObjectURL(new Blob([b.daten], { type: b.typ })), typ: b.typ }; if (!await zeigbar(c.url)) { URL.revokeObjectURL(c.url); c = null; } }
     if (signal?.aborted || fertig.has(kennung)) { if (c) URL.revokeObjectURL(c.url); if (signal?.aborted) throw new DOMException("Abgebrochen", "AbortError"); return fertig.get(kennung); }

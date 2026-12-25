@@ -1,6 +1,7 @@
 // C109 Excel → App: Arbeit in „Aufgaben aktuell.xlsx“ wird erkannt, nicht überschrieben und nach Bestätigung übernommen.
 // Die Excel wird mit openpyxl bearbeitet (wie Excel: gemeinsame Texte, Uhrzeit als Zahl, Zeile gelöscht/angefügt).
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const TMP = process.env.TMPDIR_TEST || '/tmp/claude-0/s/545963958942/scratchpad';
 (async () => {
   const b = await chromium.launch(); let ok = true;

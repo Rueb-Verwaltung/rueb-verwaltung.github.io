@@ -27,8 +27,8 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
     const u = decodeURIComponent(r.request().url()); const m = r.request().method();
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     if (u.endsWith('/$batch')) return json({ responses: JSON.parse(r.request().postData()).requests.map((q) => ({ id: q.id, status: 404, body: {} })) });
-    for (const f of Object.keys(cockpit)) if (u.includes('Rüb Cockpit/' + f + ':/content') && m === 'GET') return json(cockpit[f]);
-    if (u.includes('familie-daten.json:/content') && m === 'GET') return json(fam);
+    for (const f of Object.keys(cockpit)) { if (u.includes('Rüb Cockpit/' + f + '?') && m === 'GET') return json({ id: 'c-' + f }); if (u.endsWith('/items/c-' + f + '/contentStream')) return json(cockpit[f]); }
+    if (u.includes('familie-daten.json?$select=id,') && m === 'GET') return json({ id: 'fam' }); if (u.endsWith('/items/fam/contentStream')) return json(fam);
     if (u.includes('realcash-daten.json:/content') && m === 'PUT') { rc = JSON.parse(r.request().postData()); rcEtag++; return json({ eTag: 'e' + rcEtag }); }
     if (u.includes('realcash-daten.json?')) return json({ id: 'rc', eTag: 'e' + rcEtag, lastModifiedDateTime: '2026-12-14T08:00:00Z', '@microsoft.graph.downloadUrl': 'https://dl.test/r' });
     if (m === 'PUT') return json({ id: 'f', eTag: 'x' });

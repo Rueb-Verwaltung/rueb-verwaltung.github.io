@@ -92,8 +92,7 @@ async function cockpitLaden() {
   const dateien = (await res.json()).value.filter((f) => f.file && /\.json$/i.test(f.name));
   const module = await Promise.all(dateien.map(async (f) => {
     try {
-      const adr = f["@microsoft.graph.downloadUrl"];
-      const j = await (adr ? await fetch(adr, { cache: "no-store" }) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: "Bearer " + tok } })).json();
+      const j = await (await window.RB_LADEN.datei(f)).json();
       if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return { ...j, _etag: f.eTag, _geaendert: f.lastModifiedDateTime };
       return j && j.format === "rueb-cockpit" && Array.isArray(j.eintraege) ? j : null;
     } catch { return null; }
@@ -194,9 +193,10 @@ async function graphJson(url) {
 const op = (p) => (window.ORDNER ? ORDNER.pfad(p) : p);  // Speicherort nach Ordner-Umzug (ordner.js)
 const pfadTeile = (p) => op(p).split("/").map(encodeURIComponent).join("/");
 async function textLaden(pfad) {
-  const m = await graphJson(`${GRAPH}/root:/${pfadTeile(pfad)}?$select=name,@microsoft.graph.downloadUrl`);
-  if (!m?.["@microsoft.graph.downloadUrl"]) return null;
-  return (await fetch(m["@microsoft.graph.downloadUrl"])).text();
+  const m = await graphJson(`${GRAPH}/root:/${pfadTeile(pfad)}?$select=id,name,@microsoft.graph.downloadUrl`);
+  if (!m) return null;
+  const r = await window.RB_LADEN.datei(m);
+  return r.ok ? r.text() : null;
 }
 // Kleines Markdown: Überschriften, Listen, fett, Code; alles vorher maskiert
 function md(text) {
@@ -245,8 +245,7 @@ function planAktualisieren() {
       if (!res.ok) throw new Error(res.status === 404 ? "ausbau.json im OneDrive nicht gefunden." : `OneDrive meldet ${res.status}.`);
       const f = await res.json();
       if (!AUSBAU || !f.eTag || AUSBAU._etag !== f.eTag) {
-        const adr = f["@microsoft.graph.downloadUrl"];
-        const d = adr ? await fetch(adr, { cache: "no-store" }) : await fetch(`${GRAPH}/items/${encodeURIComponent(f.id)}/content`, kopf);
+        const d = await window.RB_LADEN.datei(f);
         if (!d.ok) throw new Error(`OneDrive meldet ${d.status}.`);
         const j = await d.json().catch(() => null);
         if (j?.format !== "rueb-ausbau" || !Array.isArray(j.punkte)) throw new Error("ausbau.json ist nicht lesbar.");

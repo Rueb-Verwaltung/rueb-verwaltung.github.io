@@ -1,6 +1,7 @@
 // C203: Vorladen im Hintergrund: 5 Fotos und das vorherige, 2 Lieder, keine Videos (OneDrive nachgestellt, nur lesen). Braucht ffmpeg.
 // Start: Testserver auf 8780, dann node tests/vorladen-c203-test.js
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const H = require('./musik-hilfe.js'); const rot = H.farbe('r.jpg', 'red'), clip = fs.readFileSync(path.join(__dirname, 'medien-clip.webm'));
 const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(60)]);
 (async () => {
@@ -45,7 +46,7 @@ const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(
     })(),
     (async () => {
       const h = await neu({ T1: L(1), T2: L(2), T3: L(3) }), { p, bis } = h;
-      await p.addInitScript(() => { const f = fetch; window.fetch = (u, ...a) => (/localhost:\d+\/T\d/.test(String(u)) ? Promise.reject(new TypeError('CORS')) : f(u, ...a)); });   // OneDrive lässt fetch nicht zu
+      await p.addInitScript(() => { const f = fetch; window.fetch = (u, ...a) => (/localhost:\d+\/T\d|contentStream/.test(String(u)) ? Promise.reject(new TypeError('CORS')) : f(u, ...a)); });   // OneDrive lässt fetch nicht zu
       await start(h, 'T1'); await p.waitForTimeout(800); pruef('Vorladen gesperrt (CORS): still, kein Vorrat', await vor(p) === '' && !/Unterbrochen|nicht/.test(await p.innerText('.mu-spieler')));
       await p.evaluate(() => { __ton.currentTime = __ton.duration - 0.6; }); pruef('Vorladen gesperrt: nächstes Lied spielt direkt', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && __ton.currentTime > 0.3)); await h.ende('CORS');
     })(),
@@ -57,7 +58,7 @@ const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(
     })(),
     (async () => {
       const h = await neu({ T1: L(1) }), { ctx, p, bis } = h; const geholt = [], bilder = []; let langsam = 0, kaputt = '';
-      await ctx.route('**/thumbnails/0/c2048x2048', async (r) => { const id = r.request().url().match(/items\/(\w+)\//)[1]; geholt.push(id); if (langsam) await new Promise((f) => setTimeout(f, langsam)); if (id === kaputt) return r.abort().catch(() => {}); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: 'https://dl.test/' + id }) }).catch(() => {}); });
+      await ctx.route('**/thumbnails/0/c2048x2048/content', async (r) => { const id = r.request().url().match(/items\/(\w+)\//)[1]; geholt.push(id); if (langsam) await new Promise((f) => setTimeout(f, langsam)); if (id === kaputt) return r.abort().catch(() => {}); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: 'https://dl.test/' + id }) }).catch(() => {}); });
       await ctx.route('https://dl.test/**', (r) => { bilder.push(r.request().url().split('/').pop()); r.fulfill({ contentType: 'image/jpeg', body: rot }); });
       await ctx.route(/items\/V\d$/, (r) => { geholt.push(r.request().url().split('/').pop()); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ '@microsoft.graph.downloadUrl': 'https://dl.test/film' }) }); });
       await p.goto('http://localhost:8780/'); await p.waitForFunction(() => window.RB_MEDIEN);

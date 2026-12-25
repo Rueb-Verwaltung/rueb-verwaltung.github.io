@@ -30,8 +30,9 @@ const tag = new Date().toLocaleDateString('sv');
     if (u.includes('Familie App/Eingang/') && m === 'PUT') { eingang[u.split('Eingang/')[1].split(':')[0]] = r.request().postData(); return json({ id: 'v' }); }
     if (u.includes('Familie App/Eingang/') && m === 'DELETE') { delete eingang[u.split('Eingang/')[1]]; return r.fulfill({ status: 204 }); }
     if (u.includes('Familie App/Eingang:/children')) return json({ value: Object.keys(eingang).map((n) => ({ name: n, file: {}, '@microsoft.graph.downloadUrl': 'https://dl.test/e/' + encodeURIComponent(n) })) });
-    if (u.includes('Rüb Cockpit/kalender.json:/content') && m === 'GET') return json(cockpitKal);
-    if (u.includes('Rüb Cockpit/familie.json:/content') && m === 'GET') return json({ format: 'rueb-cockpit', eintraege: [] });
+    if (/Rüb Cockpit\/(kalender|familie)\.json\?/.test(u) && m === 'GET') return json({ id: 'c-' + /(\w+)\.json\?/.exec(u)[1] });
+    if (u.endsWith('/items/c-kalender/contentStream')) return json(cockpitKal);
+    if (u.endsWith('/items/c-familie/contentStream')) return json({ format: 'rueb-cockpit', eintraege: [] });
     if (m === 'PUT') return json({ id: 'f' });
     if (u.includes('/children') || u.includes('search(')) return json({ value: [] });
     return json({ id: 'x', folder: {} });

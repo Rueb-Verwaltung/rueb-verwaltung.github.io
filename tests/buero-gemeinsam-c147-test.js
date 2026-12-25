@@ -1,6 +1,7 @@
 // C147: gemeinsame Ansicht für Mails und Scans im Eingang – Kategorie Mail/Scan unter dem Symbol, Filter, Suche; aus einem Scan per E-Mail antworten.
 // Start: Testserver auf 8780, dann: node tests/buero-gemeinsam-c147-test.js
 const { chromium, devices } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 function pdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null,

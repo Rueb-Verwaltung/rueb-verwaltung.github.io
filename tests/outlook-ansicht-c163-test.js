@@ -1,6 +1,7 @@
 // C163: Mails und Scans im Vollbild wie in Outlook – Betreff oben, eine Scrollfläche, HTML mit Links und Bildern, Papierkorb und Aktion unten.
 // Start: Testserver auf 8780, dann: node tests/outlook-ansicht-c163-test.js
 const { chromium, devices } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const path = require('path'), bild = (n) => path.join(process.env.BILD || require('os').tmpdir(), n + '.png');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const HTML = `<html><head><style>.k{background:#0067b8;color:#fff!important;padding:12px 20px;display:inline-block;text-decoration:none}</style><script>window.top.BOESE=1</script></head><body onload="top.BOESE=2">

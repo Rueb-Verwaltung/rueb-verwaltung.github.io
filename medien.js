@@ -9,7 +9,8 @@
    Nur lesen: Es wird nichts angelegt, verschoben, geteilt oder gelöscht. Auf dem Gerät liegt nur die
    gemerkte Stelle je Video (rb.medien.stellen: Kennung und Sekunde, kein Name).
    Großansicht (C205): erst die Vorschau von Microsoft, dann das Original; „Original sichern“ gibt die unveränderte Datei heraus.
-   Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token(), optional ORDNER und RB_MUSIK. */
+   Geladen wird über laden.js (C208); die alten Adressen von OneDrive sind nur noch der Rückfall.
+   Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token() und RB_LADEN, optional ORDNER und RB_MUSIK. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
   // Einstiege: gezeigt wird nur, was es gibt; je Zeile gilt der erste gefundene Ort
@@ -35,16 +36,25 @@
   const datumText = (x) => { const d = x.photo?.takenDateTime || x.fileSystemInfo?.createdDateTime || x.createdDateTime; return d ? new Date(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; };
   const vorschau = (x, g) => x.thumbnails?.[0]?.[g]?.url || x.thumbnails?.[0]?.large?.url || "";
   const dauer = (ms) => { if (!ms) return ""; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
-  // Frische Abruf-Adresse und Größe der Originaldatei
+  // Ein Modul in älterer Fassung bindet laden.js noch nicht ein: dann hier nachladen
+  if (!window.RB_LADEN) { const s = document.createElement("script"); s.src = "/laden.js?v=1"; document.head.append(s); }
+  // Größe der Originaldatei und ihre alte Abruf-Adresse (leer, sobald Microsoft sie abschafft)
   async function angaben(x) {
     const d = await api(`/items/${encodeURIComponent(x.id)}`); x.webUrl ||= d.webUrl || "";
     return { url: d["@microsoft.graph.downloadUrl"] || "", groesse: d.size ?? x.size ?? 0 };
   }
+  // Adresse zum Abspielen: über den Service Worker, sonst die alte Adresse, sonst aus dem Arbeitsspeicher
   async function adresse(x) {
     if (x.url) return x.url;
-    if (x.id) return (await angaben(x)).url;
-    // Anhang: einmal laden, für die Dauer des Betrachters halten
     const b = B; if (b.urls.has(x)) return b.urls.get(x);
+    if (x.id) {
+      const a = await angaben(x), s = b.ohneStrom.has(x) ? "" : await window.RB_LADEN.strom(x); if (s || a.url) return s || a.url;
+      if (a.groesse > SICHERN_MAX) return "";
+      const url = URL.createObjectURL(await originalHolen(x, { max: SICHERN_MAX }));
+      if (B === b) b.urls.set(x, url); else URL.revokeObjectURL(url);
+      return url;
+    }
+    // Anhang: einmal laden, für die Dauer des Betrachters halten
     // iPhone spielt nur mit passendem Dateityp ab; Mail-Programme melden oft nur „octet-stream“
     let d = await x.holen(); const typ = TYPEN[(/\.([a-z0-9]+)$/i.exec(x.name) || [])[1]?.toLowerCase()];
     if (typ && !/^(image|video|audio)\//.test(d.type)) d = new Blob([d], { type: typ });
@@ -79,8 +89,24 @@
     const alt = await hole(pfad); eigeneGroesse = false; return alt;
   }
   // Einzelnes Kachelbild nicht abrufbar: auf „medium“ ausweichen (ein Fehler steigt nicht auf, daher beim Einfangen)
-  const kachelHtml = (x) => { const u = kachelbild(x), m = vorschau(x, "medium"); return `<img src="${escH(u)}"${m && m !== u ? ` data-ersatz="${escH(m)}"` : ""} alt="" loading="lazy" decoding="async">`; };
-  addEventListener("error", (e) => { const i = e.target; if (i?.tagName === "IMG" && i.dataset.ersatz) { const u = i.dataset.ersatz; delete i.dataset.ersatz; i.src = u; } }, true);
+  // Gelten die Adressen aus der Liste nicht mehr (C208), kommt das Bild mit Anmeldung, erst wenn die Kachel in Sicht ist und höchstens 6 zugleich
+  const kachelHtml = (x) => { const u = kachelbild(x), m = vorschau(x, "medium"); return `<img src="${escH(u || "data:,")}"${m && m !== u ? ` data-ersatz="${escH(m)}"` : ""}${x.id ? ` data-kachel="${escH(x.id)}"` : ""} alt="" loading="lazy" decoding="async">`; };
+  const hatKachel = (x) => !!(kachelbild(x) || (x.id && x.thumbnails?.length));
+  const schlange = []; let kachelLaeuft = 0;
+  function kachelLaden() {
+    while (kachelLaeuft < 6 && schlange.length) {
+      const i = schlange.shift(); if (!i.isConnected) continue; kachelLaeuft++;
+      const id = i.dataset.kachel; delete i.dataset.kachel;
+      window.RB_LADEN.bild(id, KACHEL).catch((e) => { if (e.status === 404 || e.anmelden) throw e; return window.RB_LADEN.bild(id, "medium"); })
+        .then((b) => new Promise((f) => { const u = URL.createObjectURL(b); i.onload = i.onerror = () => { URL.revokeObjectURL(u); f(); }; i.loading = "eager"; i.src = u; }), () => {})
+        .then(() => { kachelLaeuft--; kachelLaden(); });
+    }
+  }
+  const inSicht = window.IntersectionObserver && new IntersectionObserver((l) => { for (const x of l) if (x.isIntersecting || !x.target.isConnected) { inSicht.unobserve(x.target); schlange.push(x.target); } kachelLaden(); }, { rootMargin: "300px" });
+  addEventListener("error", (e) => {
+    const i = e.target; if (i?.tagName !== "IMG") return;
+    if (i.dataset.ersatz) { const u = i.dataset.ersatz; delete i.dataset.ersatz; i.src = u; } else if (i.dataset.kachel) { if (inSicht) inSicht.observe(i); else { schlange.push(i); kachelLaden(); } }
+  }, true);
 
   /* ---------- Nur einer spielt, das Mikrofon hat Vorrang (C202) ----------
      Jeder Player meldet sich mit { el, halt() } an; halt() heißt Pause: Titel und Stelle bleiben, weiter geht es per ▶.
@@ -202,7 +228,7 @@
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><span class="marke" role="status" hidden></span><div class="tafel" role="alert" hidden></div><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-sichern hidden>Original sichern</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null };
+    B = { el, liste, i, mehr, sichern: null, ohneStrom: new Set(), urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null };
     el.addEventListener("close", () => { if (B?.el === el) beendet(); });   // auch über die Zurück-Geste (gemeinsam.js); kommt verspätet, darf keinen neueren Betrachter treffen
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
@@ -271,8 +297,9 @@
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
     B.sichern?.(); B.sichern = null; B.abmelden?.(); B.abmelden = null;
-    originalWeg(B); sichernEnde(B); marke(B, "");
+    B.fotoAb?.abort(); originalWeg(B); sichernEnde(B); marke(B, "");
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    if (B.poster) { URL.revokeObjectURL(B.poster); B.poster = ""; }
     window.RB_MUSIK?.sitzung?.();   // Sperrbildschirm wieder der Musik geben
   }
   async function malen() {
@@ -301,16 +328,27 @@
   /* Vorladen (C203): die nächsten 5 Fotos und das vorherige, in der verkleinerten Fassung der Großansicht, einzeln
      nacheinander und erst, wenn das angezeigte da ist. Nur im Arbeitsspeicher; Videos, GIFs und Anhänge nie. */
   const VORAUS = 5;
-  const gross = async (x) => (await api(`/items/${encodeURIComponent(x.id)}/thumbnails/0/c2048x2048`)).url;
+  // Bild mit Anmeldung holen: 2048 px, sonst „large“. Liefert OneDrive die große Fassung zweimal nicht, wird sie bis zum Neuladen nicht mehr versucht
+  let grossPech = 0;
+  async function gross(x, signal) {
+    if (grossPech < 2) try { const b = await window.RB_LADEN.bild(x.id, "c2048x2048", { signal }); grossPech = 0; return b; }
+    catch (e) { if (e.name === "AbortError" || e.anmelden || navigator.onLine === false) throw e; if (e.status !== 404) grossPech++; }
+    return window.RB_LADEN.bild(x.id, "large", { signal });
+  }
+  // quelle = Blob oder Adresse. Ist das Bild da, braucht es die Blob-Adresse nicht mehr
+  const bildSetzen = (img, quelle) => new Promise((f) => {
+    const u = quelle instanceof Blob ? URL.createObjectURL(quelle) : "", fertig = (ok) => () => { if (u) URL.revokeObjectURL(u); f(ok); };
+    img.onload = fertig(true); img.onerror = fertig(false); img.src = u || quelle;
+  });
   // Alles außerhalb von „behalten“ verwerfen, ebenso noch Ladendes, das gerade nicht gebraucht wird
-  function bilderRaeumen(b, behalten, jetzt) { for (const [x, v] of b.bilder) if (!behalten.includes(x) || (!v.da && x !== jetzt)) { b.bilder.delete(x); v.weg = true; if (!v.da) v.img.removeAttribute("src"); v.ende(false); } }
+  function bilderRaeumen(b, behalten, jetzt) { for (const [x, v] of b.bilder) if (!behalten.includes(x) || (!v.da && x !== jetzt)) { b.bilder.delete(x); v.weg = true; v.abbruch?.abort(); if (!v.da) v.img.removeAttribute("src"); v.ende(false); } }
   async function vorladen(b) {
     if (B !== b || !b.gezeigt || [...b.bilder.values()].some((v) => !v.da)) return;
     const i = b.i, x = [...b.liste.slice(i + 1, i + 1 + VORAUS), ...b.liste.slice(Math.max(0, i - 1), i)].find((y) => y.id && !b.pech?.has(y) && istBild(y) && !/\.gif$/i.test(y.name) && !privat(y) && !b.bilder.has(y)); if (!x) return;
-    const v = { img: new Image(), da: false, weg: false }; v.fertig = new Promise((f) => { v.ende = f; }); b.bilder.set(x, v);
+    const v = { img: new Image(), da: false, weg: false, abbruch: new AbortController() }; v.fertig = new Promise((f) => { v.ende = f; }); b.bilder.set(x, v);
     try {
-      const url = await gross(x); if (v.weg) return;
-      v.img.alt = datumText(x) || x.name; v.img.onload = () => v.ende(true); v.img.onerror = () => v.ende(false); v.img.src = url;
+      const quelle = await gross(x, v.abbruch.signal); if (v.weg) return;
+      v.img.alt = datumText(x) || x.name; bildSetzen(v.img, quelle).then(v.ende);
       v.da = await v.fertig;
     } catch {}
     if (v.weg) return;
@@ -319,20 +357,21 @@
   }
   async function foto(x, buehne, aktuell, hinweis) {
     // GIF im Original, damit es sich bewegt; sonst zuerst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
-    const quellen = !x.id || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [() => gross(x)];
-    const b = B, v = b.bilder.get(x);
+    const b = B, { signal } = b.fotoAb = new AbortController();
+    const orig = async () => { const a = await angaben(x); try { return await originalHolen(x, { signal, max: ORIGINAL_MAX, alt: a.url }); } catch (e) { if (a.url && e.name === "TypeError") return a.url; throw e; } };
+    const liste = async () => vorschau(x, "large"), quellen = !x.id ? [() => adresse(x)] : /\.gif$/i.test(x.name) ? [orig, liste] : [() => gross(x, signal), liste, orig];
+    const v = b.bilder.get(x);
     if (v && await v.fertig) { if (aktuell()) { vorschauZeigen(x, buehne, v.img); b.gezeigt = true; vorladen(b); original(x, b, aktuell); } return; }
     if (!aktuell()) return;
-    if (x.id) quellen.push(async () => vorschau(x, "large"), () => adresse(x));
     for (const hole of quellen) {
       let url = ""; try { url = await hole(); } catch (e) { if (e.offline || !x.id || hole === quellen[quellen.length - 1]) throw e; }
       if (!aktuell()) return;
       if (!url) continue;
-      const img = new Image(); img.alt = datumText(x) || x.name; img.src = url;
-      const ok = await new Promise((f) => { img.onload = () => f(true); img.onerror = () => f(false); });
+      const img = new Image(); img.alt = datumText(x) || x.name;
+      const ok = await bildSetzen(img, url);
       if (!aktuell()) return;
       if (ok) {
-        const klein = quellen.length > 1 && hole !== quellen[quellen.length - 1];   // letzte Quelle ist das Original selbst
+        const klein = !!x.id && hole !== orig;
         if (klein) vorschauZeigen(x, buehne, img); else buehne.replaceChildren(img);
         b.gezeigt = true;
         if (klein) b.bilder.set(x, { img, da: true, ende() {}, fertig: Promise.resolve(true) });   // für den Weg zurück
@@ -356,20 +395,10 @@
     img.style.width = img.rbBreite || ""; buehne.replaceChildren(img);
   }
 
-  // Datei in den Arbeitsspeicher holen. Ohne Anmeldekopf, damit der Browser keine Vorabfrage stellt (die beantwortet OneDrive nicht)
-  async function holen(url, x, { signal, max, fort } = {}) {
-    const zuGross = () => Object.assign(new Error("Zu groß"), { zuGross: true });
-    const res = await fetch(url, { signal, cache: "no-store" }); if (!res.ok) throw Object.assign(new Error("OneDrive " + res.status), { status: res.status });
-    const ganz = +res.headers.get("content-length") || 0, teile = []; let da = 0;
-    const typ = TYPEN[endung(x)] || (res.headers.get("content-type") || "").split(";")[0] || mime(x);
-    if (ganz > max) { res.body?.cancel().catch(() => {}); throw zuGross(); }
-    if (!res.body) return new Blob([await res.blob()], { type: typ });
-    for (const r = res.body.getReader(); ;) {
-      const { done, value } = await r.read(); if (done) break;
-      teile.push(value); da += value.length; if (da > max) { r.cancel().catch(() => {}); throw zuGross(); }
-      fort?.(da, ganz);
-    }
-    return new Blob(teile, { type: typ });
+  // Unveränderte Datei in den Arbeitsspeicher holen
+  async function originalHolen(x, { signal, max, fort, alt = "" }) {
+    const res = x.id ? await window.RB_LADEN.datei({ id: x.id, "@microsoft.graph.downloadUrl": alt }, { signal }) : await fetch(await adresse(x), { signal });
+    return window.RB_LADEN.lesen(res, { max, fort, typ: TYPEN[endung(x)] || (res.headers.get("content-type") || "").split(";")[0] || mime(x) });
   }
 
   function originalWeg(b) {
@@ -387,8 +416,8 @@
     let direkt = "";
     o.daten = (async () => {
       await new Promise((f) => setTimeout(f, ORIGINAL_NACH)); if (o.weg) return null;   // zügiges Blättern lädt nichts
-      const a = await angaben(x); if (o.weg || !a.url || a.groesse > ORIGINAL_MAX) return null;
-      try { return await holen(a.url, x, { signal: o.abbruch.signal, max: ORIGINAL_MAX }); }
+      const a = await angaben(x); if (o.weg || a.groesse > ORIGINAL_MAX) return null;
+      try { return await originalHolen(x, { signal: o.abbruch.signal, max: ORIGINAL_MAX, alt: a.url }); }
       catch (e) { if (!o.weg && e.name === "TypeError") direkt = a.url; return null; }   // Abruf gesperrt (CORS): Ein Bild darf der Browser trotzdem laden
     })().catch(() => null);
     const blob = await o.daten; if (o.weg) return;
@@ -415,14 +444,23 @@
   /* ---------- „Original sichern“ (C205) ----------
      iPhone: Teilen-Menü, sonst Download; immer die unveränderte Datei mit ihrem Namen. Safari öffnet das Teilen-Menü nur kurz
      nach einem Tipp; ist er nach langem Laden abgelaufen, steht am Knopf „Jetzt sichern“.
-     Über 200 MB oder bei gesperrtem Abruf: Link, über den der Browser selbst lädt, ohne Umweg über den Arbeitsspeicher. */
+     Über 200 MB oder bei gesperrtem Abruf: „Direkt laden“, der Browser lädt selbst, ohne Umweg über den Arbeitsspeicher (C208: über den
+     Service Worker; gelingt das nicht, bleibt der Link auf die alte Adresse, solange es sie gibt). */
   const sichernText = (b, t = "Original sichern") => { b.el.querySelector("[data-sichern]").textContent = t; };
   function sichernEnde(b) { b.sicher?.abbruch.abort(); b.sicher = null; sichernText(b); b.el.querySelector(".tafel").hidden = true; }
-  function tafel(b, text, url, x) {
+  // direkt: true = über den Service Worker, false = nur die alte Adresse
+  function tafel(b, text, url, x, direkt) {
     const t = b.el.querySelector(".tafel"), link = (u, n) => `<a href="${escH(u)}" target="_blank" rel="noopener">${n}</a>`;
-    t.innerHTML = `<p>${escH(text)}</p><div>${url ? link(url, "Direkt laden") : ""}${x.webUrl ? link(x.webUrl, "In OneDrive öffnen") : ""}<button type="button">Schließen</button></div>`;
-    t.querySelector("button").addEventListener("click", () => { t.hidden = true; }); t.hidden = false;
+    t.innerHTML = `<p>${escH(text)}</p><div>${direkt ? `<button type="button" data-direkt>Direkt laden</button>` : url ? link(url, "Direkt laden") : ""}${x.webUrl ? link(x.webUrl, "In OneDrive öffnen") : ""}<button type="button" data-weg>Schließen</button></div>`;
+    t.querySelector("[data-weg]").addEventListener("click", () => { t.hidden = true; });
+    t.querySelector("[data-direkt]")?.addEventListener("click", async (e) => {
+      const k = e.currentTarget; k.disabled = true; k.textContent = "Wird gestartet …";
+      const ok = await window.RB_LADEN.herunterladen(x).catch(() => false); if (!k.isConnected) return;
+      tafel(b, ok ? `Das Laden läuft, die Datei landet bei den Downloads. Bitte die App so lange offen lassen.${url ? " Kommt nichts an: „Direkt laden“ geht den bisherigen Weg." : ""}` : url ? "So ging es nicht. „Direkt laden“ geht den bisherigen Weg." : "Das direkte Laden geht auf diesem Gerät nicht.", url, x);
+    });
+    t.hidden = false;
   }
+  const tafelDirekt = async (b, text, url, x) => { const d = !!x.id && !!await window.RB_LADEN.bereit(); if (B === b && b.liste[b.i] === x) tafel(b, text, url, x, d); };
   const gb = (n) => (n >= 1e9 ? (n / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " GB" : Math.round(n / 1e6) + " MB");
   // Bis navigator.share darf hier nichts abgewartet werden, sonst gilt der Tipp in Safari nicht mehr
   async function ausgeben(b, s) {
@@ -439,7 +477,7 @@
       if (e.name === "NotAllowedError" && !s.bereit) { s.bereit = true; s.teilt = false; sichernText(b, "Jetzt sichern"); return; }
       if (e.name !== "AbortError") {
         const url = x.id ? (await angaben(x).catch(() => ({}))).url : ""; if (b.sicher !== s) return;
-        sichernEnde(b); return tafel(b, "Das Teilen-Menü nimmt diese Datei nicht an.", url, x);
+        sichernEnde(b); return tafelDirekt(b, "Das Teilen-Menü nimmt diese Datei nicht an.", url, x);
       }
     }
     if (b.sicher === s) sichernEnde(b);
@@ -457,29 +495,30 @@
       if (o?.daten) { s.blob = await o.daten; if (b.sicher !== s) return; }
       if (!s.blob) {
         if (!x.id && x.finden) x.id = await x.finden();
-        const a = x.id ? await angaben(x) : { url: await adresse(x), groesse: 0 }; if (b.sicher !== s) return;
-        url = x.id ? a.url : ""; if (!a.url) throw new Error("Datei nicht abrufbar");
+        const a = x.id ? await angaben(x) : { url: "", groesse: 0 }; if (b.sicher !== s) return;
+        url = a.url;
         if (a.groesse > SICHERN_MAX) throw Object.assign(new Error(), { zuGross: true, groesse: a.groesse });
         let zuletzt = -1;
-        s.blob = await holen(a.url, x, { signal: s.abbruch.signal, max: SICHERN_MAX, fort: (da, ganz) => {
+        s.blob = await originalHolen(x, { signal: s.abbruch.signal, max: SICHERN_MAX, alt: a.url, fort: (da, ganz) => {
           const p = Math.floor(da / (ganz || a.groesse || Infinity) * 100); if (b.sicher === s && p > zuletzt && p <= 100) { zuletzt = p; sichernText(b, `${p} % · Abbrechen`); }
         } });
       }
     } catch (e) {
       if (b.sicher !== s) return; sichernEnde(b);
-      return tafel(b, e.zuGross ? `Diese Datei ist ${e.groesse ? gb(e.groesse) + " groß" : "sehr groß"}. „Direkt laden“ übergibt sie dem Browser, sie landet bei den Downloads.`
+      const direkt = x.id && (e.zuGross || url) && navigator.onLine !== false;
+      return (direkt ? tafelDirekt : tafel)(b, e.zuGross ? `Diese Datei ist ${e.groesse ? gb(e.groesse) + " groß" : "sehr groß"}. „Direkt laden“ übergibt sie dem Browser, sie landet bei den Downloads.`
         : e.offline || navigator.onLine === false ? "Keine Verbindung. Bitte später noch einmal versuchen." : url ? "Die App kann die Datei nicht selbst laden. „Direkt laden“ übergibt sie dem Browser." : "Das Original ist gerade nicht abrufbar.", url, x);
     }
     if (b.sicher === s) return ausgeben(b, s);
   }
 
-  const FRISCH = 45 * 60e3;   // Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
+  const FRISCH = 45 * 60e3;   // alte Abruf-Links von OneDrive laufen nach etwa einer Stunde ab, der Weg über den Service Worker nicht
   async function abspieler(x, buehne, aktuell, hinweis) {
     window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
     const url = await adresse(x); if (!aktuell()) return;
     if (!url) return hinweis("Datei nicht abrufbar.");
     const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
-    if (vorschau(x, "large")) v.poster = vorschau(x, "large");
+    if (x.id && istVideo(x)) window.RB_LADEN.bild(x.id, "large").then((p) => { if (!aktuell() || !v.isConnected) return; const u = URL.createObjectURL(p); b.poster = u; v.poster = u; }, () => { if (aktuell() && vorschau(x, "large")) v.poster = vorschau(x, "large"); });
     // ab = Stelle, die nach dem Laden angesteuert wird; stelle = zuletzt gesehene
     let ab = b.stand.get(x) ?? (stellen()[x.id] || 0), stelle = 0, seit = Date.now(), erneuert = 0, gesichert = 0, laedt = false;
     b.sichern = () => { if (v.currentTime > 0) merken(x, v.currentTime, v.duration); };
@@ -506,10 +545,12 @@
     v.addEventListener("seeking", () => { if (!ab && !laedt && !v.error) stelle = v.currentTime; });
     v.addEventListener("pause", () => b.sichern?.());
     // Nach langer Pause ist der Link abgelaufen: vor dem Weiterspielen einen neuen holen
-    v.addEventListener("play", () => { if (x.id && !x.url && stelle > 0 && Date.now() - seit > FRISCH) { v.pause(); erneuern(true); } });
+    v.addEventListener("play", () => { if (x.id && !x.url && stelle > 0 && !/^blob:/.test(v.src) && !window.RB_LADEN.istStrom(v.src) && Date.now() - seit > FRISCH) { v.pause(); erneuern(true); } });
     v.addEventListener("ended", () => { merken(x, 0, v.duration); if (aktuell() && istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); });
     v.addEventListener("error", () => {
       if (!aktuell() || !v.getAttribute("src") || laedt) return;
+      // Neuer Weg gelingt nicht: einmal ohne ihn versuchen. Lief der Film schon, zählt das erst nach einem vergeblichen zweiten Anlauf
+      if (window.RB_LADEN.istStrom(v.src) && navigator.onLine !== false && (!(ab || stelle) || Date.now() - erneuert <= 60e3)) { b.ohneStrom.add(x); erneuern(!stelle || !v.paused); return; }
       if (x.id && !x.url && (ab || stelle) > 0) { if (Date.now() - erneuert > 60e3) erneuern(!v.paused); else unterbrochen(); return; }
       hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses ${istTon(x) ? "Tonformat" : "Videoformat"} kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in ${istTon(x) ? "MP3" : "MP4 (H.264)"} umwandeln.`);
     });
@@ -564,7 +605,7 @@
     box.querySelector("[data-zu]").addEventListener("click", zurueck);
     box.querySelector(".med-geraet").addEventListener("click", vomGeraet);
     const zeile = (x, art, klein) => `<li><button type="button" data-${art}="${escH(x.id)}"><span class="t${art === "ordner" ? " ordner" : ""}">${escH(art === "ton" ? window.RB_MUSIK?.titel(x) || x.name : x.name)}</span><small>${escH(klein)}</small></button></li>`;
-    const kachel = (x, i) => `<button type="button" data-sicht="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + x.name)}">${kachelbild(x) ? kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
+    const kachel = (x, i) => `<button type="button" data-sicht="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + x.name)}">${hatKachel(x) ? kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
 
     async function laden() {
       const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
@@ -590,5 +631,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, kachelHtml };
+  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
 })();

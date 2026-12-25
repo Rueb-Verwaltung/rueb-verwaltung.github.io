@@ -1,6 +1,7 @@
 // C148: Scan mit Vorschau der ersten Seite, Vollbild in der App; Mail-Anhänge als Symbole, ebenfalls im Vollbild.
 // Start: Testserver auf 8780, dann: node tests/buero-anzeige-c148-test.js (PDF_DATEI=… zeigt nur eine echte Datei)
 const { chromium, devices } = require('playwright');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 function pdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null,

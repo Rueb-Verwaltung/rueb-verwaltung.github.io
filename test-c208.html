@@ -1,16 +1,19 @@
 <!doctype html>
 <!-- C208: Testseite, vorübergehend. Prüft auf einem echten Gerät, wie Dateien ohne die Download-Adressen von OneDrive geladen werden können
-     (Microsoft schafft sie ab 01.04.2027 ab). Liest nur, speichert nichts im OneDrive, zeigt keine Namen, Inhalte oder Adressen.
+     (Microsoft schafft sie ab 01.04.2027 ab). Liest nur, speichert nichts im OneDrive, zeigt keine Namen, Inhalte oder Adressen (das Testvideo läuft stumm und unscharf).
+     Abspielen und Spulen prüft sie über denselben Weg wie die App: laden.js und den Service Worker der Startseite.
      Nutzt die Anmeldung der Startseite. Von keiner Seite verlinkt, nach dem Test entfernen. -->
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Test C208</title>
 <style>
   :root { color-scheme: light dark; } body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 640px; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
   h1 { font-size: 21px; } button, a.knopf { display: block; box-sizing: border-box; width: 100%; min-height: 50px; margin: 12px 0; padding: 12px; font: inherit; font-weight: 600; text-align: center; border-radius: 12px; border: 1px solid #8888; background: #8882; color: inherit; text-decoration: none; }
+  video { width: 100%; height: 120px; border-radius: 12px; background: #000; filter: blur(16px); }
   ul { list-style: none; padding: 0; } li { padding: 9px 0; border-top: 1px solid #8884; } small { display: block; } #fazit { font-weight: 600; }
 </style></head><body>
 <h1>Test: Dateien künftig anders laden</h1>
-<p>Der Test liest eine App-Datei, ein Foto und den Anfang eines Videos aus eurem OneDrive. Er ändert nichts und zeigt keine Namen oder Inhalte. Datenmenge: höchstens etwa 60 MB, am besten im WLAN.</p>
-<button id="los">Test starten</button><p id="fazit" role="status"></p><ul id="liste"></ul><button id="kopieren" hidden>Ergebnis kopieren</button>
+<p>Der Test liest eine App-Datei, ein Foto und den Anfang eines Videos aus eurem OneDrive. Er ändert nichts und zeigt keine Namen oder Inhalte. Danach erscheinen zwei Knöpfe zum Abspielen und Spulen von Video und Musik; bitte beide antippen (Musik ist kurz zu hören). Datenmenge: höchstens etwa 100 MB, am besten im WLAN.</p>
+<button id="los">Test starten</button><p id="fazit" role="status"></p><ul id="liste"></ul><button id="film" hidden>2. Video abspielen und spulen</button><button id="lied" hidden>3. Musik abspielen und spulen</button><div id="buehne"></div><button id="kopieren" hidden>Ergebnis kopieren</button>
+<script src="/laden.js?v=1"></script>
 <script>
 "use strict";
 const V1 = "https://graph.microsoft.com/v1.0/me/drive", BETA = "https://graph.microsoft.com/beta/me/drive", MB = 1048576, zeilen = [], gut = {};
@@ -25,6 +28,7 @@ async function anmeldung() {
   if (!r.ok) return null; const j = await r.json();
   localStorage.setItem("rb.token", JSON.stringify({ access: j.access_token, refresh: j.refresh_token || t.refresh, ablauf: Date.now() + (j.expires_in - 60) * 1000 })); return j.access_token;
 }
+const AUTH = { token: anmeldung };   // für laden.js
 function zeile(zeichen, name, info) { zeilen.push(`${zeichen} ${name}: ${info}`); const l = document.createElement("li"), s = document.createElement("small"); l.textContent = `${zeichen} ${name}`; s.textContent = info; l.append(s); $("#liste").append(l); }
 const grund = (e) => (e.status ? "Antwort " + e.status : e instanceof TypeError ? "vom Browser blockiert oder kein Netz" : e.name === "TimeoutError" ? "Zeit abgelaufen" : e.message);
 
@@ -47,6 +51,14 @@ async function medien() {
     }
   }
   return f;
+}
+// Ein Lied suchen, höchstens 15 Ordner
+async function musik() {
+  const w = await erstes(["Rüb/Musik", "Musik", "Rüb/To Do/Musik", "To Do/Musik"]); if (!w) return null;
+  for (const offen = [w.id], n = { x: 0 }; offen.length && n.x++ < 15;) for (const x of (await api(`/items/${encodeURIComponent(offen.shift())}/children?$select=id,name,size,folder,file&$top=200`)).value) {
+    if (/privat/i.test(x.name)) continue; if (x.folder) offen.push(x.id); else if (/\.(mp3|m4a)$/i.test(x.name) && x.size > MB) return x;
+  }
+  return null;
 }
 const strom = (basis, x) => `${basis}/items/${encodeURIComponent(x.id)}/contentStream`;
 const masse = (b) => new Promise((ok, nein) => { const i = new Image(), u = URL.createObjectURL(b); i.onload = () => { ok([i.naturalWidth, i.naturalHeight]); URL.revokeObjectURL(u); }; i.onerror = () => { nein(new Error("Bild nicht lesbar")); URL.revokeObjectURL(u); }; i.src = u; });
@@ -76,8 +88,13 @@ async function test() {
       if (!t?.c480x480?.url) throw new Error("Größe wird nicht geliefert, Kacheln bleiben wie früher"); return bild(t.c480x480.url);
     });
     await probe("gross", "Vorschau in der Großansicht", async () => bild((await api(`/items/${encodeURIComponent(foto.id)}/thumbnails/0/c2048x2048`)).url));
+    await probe("gross2048", "Große Vorschau mit Anmeldung (c2048x2048/content)", async () => bild(`${V1}/items/${encodeURIComponent(foto.id)}/thumbnails/0/c2048x2048/content`, { headers: kopf }));
     await probe("vorschau", "Vorschaubild mit Anmeldung (/content)", async () => bild(`${V1}/items/${encodeURIComponent(foto.id)}/thumbnails/0/c480x480/content`, { headers: kopf }));
   }
+  // Abspielen: Adressen jetzt schon holen, damit der Tipp auf den Knopf direkt startet (iPhone)
+  await probe("sw", "Baustein zum Abspielen (Service Worker) bereit", async () => { if (!await RB_LADEN.bereit()) throw new Error("noch nicht aktiv, bitte Startseite einmal öffnen und diese Seite neu laden"); return "ja"; });
+  const lied = await musik().catch(() => null); zeile("ℹ️", "Musik gefunden", lied ? kb(lied.size) : "nein");
+  for (const [k, x] of [["film", video], ["lied", lied]]) { const url = gut.sw && x ? await RB_LADEN.strom(x) : ""; $("#" + k).dataset.url = url; $("#" + k).hidden = !url; }
   const kern = gut.daten && (!foto || gut.foto), film = gut.anfang && gut.mitte;
   $("#fazit").textContent = !datei ? "App-Datei nicht gefunden, bitte Ergebnis schicken." : kern && (!video || film) ? "Der neue Weg funktioniert auf diesem Gerät." : kern ? "Der neue Weg funktioniert für Daten und Fotos, bei Videos noch nicht." : "Der neue Weg funktioniert hier nicht ohne Weiteres.";
 }
@@ -85,6 +102,15 @@ $("#los").addEventListener("click", async () => {
   const k = $("#los"); k.disabled = true; k.textContent = "Test läuft …"; zeilen.length = 0; $("#liste").textContent = ""; $("#fazit").textContent = "";
   try { await test(); } catch (e) { $("#fazit").textContent = "Test abgebrochen: " + grund(e); }
   k.disabled = false; k.textContent = "Test wiederholen"; $("#kopieren").hidden = !zeilen.length;
+});
+const kommt = (el, name, ms = 25000) => new Promise((ok, nein) => { const uhr = setTimeout(() => nein(new Error(`„${name}“ kam nicht`)), ms); el.addEventListener(name, () => { clearTimeout(uhr); ok(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(uhr); nein(new Error("nicht abspielbar, Fehler " + (el.error?.code || "?"))); }, { once: true }); });
+const laeuftBis = async (el, s) => { const t = Date.now(); while (el.currentTime < s) { if (Date.now() - t > 20000) throw new Error("bleibt stehen"); await new Promise((r) => setTimeout(r, 100)); } };
+for (const [k, art, name] of [["film", "video", "Video"], ["lied", "audio", "Musik"]]) $("#" + k).addEventListener("click", async () => {
+  const el = document.createElement(art); el.playsInline = true; el.muted = art === "video"; el.src = $("#" + k).dataset.url; $("#buehne").replaceChildren(el); $("#" + k).disabled = true;
+  const los = el.play(); los.catch(() => {});   // ohne vorheriges Warten, sonst gilt der Tipp auf dem iPhone nicht mehr
+  await probe(k + "Spielt", `${name} abspielen, neuer Weg`, async () => { await los; await laeuftBis(el, 1); return `läuft, Länge ${Math.round(el.duration)} s`; });
+  if (gut[k + "Spielt"]) for (const [wort, teil] of [["nach vorn", 0.7], ["zurück", 0.2]]) await probe(k + teil, `${name} spulen, ${wort}`, async () => { const z = el.duration * teil, da = kommt(el, "seeked"); el.currentTime = z; await da; await laeuftBis(el, z + 0.8); return `läuft ab ${Math.round(z)} s weiter`; });
+  el.pause(); el.removeAttribute("src"); el.load(); $("#buehne").textContent = ""; $("#" + k).disabled = false; $("#kopieren").textContent = "Ergebnis kopieren";
 });
 $("#kopieren").addEventListener("click", async () => { const t = [$("#fazit").textContent, ...zeilen].join("\n"); try { await navigator.clipboard.writeText(t); $("#kopieren").textContent = "Kopiert"; } catch { prompt("Text kopieren:", t); } });
 </script></body></html>

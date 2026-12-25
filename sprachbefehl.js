@@ -275,10 +275,17 @@
   function wer() { return lies("ka.ich") || lies("fa.ich") || lies("rb.person") || ""; }
 
   /* ---------- Vorlesen: „Was steht heute an?“ (C38) ---------- */
-  function cockpitLesen(tok, datei) {
+  // Ein Modul in älterer Fassung bindet laden.js noch nicht ein: dann hier nachladen
+  if (!window.RB_LADEN) { var ls = document.createElement("script"); ls.src = "/laden.js?v=1"; document.head.appendChild(ls); }
+  // Datei über ihren Pfad lesen (laden.js, C208); null, wenn es sie nicht gibt
+  function dateiLesen(pfad) {
+    var opt = { token: function (abgelehnt) { return window.RB_LADEN.token(abgelehnt).then(function (t) { return t || token(); }); } };
+    return window.RB_LADEN.abruf("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + "?$select=id,@microsoft.graph.downloadUrl", opt)
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && window.RB_LADEN.datei(m, opt); }).then(function (r) { return r && r.ok ? r.json() : null; });
+  }
+  function cockpitLesen(datei) {
     var pfad = ((window.ORDNER ? ORDNER.pfad("Rüb Cockpit") : "Rüb Cockpit") + "/" + datei).split("/").map(encodeURIComponent).join("/");
-    return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", { headers: { Authorization: "Bearer " + tok } })
-      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return dateiLesen(pfad).catch(function () { return null; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
   var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
@@ -293,7 +300,7 @@
   function euro(n) { return Math.round(n).toLocaleString("de-DE") + " Euro"; }
   function fragen(b) {
     return token().then(ordnerKlar).then(function (tok) {
-      if (b.was === "realcash") return cockpitLesen(tok, "realcash.json").then(function (d) {
+      if (b.was === "realcash") return cockpitLesen("realcash.json").then(function (d) {
         var k = d && d.kennzahlen;
         if (!k) return { gelesen: "Real Cash hat noch keine Zahlen geliefert. Bitte Real Cash einmal öffnen." };
         var t = "Heute mindestens " + euro(k.marke) + " auf " + k.konto + ". Laut Plan " + euro(k.stand) + ", also " + euro(Math.abs(k.abstand)) + (k.abstand >= -0.5 ? " über" : " unter") + " der Marke.";
@@ -301,15 +308,14 @@
         if (k.ist) t += " Echter Stand am " + k.ist.datum.split("-").reverse().slice(0, 2).join(".") + ".: " + euro(k.ist.betrag) + ".";
         return { gelesen: t };
       });
-      if (b.was === "buero") return cockpitLesen(tok, "scan-eingang.json").then(function (d) {
+      if (b.was === "buero") return cockpitLesen("scan-eingang.json").then(function (d) {
         var e = (d && d.eintraege) || [];
         if (!e.length) return { gelesen: "Im Büro liegt nichts Neues." };
         return { gelesen: (e.length === 1 ? "Im Büro liegt eine Sache: " : "Im Büro liegen " + e.length + " Sachen. ") + e.slice(0, 3).map(function (x) { return x.titel; }).join(". ") + "." };
       });
       if (b.was === "liste") {
         var pfad = ((window.ORDNER ? ORDNER.pfad("Familie App") : "Familie App") + "/familie-daten.json").split("/").map(encodeURIComponent).join("/");
-        return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", { headers: { Authorization: "Bearer " + tok } })
-          .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        return dateiLesen(pfad).then(function (d) {
             var n = b.liste.toLowerCase(), l = ((d && d.listen) || []).filter(function (x) { var y = String(x.name).toLowerCase(); return y.indexOf(n) === 0 || n.indexOf(y) === 0; })[0];
             if (!l) return { gelesen: "Eine Liste „" + b.liste + "“ gibt es nicht." };
             var offen = (l.punkte || []).filter(function (p) { return !p.erledigt; }).map(function (p) { return p.text; });
@@ -372,7 +378,7 @@
   }
   function vorlesen(wann) {
     return token().then(ordnerKlar).then(function (tok) {
-      return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return cockpitLesen(tok, f); }));
+      return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return cockpitLesen(f); }));
     }).then(function (daten) {
       var text = tagesText(daten, wer(), null, wann);
       sprechen(text);

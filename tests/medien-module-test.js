@@ -1,6 +1,7 @@
 // C118 Stufe 2: Medien-Player in Büro (Mail-Anhänge, Scans), Kalender (Unterlage) und Familie (Fotos); Graph gemockt.
 // Start: Testserver auf 8780, dann node tests/medien-module-test.js
 const { chromium, devices } = require('playwright'), fs = require('fs'), path = require('path');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const clip = fs.readFileSync(path.join(__dirname, 'medien-clip.webm'));
 const wav = (() => { const n = 8000 * 20, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); return b; })();
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#6a8"/><text x="80" y="400" font-size="60">Testfoto</text></svg>');

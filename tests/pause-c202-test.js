@@ -2,6 +2,7 @@
 // Telefon und andere Apps sind nachgestellt: Das Handy hält den Ton an, die Seite sieht nur „pause“. Braucht ffmpeg.
 // Start: Testserver auf 8780, dann node tests/pause-c202-test.js
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const H = require('./musik-hilfe.js'); const lied = H.ton(120), clip = fs.readFileSync(path.join(__dirname, 'medien-clip.webm'));   // 90 s Testbild
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); let ok = true;

@@ -3,7 +3,7 @@
    Ordnerstruktur bestimmt der Nutzer (z. B. Jahre, Anlässe); die App zeigt Ordner als Kacheln,
    Bilder und Videos als Vorschau-Raster, Antippen öffnet groß (Wischen/Pfeiltasten blättern).
    Kacheln sind Vorschaubilder von Microsoft (auch HEIC wird so anzeigbar), die Großansicht lädt das Original
-   nach (C205), Videos kommen über einen kurzlebigen Download-Link. Nichts wird auf dem Gerät gespeichert, keine Namen oder Inhalte im Code.
+   nach (C205), Videos kommen in Teilstücken (laden.js, C208). Nichts wird auf dem Gerät gespeichert, keine Namen oder Inhalte im Code.
    Die Großansicht kommt aus medien.js (C118). Abspaltbar: braucht nur AUTH.token() und RB_MEDIEN. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
@@ -94,7 +94,7 @@
     }
 
     function kachel(x, i) {
-      return `<button type="button" data-i="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + (datumText(x) || x.name))}">${window.RB_MEDIEN.kachelbild(x) ? window.RB_MEDIEN.kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
+      return `<button type="button" data-i="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + (datumText(x) || x.name))}">${window.RB_MEDIEN.hatKachel(x) ? window.RB_MEDIEN.kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
     }
 
     async function laden() {
