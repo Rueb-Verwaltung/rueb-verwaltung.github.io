@@ -8,6 +8,7 @@
    Eingebunden auch in Büro (Anhänge, Scans), Kalender (Unterlage) und Familie (Fotos).
    Nur lesen: Es wird nichts angelegt, verschoben, geteilt oder gelöscht. Auf dem Gerät liegt nur die
    gemerkte Stelle je Video (rb.medien.stellen: Kennung und Sekunde, kein Name).
+   Großansicht (C205): erst die Vorschau von Microsoft, dann das Original; „Original sichern“ gibt die unveränderte Datei heraus.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token(), optional ORDNER und RB_MUSIK. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
@@ -34,9 +35,14 @@
   const datumText = (x) => { const d = x.photo?.takenDateTime || x.fileSystemInfo?.createdDateTime || x.createdDateTime; return d ? new Date(d).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; };
   const vorschau = (x, g) => x.thumbnails?.[0]?.[g]?.url || x.thumbnails?.[0]?.large?.url || "";
   const dauer = (ms) => { if (!ms) return ""; const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+  // Frische Abruf-Adresse und Größe der Originaldatei
+  async function angaben(x) {
+    const d = await api(`/items/${encodeURIComponent(x.id)}`); x.webUrl ||= d.webUrl || "";
+    return { url: d["@microsoft.graph.downloadUrl"] || "", groesse: d.size ?? x.size ?? 0 };
+  }
   async function adresse(x) {
     if (x.url) return x.url;
-    if (x.id) { const d = await api(`/items/${encodeURIComponent(x.id)}`); x.webUrl ||= d.webUrl || ""; return d["@microsoft.graph.downloadUrl"] || ""; }
+    if (x.id) return (await angaben(x)).url;
     // Anhang: einmal laden, für die Dauer des Betrachters halten
     const b = B; if (b.urls.has(x)) return b.urls.get(x);
     // iPhone spielt nur mit passendem Dateityp ab; Mail-Programme melden oft nur „octet-stream“
@@ -49,13 +55,32 @@
 
   const TYPEN = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif" };
   // Als App auf dem iPhone gibt es keinen Download: dort das Teilen-Menü („In Dateien sichern“)
+  const istIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   async function sichernAufGeraet(e, url, name) {
-    if (!/iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return;
+    if (!istIphone()) return;
     if (!navigator.canShare) return;
     e.preventDefault();
     try { const d = await (await fetch(url)).blob(); await navigator.share({ files: [new File([d], name, { type: d.type })] }); }
     catch (f) { if (f.name !== "AbortError") window.open(url, "_blank"); }
   }
+
+  /* ---------- Schärfere Kacheln (C205) ----------
+     „medium“ ist höchstens 176 px lang, eine Kachel auf dem iPhone braucht rund 350. Die passende Größe wird gleich mit
+     der Ordnerliste bestellt, also ohne Einzelabruf je Kachel. Microsoft beschreibt eigene Größen nur für einzelne Dateien;
+     lehnt OneDrive sie in der Liste ab oder liefert keine Bilder, gilt bis zum Neuladen wieder „medium“. */
+  const KACHEL = "c480x480"; let eigeneGroesse = true;
+  const kachelbild = (x) => x.thumbnails?.[0]?.[KACHEL]?.url || vorschau(x, "medium");
+  // hole = api des Aufrufers, pfad endet auf „$expand=thumbnails“
+  async function mitVorschau(hole, pfad) {
+    if (!eigeneGroesse) return hole(pfad);
+    let d = null; try { d = await hole(`${pfad}($select=medium,large,${KACHEL})`); } catch (e) { if (![400, 500, 501].includes(e.status)) throw e; }
+    const bilder = (d?.value || []).filter((x) => x.file && istBild(x));
+    if (d && (!bilder.length || bilder.some(kachelbild))) return d;
+    const alt = await hole(pfad); eigeneGroesse = false; return alt;
+  }
+  // Einzelnes Kachelbild nicht abrufbar: auf „medium“ ausweichen (ein Fehler steigt nicht auf, daher beim Einfangen)
+  const kachelHtml = (x) => { const u = kachelbild(x), m = vorschau(x, "medium"); return `<img src="${escH(u)}"${m && m !== u ? ` data-ersatz="${escH(m)}"` : ""} alt="" loading="lazy" decoding="async">`; };
+  addEventListener("error", (e) => { const i = e.target; if (i?.tagName === "IMG" && i.dataset.ersatz) { const u = i.dataset.ersatz; delete i.dataset.ersatz; i.src = u; } }, true);
 
   /* ---------- Nur einer spielt, das Mikrofon hat Vorrang (C202) ----------
      Jeder Player meldet sich mit { el, halt() } an; halt() heißt Pause: Titel und Stelle bleiben, weiter geht es per ▶.
@@ -146,11 +171,18 @@
       .med-gross .leiste { padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
       .med-gross .leiste span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .med-gross .tasten { padding: 8px 10px max(10px, env(safe-area-inset-bottom)); }
+      .med-gross .tasten { position: relative; }
       .med-gross .tasten button { flex: 1; font-size: 22px; }
+      .med-gross .tasten [data-sichern] { flex: 2; font-size: 15px; }
+      .med-gross .marke { position: absolute; left: 10px; bottom: 100%; padding: 3px 9px; border-radius: 8px; background: #000; color: #fff; border: 1px solid rgba(255,255,255,.3); font-size: 13px; pointer-events: none; }
+      .med-gross .tafel { position: absolute; left: 10px; right: 10px; bottom: 100%; z-index: 1; padding: 12px; border: 1px solid rgba(255,255,255,.3); border-radius: 12px; background: #1c1c1e; font-size: 15px; line-height: 1.45; }
+      .med-gross .tafel p { margin: 0 0 10px; }
+      .med-gross .tafel div { display: flex; flex-wrap: wrap; gap: 8px; }
+      .med-gross .tafel button, .med-gross .tafel a { flex: 1 1 auto; font-size: 15px; }
       .med-gross button, .med-gross a { min-width: 44px; min-height: 48px; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; text-decoration: none; display: inline-grid; place-items: center; padding: 0 10px; cursor: pointer; }
       .med-gross button:disabled { opacity: .35; }
       .med-gross [hidden] { display: none; }
-      .med-gross .buehne { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; touch-action: none; overscroll-behavior: contain; }
+      .med-gross .buehne { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; container-type: size; touch-action: none; overscroll-behavior: contain; }
       .med-gross img, .med-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
       .med-gross video { width: 100%; height: 100%; }
       .med-gross audio { width: min(100% - 24px, 560px); }
@@ -168,14 +200,15 @@
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
-      <div class="buehne"></div><div class="tasten"><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
+      <div class="buehne"></div><div class="tasten"><span class="marke" role="status" hidden></span><div class="tafel" role="alert" hidden></div><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-sichern hidden>Original sichern</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0 };
-    el.addEventListener("close", beendet);   // auch über die Zurück-Geste (gemeinsam.js)
+    B = { el, liste, i, mehr, sichern: null, urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null };
+    el.addEventListener("close", () => { if (B?.el === el) beendet(); });   // auch über die Zurück-Geste (gemeinsam.js); kommt verspätet, darf keinen neueren Betrachter treffen
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
     el.querySelector("[data-nach]").addEventListener("click", () => blaettern(1));
     el.querySelector("[data-zoom]").addEventListener("click", () => zoom());
+    el.querySelector("[data-sichern]").addEventListener("click", originalSichern);
     el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(undefined, e.clientX, e.clientY); });
     el.addEventListener("keydown", (e) => {
       if (e.target.closest("video, audio")) return;   // Pfeile spulen im Video
@@ -194,7 +227,7 @@
     const r = f.getBoundingClientRect(), vor = img?.getBoundingClientRect(); mx ??= r.left + r.width / 2; my ??= r.top + r.height / 2;
     if (img && B.stufe === 1) B.breite = vor.width;
     const ax = img && (mx - vor.left) / vor.width, ay = img && (my - vor.top) / vor.height;
-    B.stufe = s; f.classList.toggle("nah", s > 1); if (img) img.style.width = s > 1 ? B.breite * s + "px" : "";
+    B.stufe = s; f.classList.toggle("nah", s > 1); if (img) img.style.width = s > 1 ? B.breite * s + "px" : img.rbBreite || "";
     k.textContent = s > 1 ? "−" : "+"; k.setAttribute("aria-label", s > 1 ? "Verkleinern" : "Vergrößern");
     if (s > 1) { const n = img.getBoundingClientRect(); f.scrollLeft += n.left + ax * n.width - mx; f.scrollTop += n.top + ay * n.height - my; }
   }
@@ -202,6 +235,9 @@
      zwei Finger oder Doppeltipp = zoomen. Der Bildschirmrand bleibt der Zurück-Geste des Systems. */
   function gesten(el, buehne) {
     let g = null, tipp = null;
+    // Solange ein Finger aufliegt, wird das Bild nicht getauscht: Die laufende Geste hängt am alten Bild
+    const finger = (e) => { if (!B) return; B.finger = e.touches.length; if (!B.finger && B.nachFinger) { const f = B.nachFinger; B.nachFinger = null; setTimeout(f); } };
+    for (const n of ["touchstart", "touchend", "touchcancel"]) buehne.addEventListener(n, finger, { passive: true });
     const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const erlaubt = (e) => {
       const t = e.touches[0], v = e.target.closest("video");
@@ -235,6 +271,7 @@
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
     B.sichern?.(); B.sichern = null; B.abmelden?.(); B.abmelden = null;
+    originalWeg(B); sichernEnde(B); marke(B, "");
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
     window.RB_MUSIK?.sitzung?.();   // Sperrbildschirm wieder der Musik geben
   }
@@ -251,7 +288,8 @@
     };
     const knoepfe = () => { q("[data-od]").hidden = !x.webUrl; if (x.webUrl) q("[data-od]").href = x.webUrl; q("[data-zoom]").hidden = !buehne.querySelector("img"); };
     q(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + (b.liste.length > 1 ? `  (${i + 1}/${b.liste.length})` : "");
-    q("[data-vor]").disabled = i === 0; q("[data-nach]").disabled = i === b.liste.length - 1; q(".tasten").hidden = b.liste.length < 2;
+    q("[data-vor]").disabled = i === 0; q("[data-nach]").disabled = i === b.liste.length - 1; for (const k of ["[data-vor]", "[data-nach]"]) q(k).hidden = b.liste.length < 2;
+    q("[data-sichern]").hidden = !((x.id || x.finden || x.holen) && (istBild(x) || istVideo(x))); q(".tasten").hidden = b.liste.length < 2 && q("[data-sichern]").hidden;
     buehne.innerHTML = `<p class="hinweis">Wird geladen …</p>`; knoepfe();
     // Nächste Seite nachladen; die Liste gehört dem Aufrufer und wächst mit
     if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) vorladen(b); if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
@@ -280,10 +318,10 @@
     vorladen(b);
   }
   async function foto(x, buehne, aktuell, hinweis) {
-    // GIF im Original, damit es sich bewegt; sonst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
+    // GIF im Original, damit es sich bewegt; sonst zuerst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
     const quellen = !x.id || /\.gif$/i.test(x.name) ? [() => adresse(x)] : [() => gross(x)];
     const b = B, v = b.bilder.get(x);
-    if (v && await v.fertig) { if (aktuell()) { buehne.replaceChildren(v.img); b.gezeigt = true; vorladen(b); } return; }
+    if (v && await v.fertig) { if (aktuell()) { vorschauZeigen(x, buehne, v.img); b.gezeigt = true; vorladen(b); original(x, b, aktuell); } return; }
     if (!aktuell()) return;
     if (x.id) quellen.push(async () => vorschau(x, "large"), () => adresse(x));
     for (const hole of quellen) {
@@ -294,13 +332,147 @@
       const ok = await new Promise((f) => { img.onload = () => f(true); img.onerror = () => f(false); });
       if (!aktuell()) return;
       if (ok) {
-        buehne.replaceChildren(img); b.gezeigt = true;
-        if (x.id && !/\.gif$/i.test(x.name)) b.bilder.set(x, { img, da: true, ende() {}, fertig: Promise.resolve(true) });   // für den Weg zurück
-        vorladen(b); return;
+        const klein = quellen.length > 1 && hole !== quellen[quellen.length - 1];   // letzte Quelle ist das Original selbst
+        if (klein) vorschauZeigen(x, buehne, img); else buehne.replaceChildren(img);
+        b.gezeigt = true;
+        if (klein) b.bilder.set(x, { img, da: true, ende() {}, fertig: Promise.resolve(true) });   // für den Weg zurück
+        vorladen(b); if (klein) original(x, b, aktuell); return;
       }
     }
     hinweis(!x.id ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
   }
+  /* ---------- Original in der Großansicht (C205) ----------
+     Nur für das gerade offene Foto, nie im Voraus. Es ersetzt die Vorschau an gleicher Stelle, in gleicher Größe und Zoomstufe.
+     Beim Weiterblättern wird das Laden abgebrochen und der Speicher freigegeben. */
+  const ORIGINAL_NACH = 250, ORIGINAL_MAX = 80 * 1048576, SICHERN_MAX = 200 * 1048576;
+  const unlesbar = new Set();   // Formate, die dieses Gerät nicht anzeigt (HEIC auf Android, TIFF): nur einmal probieren
+  const endung = (x) => (/\.([a-z0-9]+)$/i.exec(x.name) || [])[1]?.toLowerCase() || "";
+  const marke = (b, t) => { const m = b.el.querySelector(".marke"); m.textContent = t; m.hidden = !t; };
+
+  // Vorschau von Anfang an so groß anlegen, wie das Original erscheinen wird; dann springt beim Tausch nichts
+  function vorschauZeigen(x, buehne, img) {
+    const w = img.naturalWidth, h = img.naturalHeight, lang = Math.max(x.image?.width || 0, x.image?.height || 0);
+    if (w && h) img.rbBreite = `min(100cqw, ${(w / h * 100).toFixed(4)}cqh, ${Math.round(w * Math.max(1, lang / Math.max(w, h)))}px)`;
+    img.style.width = img.rbBreite || ""; buehne.replaceChildren(img);
+  }
+
+  // Datei in den Arbeitsspeicher holen. Ohne Anmeldekopf, damit der Browser keine Vorabfrage stellt (die beantwortet OneDrive nicht)
+  async function holen(url, x, { signal, max, fort } = {}) {
+    const zuGross = () => Object.assign(new Error("Zu groß"), { zuGross: true });
+    const res = await fetch(url, { signal, cache: "no-store" }); if (!res.ok) throw Object.assign(new Error("OneDrive " + res.status), { status: res.status });
+    const ganz = +res.headers.get("content-length") || 0, teile = []; let da = 0;
+    const typ = TYPEN[endung(x)] || (res.headers.get("content-type") || "").split(";")[0] || mime(x);
+    if (ganz > max) { res.body?.cancel().catch(() => {}); throw zuGross(); }
+    if (!res.body) return new Blob([await res.blob()], { type: typ });
+    for (const r = res.body.getReader(); ;) {
+      const { done, value } = await r.read(); if (done) break;
+      teile.push(value); da += value.length; if (da > max) { r.cancel().catch(() => {}); throw zuGross(); }
+      fort?.(da, ganz);
+    }
+    return new Blob(teile, { type: typ });
+  }
+
+  function originalWeg(b) {
+    const o = b.orig; if (!o) return; b.orig = null; b.nachFinger = null; o.weg = true; o.abbruch.abort();
+    if (o.img) { o.img.onload = o.img.onerror = null; o.img.removeAttribute("src"); }
+    if (o.url) URL.revokeObjectURL(o.url); o.blob = null;
+  }
+  async function original(x, b, aktuell) {
+    originalWeg(b); if (!aktuell() || !x.id) return;
+    const o = b.orig = { x, abbruch: new AbortController(), blob: null, daten: null, img: null, url: "", weg: false };
+    const bleibt = () => { if (!o.weg) marke(b, "Vorschau"); };
+    if (unlesbar.has(endung(x)) || x.size > ORIGINAL_MAX) return bleibt();
+    marke(b, "Original wird geladen …");
+    // daten: das Original als Blob oder null; „Original sichern“ hängt sich hier an, statt ein zweites Mal zu laden
+    let direkt = "";
+    o.daten = (async () => {
+      await new Promise((f) => setTimeout(f, ORIGINAL_NACH)); if (o.weg) return null;   // zügiges Blättern lädt nichts
+      const a = await angaben(x); if (o.weg || !a.url || a.groesse > ORIGINAL_MAX) return null;
+      try { return await holen(a.url, x, { signal: o.abbruch.signal, max: ORIGINAL_MAX }); }
+      catch (e) { if (!o.weg && e.name === "TypeError") direkt = a.url; return null; }   // Abruf gesperrt (CORS): Ein Bild darf der Browser trotzdem laden
+    })().catch(() => null);
+    const blob = await o.daten; if (o.weg) return;
+    if (!blob && !direkt) return bleibt();
+    o.blob = blob; if (blob) o.url = URL.createObjectURL(blob);
+    const img = o.img = new Image(); img.alt = datumText(x) || x.name;
+    let ok = await new Promise((f) => { img.onload = () => f(img.naturalWidth > 0); img.onerror = () => f(false); img.src = o.url || direkt; });
+    if (ok && !o.weg && img.decode) ok = await img.decode().then(() => true, () => false);   // erst fertig entpackt tauschen, sonst blitzt es
+    if (o.weg) return;
+    if (!ok) {
+      if (blob && !/^(jpe?g|png|webp)$/.test(endung(x))) unlesbar.add(endung(x));
+      if (o.url) { URL.revokeObjectURL(o.url); o.url = ""; } o.img = null; return bleibt();
+    }
+    const tauschen = () => {
+      if (o.weg || !aktuell()) return;
+      const buehne = b.el.querySelector(".buehne"), alt = buehne.querySelector("img"); if (!alt) return;
+      const l = buehne.scrollLeft, t = buehne.scrollTop;
+      img.rbBreite = alt.rbBreite; img.style.width = alt.style.width; alt.replaceWith(img); buehne.scrollLeft = l; buehne.scrollTop = t;
+      marke(b, "");
+    };
+    if (b.finger) b.nachFinger = tauschen; else tauschen();
+  }
+
+  /* ---------- „Original sichern“ (C205) ----------
+     iPhone: Teilen-Menü, sonst Download; immer die unveränderte Datei mit ihrem Namen. Safari öffnet das Teilen-Menü nur kurz
+     nach einem Tipp; ist er nach langem Laden abgelaufen, steht am Knopf „Jetzt sichern“.
+     Über 200 MB oder bei gesperrtem Abruf: Link, über den der Browser selbst lädt, ohne Umweg über den Arbeitsspeicher. */
+  const sichernText = (b, t = "Original sichern") => { b.el.querySelector("[data-sichern]").textContent = t; };
+  function sichernEnde(b) { b.sicher?.abbruch.abort(); b.sicher = null; sichernText(b); b.el.querySelector(".tafel").hidden = true; }
+  function tafel(b, text, url, x) {
+    const t = b.el.querySelector(".tafel"), link = (u, n) => `<a href="${escH(u)}" target="_blank" rel="noopener">${n}</a>`;
+    t.innerHTML = `<p>${escH(text)}</p><div>${url ? link(url, "Direkt laden") : ""}${x.webUrl ? link(x.webUrl, "In OneDrive öffnen") : ""}<button type="button">Schließen</button></div>`;
+    t.querySelector("button").addEventListener("click", () => { t.hidden = true; }); t.hidden = false;
+  }
+  const gb = (n) => (n >= 1e9 ? (n / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " GB" : Math.round(n / 1e6) + " MB");
+  // Bis navigator.share darf hier nichts abgewartet werden, sonst gilt der Tipp in Safari nicht mehr
+  async function ausgeben(b, s) {
+    const { x, blob } = s, datei = new File([blob], x.name, { type: blob.type });
+    if (!istIphone()) {
+      const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = x.name;
+      b.el.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60e3); return sichernEnde(b);
+    }
+    try {
+      if (!navigator.canShare?.({ files: [datei] })) throw new Error();
+      s.teilt = true; await navigator.share({ files: [datei] });
+    } catch (e) {
+      if (b.sicher !== s) return;
+      if (e.name === "NotAllowedError" && !s.bereit) { s.bereit = true; s.teilt = false; sichernText(b, "Jetzt sichern"); return; }
+      if (e.name !== "AbortError") {
+        const url = x.id ? (await angaben(x).catch(() => ({}))).url : ""; if (b.sicher !== s) return;
+        sichernEnde(b); return tafel(b, "Das Teilen-Menü nimmt diese Datei nicht an.", url, x);
+      }
+    }
+    if (b.sicher === s) sichernEnde(b);
+  }
+  async function originalSichern() {
+    const b = B, x = b.liste[b.i], alt = b.sicher;
+    if (alt?.teilt) return;
+    if (alt?.bereit) return ausgeben(b, alt);
+    if (alt) return sichernEnde(b);   // zweiter Tipp während des Ladens = abbrechen
+    const o = b.orig?.x === x ? b.orig : null, s = b.sicher = { x, blob: o?.blob || null, bereit: false, teilt: false, abbruch: new AbortController() };
+    b.el.querySelector(".tafel").hidden = true;
+    if (s.blob) return ausgeben(b, s);
+    sichernText(b, "Lädt … Abbrechen"); let url = "";
+    try {
+      if (o?.daten) { s.blob = await o.daten; if (b.sicher !== s) return; }
+      if (!s.blob) {
+        if (!x.id && x.finden) x.id = await x.finden();
+        const a = x.id ? await angaben(x) : { url: await adresse(x), groesse: 0 }; if (b.sicher !== s) return;
+        url = x.id ? a.url : ""; if (!a.url) throw new Error("Datei nicht abrufbar");
+        if (a.groesse > SICHERN_MAX) throw Object.assign(new Error(), { zuGross: true, groesse: a.groesse });
+        let zuletzt = -1;
+        s.blob = await holen(a.url, x, { signal: s.abbruch.signal, max: SICHERN_MAX, fort: (da, ganz) => {
+          const p = Math.floor(da / (ganz || a.groesse || Infinity) * 100); if (b.sicher === s && p > zuletzt && p <= 100) { zuletzt = p; sichernText(b, `${p} % · Abbrechen`); }
+        } });
+      }
+    } catch (e) {
+      if (b.sicher !== s) return; sichernEnde(b);
+      return tafel(b, e.zuGross ? `Diese Datei ist ${e.groesse ? gb(e.groesse) + " groß" : "sehr groß"}. „Direkt laden“ übergibt sie dem Browser, sie landet bei den Downloads.`
+        : e.offline || navigator.onLine === false ? "Keine Verbindung. Bitte später noch einmal versuchen." : url ? "Die App kann die Datei nicht selbst laden. „Direkt laden“ übergibt sie dem Browser." : "Das Original ist gerade nicht abrufbar.", url, x);
+    }
+    if (b.sicher === s) return ausgeben(b, s);
+  }
+
   const FRISCH = 45 * 60e3;   // Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
   async function abspieler(x, buehne, aktuell, hinweis) {
     window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
@@ -355,7 +527,7 @@
   /* ---------- Ansicht „Medien“ ---------- */
   async function inhalt(id) {
     let url = `/items/${encodeURIComponent(id)}/children?$top=200&$expand=thumbnails`, alle = [], n = 0;
-    while (url && n++ < SEITEN) { const d = await api(url); alle.push(...(d.value || [])); url = d["@odata.nextLink"]; }
+    while (url && n++ < SEITEN) { const d = await (n === 1 ? mitVorschau(api, url) : api(url)); alle.push(...(d.value || [])); url = d["@odata.nextLink"]; }
     alle = alle.filter((x) => !privat(x)).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
     const dateien = alle.filter((x) => x.file);
     return { ordner: alle.filter((x) => x.folder), sicht: dateien.filter((x) => istBild(x) || istVideo(x)), ton: dateien.filter(istTon), mehr: !!url };
@@ -392,7 +564,7 @@
     box.querySelector("[data-zu]").addEventListener("click", zurueck);
     box.querySelector(".med-geraet").addEventListener("click", vomGeraet);
     const zeile = (x, art, klein) => `<li><button type="button" data-${art}="${escH(x.id)}"><span class="t${art === "ordner" ? " ordner" : ""}">${escH(art === "ton" ? window.RB_MUSIK?.titel(x) || x.name : x.name)}</span><small>${escH(klein)}</small></button></li>`;
-    const kachel = (x, i) => `<button type="button" data-sicht="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + x.name)}">${vorschau(x, "medium") ? `<img src="${escH(vorschau(x, "medium"))}" alt="" loading="lazy" decoding="async">` : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
+    const kachel = (x, i) => `<button type="button" data-sicht="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + x.name)}">${kachelbild(x) ? kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
 
     async function laden() {
       const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
@@ -418,5 +590,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon };
+  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, kachelHtml };
 })();
