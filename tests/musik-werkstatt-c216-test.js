@@ -5,7 +5,7 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
 (async () => {
   let ok = true; const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info)?.slice(0, 900)); } };
   /* ---------- id3.js ohne Browser ---------- */
-  const jpg = farbe('a.jpg', 'red'), t2 = ton(2), txt = (v, id, s) => rahmen(v, id, Buffer.concat([Buffer.from([0]), Buffer.from(s, 'latin1')]));
+  const jpg = farbe('a.jpg', 'red'), t2 = ton(12), txt = (v, id, s) => rahmen(v, id, Buffer.concat([Buffer.from([0]), Buffer.from(s, 'latin1')]));
   for (const v of [2, 3, 4]) {
     const bild = v === 2 ? null : rahmen(v, 'APIC', apic(jpg)), popm = v === 2 ? null : rahmen(v, 'POPM', Buffer.from('a@b\0\xff', 'latin1'));
     const d = Buffer.concat([tag(v, [titelText(v, 'Alt'), txt(v, v === 2 ? 'TP1' : 'TPE1', 'Wer'), ...(popm ? [popm] : []), ...(bild ? [bild] : [])]), t2]);

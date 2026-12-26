@@ -443,5 +443,35 @@
   }
   const ausAdresse = () => { if (location.hash === "#musik") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
+  /* Playlist überlebt das Verlassen der Startseite: anderes Modul, neue App-Fassung, Neuladen. Jedes Modul ist eine eigene Seite, der
+     Ton endet dort also. Beim Verlassen werden Reihe, Titel und Stelle gemerkt (nur in diesem Fenster, bis die App geschlossen wird).
+     Zurück auf der Startseite geht es dort weiter: von selbst, wenn die Musik lief und das höchstens 30 Minuten her ist, sonst per ▶
+     (auch, wenn das Handy den Ton nicht von selbst starten lässt). ✕ und Abmelden vergessen die Reihe.
+     Dateien vom Gerät (ohne id) sind danach nicht mehr erreichbar und fallen heraus. */
+  const MERK = "rb-musik-weiter", VON_SELBST = 30 * 60e3; let gelesen = false;
+  function merkeReihe() {
+    if (!gelesen) return;   // verlassen, bevor das Gemerkte gelesen war: stehen lassen
+    const x = jetzt(), l = S.reihe.filter((y) => y.id);
+    try {
+      if (!x?.id) return sessionStorage.removeItem(MERK);
+      sessionStorage.setItem(MERK, JSON.stringify({ seit: Date.now(), reihe: l.map(({ id, name, size, audio }) => ({ id, name, size, audio, file: {} })), i: l.indexOf(x),
+        stelle: ton.ended ? 0 : S.ab || S.stelle, zufall: S.zufall, lief: laeuft() || (S.laedt && !S.halt) }));
+    } catch {}
+  }
+  async function fortsetzen() {
+    let m = null; try { m = JSON.parse(sessionStorage.getItem(MERK)); sessionStorage.removeItem(MERK); } catch {}
+    gelesen = true;
+    if (!m?.reihe?.[m.i] || S.i >= 0) return;
+    if (!(await AUTH.token().catch(() => true)) || S.i >= 0) return;   // inzwischen abgemeldet; ohne Netz bleibt die Reihe
+    S.reihe = m.reihe; S.zufall = !!m.zufall;
+    if (m.lief && Date.now() - m.seit < VON_SELBST) return spiele(m.i, m.stelle);
+    S.i = m.i; S.stelle = m.stelle; zeigen();
+  }
+  addEventListener("DOMContentLoaded", fortsetzen); addEventListener("pagehide", merkeReihe);
+  // Der Browser hatte die Seite nur eingefroren: Reihe und Stelle sind noch da
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted) return; let m = null; try { m = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
+    if (m?.lief && S.i >= 0 && !laeuft() && Date.now() - m.seit < VON_SELBST) weiter(); else zeigen();
+  });
   window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: [...vorrat].filter(([, v]) => v.url).map(([x]) => x.name) }) };
 })();
