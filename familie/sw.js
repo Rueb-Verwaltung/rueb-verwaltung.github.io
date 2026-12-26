@@ -1,5 +1,5 @@
 // App-Dateien: siehe /sw-schnell.js. OneDrive-Inhalte werden NIE zwischengespeichert.
-const CACHE = "familie-v50";
+const CACHE = "familie-v51";
 importScripts("/sw-schnell.js");   // C196: sofort aus dem Speicher, Neues über ?v=
 importScripts("/laden.js?v=1");   // C208: Video und Musik aus dem OneDrive in Teilstücken, nie zwischengespeichert
 const DATEIEN = ["./", "index.html", "app.css", "config.js", "nachholen.js", "speicher.js", "app.js", "karten.js", "vorlagen.js", "angebote.js", "listen.js", "lib/qrcode.js", "fonts/barlow-400.woff2", "fonts/barlow-500.woff2", "fonts/barlow-600.woff2", "manifest.webmanifest", "icons/icon-192.png", "icons/logo.png"];
