@@ -13,6 +13,18 @@
     if (loch) for (const d of [-1, 1]) { g.fillStyle = loch; g.beginPath(); g.arc(12 * W / 210, H / 2 + d * 40 * W / 210, 2.75 * W / 210, 0, 7); g.fill(); }   // Lochung nach DIN: 80 mm Abstand, 12 mm vom Rand
     return { c, text: zeilen.join(" ") };
   }
+  // Formular wie eine Lohnabrechnung (alles erfunden): sehr kleine, graue Schrift, dünne senkrechte und waagrechte Linien, Fußnoten
+  function formular() {
+    const W = 1700, H = Math.round(W * Math.SQRT2), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), klein = [];
+    g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W, H);
+    const z = (t, x, y, gr, farbe = "#1a1a1c", schrift = "Arial") => { g.fillStyle = farbe; g.font = `${gr}px ${schrift}`; g.fillText(t, x, y); if (gr < 22) klein.push([x, y - gr, g.measureText(t).width, gr * 1.25]); }, l = (x0, y0, x1, y1, b = 2) => { g.strokeStyle = "#2a2a2c"; g.lineWidth = b; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+    z("Abrechnung der Beispielbezüge", 140, 140, 30); z("für Dezember 2026", 650, 140, 30, "#1a1a1c", "Courier New");
+    for (let b = 0; b < 9; b++) { const y = 180 + b * 235; l(140, y, 1580, y);
+      ["Personal-Nr.", "Geburtsdatum", "Faktor", "Konfession", "Freibetrag jährl.", "Eintritt", "Urlaub Tage", "Betrag"].forEach((t, i) => { z(t, 146 + i * 180, y + 22, 17, "#3a3a3c"); l(140 + i * 180, y, 140 + i * 180, y + 40, 1.5); z(String(1034.5 + b * 111 + i * 7).replace(".", ","), 150 + i * 180, y + 74, 30, "#1a1a1c", "Courier New"); });
+      for (let k = 0; k < 3; k++) z("Steuer-Brutto, Solidaritätszuschlag, Kirchensteuer, Beitrag zur Pflegeversicherung, Netto-Abzüge", 146, y + 118 + k * 30, 17, "#3a3a3c"); }
+    for (let k = 0; k < 4; k++) z(k + 1 + " Std = Stunden, T = Tage, Km = Kilometer, St = Stück, E = Einmalbezug, P = Pauschalierung, A = Abfindung, V = Vorjahr, W = Entgeltguthaben", 146, 2300 + k * 20, 14, "#3a3a3c");
+    l(1340, 600, 1340, 2260); l(1580, 600, 1580, 2260); return { c, text: "", klein };
+  }
   // Schlagschatten von Handy und Arm bei Licht von oben: { x, y: Mitte 0..1, weich: Randbreite, tief: Abdunklung, dreh: Grad }
   function handy(x, y, s) {
     const a = (s.dreh || 0) * Math.PI / 180, dx = x - s.x, dy = (y - s.y) * 4 / 3, u = dx * Math.cos(a) + dy * Math.sin(a), v = dy * Math.cos(a) - dx * Math.sin(a);
@@ -20,8 +32,8 @@
     const q = Math.min(1, Math.max(0, 0.5 - ab / s.weich)); return 1 - s.tief * q * q * (3 - 2 * q);
   }
   function foto(e) {
-    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier, schatten, loch, finger, knick, falz, hart = 0.7, nachbar } = e;
-    const r = zufall(saat), b = brief(verh, voll, papier, loch), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
+    const { W = 3024, H = 4032, kipp = 0, dreh = 0, neig = 0, welle = 0, art = "zylinder", tisch = "holz", verh = Math.SQRT2, groesse = 0.86, licht = 0.35, rausch = 5, saat = 7, voll = 1, unschaerfe = 0, papier, schatten, loch, finger, knick, falz, hart = 0.7, nachbar, form } = e;
+    const r = zufall(saat), b = form ? formular() : brief(verh, voll, papier, loch), tex = b.c.getContext("2d").getImageData(0, 0, b.c.width, b.c.height), tw = tex.width, th = tex.height;
     const px = new Uint8ClampedArray(W * H * 4), U = new Float32Array(W * H).fill(-1), V = new Float32Array(W * H);
     // Tisch
     const farbe = { holz: [128, 88, 56], dunkel: [52, 54, 60], hell: [214, 208, 198], weiss: [232, 231, 229], kariert: [150, 60, 60] }[tisch];
@@ -62,7 +74,7 @@
       g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 2.5 * mm; g.beginPath(); g.moveTo(-60, -10); g.lineTo(tiefe - 10, -9); g.bezierCurveTo(tiefe + 3, -9, tiefe + 3, 9, tiefe - 10, 9); g.lineTo(-60, 11); g.closePath(); const v = g.createLinearGradient(0, -10, 0, 11); v.addColorStop(0, haut[0]); v.addColorStop(0.45, haut[1]); v.addColorStop(1, haut[2]); g.fillStyle = v; g.fill();
       g.shadowBlur = 0; g.fillStyle = "rgba(245,205,190,.75)"; g.beginPath(); g.ellipse(tiefe - 8, 0, 7, 5.5, 0, 0, 7); g.fill(); g.restore(); }
     if (unschaerfe) { g.filter = `blur(${unschaerfe}px)`; g.drawImage(c, 0, 0); g.filter = "none"; }
-    return { canvas: c, U, V, W, H, ecken: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => bild(s, t).slice(0, 2)), text: b.text, verh };
+    return { canvas: c, U, V, W, H, ecken: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => bild(s, t).slice(0, 2)), text: b.text, verh, tex, klein: b.klein };
   }
   const LISTE = {
     "gerade, Holz": { kipp: 12, dreh: 4 }, "schräg, dunkel": { kipp: 32, dreh: -14, neig: 12, tisch: "dunkel" }, "heller Tisch": { kipp: 15, dreh: 7, tisch: "hell" }, "weiß auf weiß": { kipp: 14, dreh: -5, tisch: "weiss" }, "Karodecke": { kipp: 18, dreh: 9, tisch: "kariert" },
@@ -83,5 +95,11 @@
   // Ohne Hilfe nicht zu schaffen: hier muss Tippen helfen
   const TIPPEN = { "Lage fehlt": { kipp: 5.4681, dreh: 6.5228, neig: 4.9289, tisch: "kariert", falz: { t: [[0, -0.1363], [0.5, 0], [1, -0.1363]], s: [[0, -0.0954], [0.5, 0], [1, -0.0954]] }, hart: 2.3607, licht: 0.1167, voll: 0.3, groesse: 0.8844, saat: 6 },
     "Kante unsichtbar": { kipp: 24.8286, dreh: -3.3112, neig: -0.9823, tisch: "weiss", falz: F3(0.0565), hart: 1.5441, licht: 0.6499, groesse: 0.6203, saat: 31, knick: K3 } };
-  window.SZENEN = { foto, brief, LISTE, GEFALTET, NACHBAR, TIPPEN };
+  // Geknicktes Formular, etwas unscharf: feine Schrift muss lesbar, Spalten gerade und der Rand sauber werden
+  const F = (t0, t1, t2, t3) => ({ t: [[0, t0], [1 / 3, t1], [2 / 3, t2], [1, t3]] });
+  const FORMULAR = {
+    "Formular, Zickzack": { form: 1, kipp: 10, dreh: 2, neig: 6, tisch: "holz", falz: F(0, 0.09, 0, 0.09), hart: 2, knick: K3, unschaerfe: 1.4 }, "Formular, unten hoch": { form: 1, kipp: 8, dreh: -2, neig: -10, tisch: "holz", falz: F(0.02, 0, 0.1, 0), hart: 2, knick: K3, unschaerfe: 1.6 },
+    "Formular, heller Tisch": { form: 1, kipp: 12, dreh: 3, neig: 9, tisch: "hell", falz: F(0.1, 0, 0.09, 0.02), hart: 2, knick: K3, unschaerfe: 1.4 }, "Formular, dunkel": { form: 1, kipp: 14, dreh: -3, neig: 12, tisch: "dunkel", falz: F(0, 0.12, 0.02, 0.1), hart: 2, knick: K3, unschaerfe: 1.8, rausch: 9 },
+  };
+  window.SZENEN = { foto, brief, FORMULAR, LISTE, GEFALTET, NACHBAR, TIPPEN };
 })();
