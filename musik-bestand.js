@@ -207,7 +207,12 @@
   /* ---------- Lieblingslieder und Playlists ---------- */
   const liebling = (id) => D.sammlung?.daten.lieblinge.includes(id);
   const lieblingSetzen = (id, an) => speichern("sammlung", (d) => { d.lieblinge = d.lieblinge.filter((x) => x !== id); if (an) d.lieblinge.push(id); });
-  const playlistNeu = (name, ids = []) => speichern("sammlung", (d) => { d.playlists.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, lieder: ids, von: wer(), am: jetztIso() }); });
+  async function playlistNeu(name, ids = []) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await speichern("sammlung", (d) => { d.playlists.push({ id, name, lieder: ids, von: wer(), am: jetztIso() }); }); return id; }
+  // Aus der Liederauswahl: hinein und heraus in einem Speichervorgang, die Reihenfolge der übrigen bleibt
+  async function playlistAendern(pid, dazu, raus) {
+    let da = false; await speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid && !x.archiviert); da = !!p; if (p) p.lieder = [...p.lieder.filter((i) => !raus.includes(i)), ...dazu.filter((i) => !p.lieder.includes(i))]; });
+    if (!da) throw new Error("Diese Playlist gibt es nicht mehr."); await gedaechtnis();
+  }
   const playlistDazu = (pid, ids) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); });
   const playlistRaus = (pid, id) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.lieder = p.lieder.filter((x) => x !== id); });
   // Aus dem Formular: Lieder nach Playlist-Namen hineinlegen oder herausnehmen, in einem Speichervorgang; fehlende Playlists entstehen
@@ -247,5 +252,5 @@
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
   window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
-    liebling, lieblingSetzen, playlistNeu, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
+    liebling, lieblingSetzen, playlistNeu, playlistAendern, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();
