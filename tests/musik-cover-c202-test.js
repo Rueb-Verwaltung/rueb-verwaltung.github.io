@@ -20,7 +20,7 @@ const TON = H.ton(120), mit = (t) => Buffer.concat([t, TON]);
     T7: { name: '07 Ein sehr langer Titel, der im Player abgeschnitten und in der Großansicht auf zwei Zeilen steht.mp3', inhalt: mit(H.tag(3, [T(3, 'kein Bild')])) },
     T8: { name: '08 Großer Kopf.mp3', groesse: 30e6, inhalt: mit(H.tag(3, [H.rahmen(3, 'APIC', H.apic(gelb, { mime: 'image/png' }))], { rand: 600000 })) },
   });
-  const start = async () => { await p.goto('about:blank'); await p.goto('http://localhost:8780/'); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = '#musik'; }); await p.waitForSelector('[data-titel="T1"]'); };
+  const start = async () => { await p.evaluate(() => document.querySelector('[data-mu="stopp"]')?.click()); /* sonst spielt die Playlist auf der neuen Seite weiter */ await p.goto('about:blank'); await p.goto('http://localhost:8780/'); await p.waitForTimeout(600); await p.evaluate(() => { location.hash = '#musik'; }); await p.waitForSelector('[data-titel="T1"]'); };
   await H.anmelden(p); await start();
 
   /* Leser für sich: Sonderfälle, die in der Sammlung vorkommen können */
