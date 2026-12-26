@@ -162,7 +162,7 @@ Medien › Musik spielt die eigenen Lieder aus dem OneDrive (`Musik` und `To Do/
 | Datei unter `Rüb-Verwaltung App/Musik/` | Format | Inhalt |
 | --- | --- | --- |
 | `bestand.json` | `rueb-musik-bestand` 1 | alle Lieder mit Tags, jederzeit neu erzeugbar |
-| `sammlung.json` | `rueb-musik-sammlung` 1 | Lieblingslieder und Playlists, führend; Tageskopien unter `Sicherung/` |
+| `sammlung.json` | `rueb-musik-sammlung` 1 | Lieblingslieder und Playlists (zum Beispiel Sport, Karaoke), führend, nicht in der MP3-Datei; Tageskopien unter `Sicherung/` |
 | `vorschlaege.json` | `rueb-musik-vorschlaege` 1 | Änderungen, die Claude vorschlägt |
 | `protokoll.json` | `rueb-musik-protokoll` 1 | was wann geändert wurde, mit den alten Werten (für „Zurücknehmen“) |
 
@@ -170,7 +170,7 @@ Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 
 **Regeln:** Fertig ist ein Lied mit Titel, Interpret und Cover. Dateiname = Titel, Gäste als „feat.“ beim Interpreten, Kommentar „Original“ oder „Download“.
 
-**Vorschlag:** `{ id | lied, felder, name, cover, von, am, grund, status }`. `lied` ist der Dateiname, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
+**Vorschlag:** `{ id | lied, felder, playlists, name, cover, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
 `{ id }`, `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.
 
 **Schutz:** Es ändert sich nur der ID3-Kopf. Vor dem Hochladen wird geprüft, dass die Tondaten Byte für Byte gleich sind; gespeichert wird mit `If-Match`. Bearbeiten geht nur bei MP3.

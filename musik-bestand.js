@@ -201,11 +201,22 @@
   const playlistNeu = (name, ids = []) => speichern("sammlung", (d) => { d.playlists.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, lieder: ids, von: wer(), am: jetztIso() }); });
   const playlistDazu = (pid, ids) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); });
   const playlistRaus = (pid, id) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.lieder = p.lieder.filter((x) => x !== id); });
+  // Aus dem Formular: Lieder nach Playlist-Namen hineinlegen oder herausnehmen, in einem Speichervorgang; fehlende Playlists entstehen
+  const gleicherName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  async function playlistsSetzen(ids, dazu = [], raus = []) {
+    await speichern("sammlung", (d) => {
+      const finde = (n) => d.playlists.find((p) => !p.archiviert && gleicherName(p.name, n));
+      for (const n of dazu) { let p = finde(n); if (!p) d.playlists.push(p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n.trim(), lieder: [], von: wer(), am: jetztIso() }); p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); }
+      for (const n of raus) { const p = finde(n); if (p) p.lieder = p.lieder.filter((i) => !ids.includes(i)); }
+    });
+    if (Object.keys(D.bestand?.daten.lieder || {}).length) await gedaechtnis();
+  }
+  const playlistNamen = () => { const z = {}; for (const p of D.sammlung?.daten.playlists || []) if (!p.archiviert) for (const i of p.lieder) (z[i] ||= []).push(p.name); return z; };
   // Nicht löschen, nur ausblenden: Der Eintrag bleibt in der Datei
   const playlistWeg = (pid) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.archiviert = jetztIso(); });
 
   /* ---------- Vorschläge von Claude ----------
-     { id | lied (Dateiname), felder: {…}, name, cover: { datei } (Bild im selben Ordner) oder { id }, von, am, grund, status: "offen" | "übernommen" | "verworfen" } */
+     { id | lied (Dateiname), felder: {…}, playlists: ["Sport"], name, cover: { datei } (Bild im selben Ordner) oder { id }, von, am, grund, status: "offen" | "übernommen" | "verworfen" } */
   function vorschlaege() {
     const l = D.bestand?.daten.lieder || {}, nachName = new Map(Object.entries(l).map(([id, x]) => [x.name.toLowerCase(), id]));
     return (D.vorschlaege?.daten.vorschlaege || []).map((v, nr) => ({ ...v, nr, id: l[v.id] ? v.id : nachName.get(String(v.lied || "").toLowerCase()) })).filter((v) => (v.status || "offen") === "offen" && v.id);
@@ -217,7 +228,7 @@
   async function gedaechtnis() {
     const l = Object.entries(D.bestand.daten.lieder), offen = l.filter(([, x]) => !x.nurLesen && fehlt(x).length), zahl = (f) => { const z = {}; for (const [, x] of l) if (x[f]) z[x[f]] = (z[x[f]] || 0) + 1; return Object.entries(z).sort((a, b) => b[1] - a[1]); };
     const zeile = ([id, x]) => `- ${x.ordner}/${x.name} – fehlt: ${fehlt(x).map((f) => NAMEN[f]).join(", ")} (id ${id})`;
-    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
+    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Playlists\n${(D.sammlung?.daten.playlists || []).filter((p) => !p.archiviert).map((p) => `- ${p.name} (${p.lieder.length}): ${p.lieder.map((i) => D.bestand.daten.lieder[i]).filter(Boolean).map((x) => [x.titel || x.name, x.interpret].filter(Boolean).join(" – ")).join("; ")}`).join("\n") || "- keine"}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
     try { await ordnerSicher(GEDAECHTNIS); await ruf(`${weg(`${GEDAECHTNIS}/Bestand.md`)}:/content`, { method: "PUT", body: t, kopf: { "Content-Type": "text/markdown" } }); } catch (e) { console.warn("Musik-Gedächtnis", e.message); }
   }
 
@@ -227,5 +238,5 @@
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
   window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
-    liebling, lieblingSetzen, playlistNeu, playlistDazu, playlistRaus, playlistWeg, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
+    liebling, lieblingSetzen, playlistNeu, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();

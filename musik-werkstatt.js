@@ -53,6 +53,7 @@
       .mw-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-bottom: 14px; }
       .mw .haken { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); font-size: 15px; }
       .mw input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--akzent); }
+      .mw-pl { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: 8px; }
       .mw-kasten { border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); padding: 12px 14px; margin-bottom: 12px; }
       .mw-kasten h3 { margin: 0 0 8px; font-size: 16px; }
       .mw-unten { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 12px; background: var(--grund); border-top: 1px solid var(--linie); }
@@ -74,13 +75,14 @@
     document.head.appendChild(st);
   }
   const meldung = (fl, t, art = "status") => { fl.querySelector(".mw-meldung")?.remove(); if (t) { fl.insertAdjacentHTML("afterbegin", `<p class="mu-info mw-meldung" role="${art}">${escH(t)}</p>`); fl.closest(".mu-flaeche")?.scrollTo(0, 0); } };
-  const alle = () => Object.entries(B().lieder()).map(([id, l]) => ({ id, ...l })), abspielbar = (l) => l.map((x) => B().alsTitel(x.id)).filter(Boolean);
+  const alle = () => { const pl = B().playlistNamen(); return Object.entries(B().lieder()).map(([id, l]) => ({ id, ...l, playlists: (pl[id] || []).join(", ") })); }, abspielbar = (l) => l.map((x) => B().alsTitel(x.id)).filter(Boolean);
   const anzeige = (x) => x.titel || ohneEndung(x.name);
 
   /* ---------- Startseite der Musik ---------- */
   async function start(fl, nav) {
     stil(); const box = document.createElement("div"); box.className = "mw"; fl.prepend(box);
-    box.innerHTML = `<div class="mw-reihe"><button type="button" data-w="suche">Suchen</button><button type="button" data-w="lieblinge">♥ Lieblingslieder</button><button type="button" data-w="listen">Playlists</button><button type="button" data-w="interpreten">Interpreten</button><button type="button" data-w="werkstatt">Lieder bearbeiten</button></div>`;
+    box.innerHTML = `<div class="mw-reihe"><button type="button" data-w="suche">Suchen</button><button type="button" data-w="lieblinge">♥ Lieblingslieder</button><button type="button" data-w="listen">Playlists</button><button type="button" data-w="interpreten">Interpreten</button><button type="button" data-w="werkstatt">Lieder bearbeiten</button></div>${playlists().length ? `<div class="mw-reihe" role="group" aria-label="Playlists">${playlists().map((p) => `<button type="button" data-p="${escH(p.id)}">▶ ${escH(p.name)}</button>`).join("")}</div>` : ""}`;
+    box.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => playlistOeffnen(nav, b.dataset.p)));
     const ziel = { suche: ["Suchen", suche], lieblinge: ["Lieblingslieder", lieblinge], listen: ["Playlists", listen], interpreten: ["Interpreten", interpreten], werkstatt: ["Lieder bearbeiten", werkstatt, true] };
     box.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => { const [name, bau, breit] = ziel[b.dataset.w]; nav.tiefer({ name, bau: gesichert(bau), breit }); }));
   }
@@ -124,21 +126,25 @@
   }
   let suchtext = "";
   function suche(fl, nav, noch) {
-    fl.innerHTML = `<label>Titel, Interpret, Album, Genre<input type="search" value="${escH(suchtext)}"></label><div data-erg style="margin-top:12px"></div>`;
+    fl.innerHTML = `<label>Titel, Interpret, Album, Genre, Playlist<input type="search" value="${escH(suchtext)}"></label><div data-erg style="margin-top:12px"></div>`;
     const i = fl.querySelector("input"), erg = fl.querySelector("[data-erg]"), l = alle().sort((a, b) => nachText(anzeige(a), anzeige(b)));
-    const zeig = () => { suchtext = i.value; const w = glatt(i.value).split(/\s+/).filter(Boolean); liederliste(erg, w.length ? l.filter((x) => { const h = glatt([x.name, x.titel, x.interpret, x.album, x.genre, x.jahr].join(" ")); return w.every((y) => h.includes(y)); }) : l, nav, { noch }); };
+    const zeig = () => { suchtext = i.value; const w = glatt(i.value).split(/\s+/).filter(Boolean); liederliste(erg, w.length ? l.filter((x) => { const h = glatt([x.name, x.titel, x.interpret, x.album, x.genre, x.jahr, x.playlists].join(" ")); return w.every((y) => h.includes(y)); }) : l, nav, { noch }); };
     let uhr; i.addEventListener("input", () => { clearTimeout(uhr); uhr = setTimeout(zeig, 150); }); zeig(); i.focus();
   }
   const kopfAbspielen = (fl, liste, nav, mehr = "") => { fl.innerHTML = `<div class="mu-start"><button type="button" data-a="">Alles abspielen</button><button type="button" data-a="1">Zufällig</button></div>${mehr}<div data-erg></div>`; fl.querySelectorAll("[data-a]").forEach((b) => { b.disabled = !liste.length; b.addEventListener("click", () => nav.starten(abspielbar(liste), 0, !!b.dataset.a)); }); return fl.querySelector("[data-erg]"); };
   const nachIds = (ids) => { const l = B().lieder(); return ids.filter((i) => l[i]).map((id) => ({ id, ...l[id] })); };
   const lieblinge = (fl, nav, noch) => { const l = nachIds(B().sammlung().lieblinge); liederliste(kopfAbspielen(fl, l, nav), l, nav, { noch }); };
-  function listen(fl, nav) {
-    const pl = B().sammlung().playlists.filter((p) => !p.archiviert);
-    fl.innerHTML = pl.length ? `<ul class="mu-liste">${pl.map((p) => `<li><button type="button" data-p="${escH(p.id)}"><b>${escH(p.name)}</b><small>${p.lieder.length} ›</small></button></li>`).join("")}</ul>` : `<p class="mu-info">Noch keine Playlist. Beim Lied auf ⋯ tippen und eine anlegen.</p>`;
-    fl.onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) nav.tiefer({ name: b.querySelector("b").textContent, bau: gesichert((f, n, noch) => {
-      const p = B().sammlung().playlists.find((x) => x.id === b.dataset.p), l = nachIds(p.lieder), erg = kopfAbspielen(f, l, n, `<div class="mw-reihe"><button type="button" data-weg>Playlist ausblenden</button></div>`); liederliste(erg, l, n, { pid: p.id, noch });
+  const playlists = () => B().sammlung().playlists.filter((p) => !p.archiviert);
+  function playlistOeffnen(nav, pid) {
+    nav.tiefer({ name: B().sammlung().playlists.find((x) => x.id === pid).name, bau: gesichert((f, n, noch) => {
+      const p = B().sammlung().playlists.find((x) => x.id === pid), l = nachIds(p.lieder), erg = kopfAbspielen(f, l, n, `<div class="mw-reihe"><button type="button" data-weg>Playlist ausblenden</button></div>`); liederliste(erg, l, n, { pid: p.id, noch });
       f.querySelector("[data-weg]").addEventListener("click", async (ev) => { if (!confirm(`„${p.name}“ ausblenden? Die Lieder bleiben.`)) return; ev.target.disabled = true; try { await B().playlistWeg(p.id); n.zurueck(); } catch (x) { ev.target.disabled = false; meldung(f, x.message, "alert"); } });
-    }) }); };
+    }) });
+  }
+  function listen(fl, nav) {
+    const pl = playlists();
+    fl.innerHTML = pl.length ? `<ul class="mu-liste">${pl.map((p) => `<li><button type="button" data-p="${escH(p.id)}"><b>${escH(p.name)}</b><small>${p.lieder.length} ›</small></button></li>`).join("")}</ul>` : `<p class="mu-info">Noch keine Playlist. Unter „Lieder bearbeiten“ Lieder auswählen und bei „Playlists“ ankreuzen.</p>`;
+    fl.onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) playlistOeffnen(nav, b.dataset.p); };
   }
   function interpreten(fl, nav) {
     const z = new Map(); for (const x of alle()) { const n = (x.albuminterpret || x.interpret || "Unbekannt").replace(/ feat\. .*$/i, ""); (z.get(n) || z.set(n, []).get(n)).push(x); }
@@ -154,8 +160,8 @@
   async function werkstatt(fl, nav, noch) {
     // Beim Öffnen einmal abgleichen, danach höchstens alle 10 Minuten
     if (Date.now() - W.abgeglichen > 6e5) { const e = await einlesen(fl, noch); W.abgeglichen = Date.now(); if (!noch()) return; if (e.pech) W.meldung = `${e.pech} Lieder ließen sich nicht lesen. Beim nächsten Einlesen wird es erneut versucht.`; }
-    const breit = matchMedia("(min-width: 900px)").matches, sp = ["name", "titel", "interpret", "album", "albuminterpret", "jahr", "track", "genre", "kommentar", "bild", "ordner"];
-    const kopfname = (f) => ({ name: "Dateiname", ordner: "Pfad" }[f] || B().NAMEN[f]);
+    const breit = matchMedia("(min-width: 900px)").matches, sp = ["name", "titel", "interpret", "album", "albuminterpret", "jahr", "track", "genre", "playlists", "kommentar", "bild", "ordner"];
+    const kopfname = (f) => ({ name: "Dateiname", ordner: "Pfad", playlists: "Playlists" }[f] || B().NAMEN[f]);
     fl.innerHTML = `<div class="mw-reihe" role="group" aria-label="Auswahl der Lieder"></div><label>Filter<input type="search" value="${escH(W.text)}"></label><div data-erg style="margin-top:12px"></div>
       <div class="mw-unten"><span data-zahl></span><button type="button" class="mw-knopf" data-t="keine">Auswahl aufheben</button><button type="button" class="mw-knopf" data-t="aktionen">Aktionen</button><button type="button" class="mw-knopf mw-haupt" data-t="tags">Tags bearbeiten</button></div>
       <div class="mw-reihe"><button type="button" data-t="neu">Neu einlesen</button><button type="button" data-t="zurueck">Letzte Änderung zurücknehmen</button><button type="button" data-t="csv">Liste als CSV</button><button type="button" data-t="m3u">Liste als M3U</button></div>`;
@@ -166,7 +172,7 @@
       const erg = fl.querySelector("[data-erg]"); fl.querySelector(".mw-unten").hidden = W.art === "vorschlag"; if (W.meldung) { meldung(fl, W.meldung); W.meldung = ""; }
       if (W.art === "vorschlag") return vorschlagsliste(erg, v, fl, nav, zeig);
       const w = glatt(W.text).split(/\s+/).filter(Boolean);
-      gezeigt = (W.art === "alle" ? l : W.art === "doppelt" ? l.filter((x) => dopp.has(x.id)) : offen).filter((x) => { const h = glatt([x.name, x.ordner, ...FELDER.map((f) => x[f])].join(" ")); return w.every((y) => h.includes(y)); });
+      gezeigt = (W.art === "alle" ? l : W.art === "doppelt" ? l.filter((x) => dopp.has(x.id)) : offen).filter((x) => { const h = glatt([x.name, x.ordner, x.playlists, ...FELDER.map((f) => x[f])].join(" ")); return w.every((y) => h.includes(y)); });
       const s = W.art === "doppelt" ? (x) => kern(x.titel || ausDateiname(x.name).titel) : (x) => (W.nach === "bild" ? (x.bild ? "1" : "0") : x[W.nach]); gezeigt.sort((a, b) => nachText(s(a), s(b)) * (W.ab ? -1 : 1) || nachText(a.name, b.name));
       const viel = gezeigt.slice(0, 600), wahl = (x) => `<input type="checkbox" data-wahl="${escH(x.id)}" aria-label="${escH(x.name)} auswählen" ${W.wahl.has(x.id) ? "checked" : ""}>`;
       const f = (x) => (B().fehlt(x).length && !x.nurLesen ? `<span class="mw-fehlt">fehlt: ${B().fehlt(x).map((y) => B().NAMEN[y]).join(", ")}</span>` : "");
@@ -195,7 +201,7 @@
   }
   function ausgabe(art, l) {
     const z = (s) => { s = String(s ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };   // Excel soll Titel nie als Formel lesen
-    const t = art === "csv" ? "\uFEFF" + [["Dateiname", "Ordner", ...FELDER.map((f) => B().NAMEN[f]), "Cover"], ...l.map((x) => [x.name, x.ordner, ...FELDER.map((f) => x[f]), x.bild ? "ja" : "nein"])].map((r) => r.map(z).join(";")).join("\r\n") : "#EXTM3U\n" + l.map((x) => `#EXTINF:-1,${[x.interpret, anzeige(x)].filter(Boolean).join(" - ")}\n${x.ordner}/${x.name}`).join("\n");
+    const t = art === "csv" ? "\uFEFF" + [["Dateiname", "Ordner", ...FELDER.map((f) => B().NAMEN[f]), "Cover", "Playlists"], ...l.map((x) => [x.name, x.ordner, ...FELDER.map((f) => x[f]), x.bild ? "ja" : "nein", x.playlists])].map((r) => r.map(z).join(";")).join("\r\n") : "#EXTM3U\n" + l.map((x) => `#EXTINF:-1,${[x.interpret, anzeige(x)].filter(Boolean).join(" - ")}\n${x.ordner}/${x.name}`).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: art === "csv" ? "text/csv" : "audio/x-mpegurl" })); a.download = art === "csv" ? "Musikliste.csv" : "Musikliste.m3u8"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
   }
   // Führt einen Speichervorgang aus und meldet ehrlich, was nicht ging
@@ -225,6 +231,7 @@
       <div class="mw-reihe">${eins ? `<button type="button" data-t="spiel">▶ Anhören</button>` : ""}<button type="button" data-t="name">Aus Dateiname füllen</button>${eins ? `<button type="button" data-t="netz">Im Internet suchen</button>` : ""}</div><div data-netz></div>
       <div class="mw-felder">${FELDER.map((f) => { const w = gemeinsam(f); return `<label>${B().NAMEN[f]}<input type="text" data-feld="${f}" value="${escH(w ?? "")}" ${w === null ? 'placeholder="(verschieden)"' : ""} ${f === "genre" ? 'list="mw-genres"' : f === "kommentar" ? 'list="mw-herkunft"' : ""} autocomplete="off"></label>`; }).join("")}</div>
       <datalist id="mw-genres">${genres.map((g) => `<option value="${escH(g)}">`).join("")}</datalist><datalist id="mw-herkunft"><option value="Original"><option value="Download"></datalist>
+      <div class="mw-kasten" role="group" aria-label="Playlists"><h3>Playlists</h3><div class="mw-pl" data-pl></div><label>Neue Playlist<input type="text" data-plneu maxlength="80" autocomplete="off"></label><div class="mw-reihe" style="margin:8px 0 0"><button type="button" data-t="plneu">Hinzufügen</button></div></div>
       <div class="mw-kasten"><h3>Cover</h3><img class="mw-bild" alt="Cover" data-bild hidden><p class="mu-info" data-bildtext></p>
         <div class="mw-reihe"><button type="button" data-t="bild">Bild wählen</button><button type="button" data-t="ohne">Cover entfernen</button>${eins ? `<button type="button" data-t="bildweg">Cover sichern</button>` : ""}</div><input type="file" accept="image/*" hidden>
         ${bilder.length ? `<p class="mu-info">Bilder im selben Ordner:</p><div class="mw-bilder">${bilder.map((b) => `<button type="button" data-ob="${escH(b.id)}"><img alt="" loading="lazy" data-klein="${escH(b.id)}">${escH(ohneEndung(b.name))}</button>`).join("")}</div>` : ""}</div>
@@ -232,6 +239,13 @@
         <label>Ordner<select data-ordner><option value="">Nicht verschieben</option>${ord.map((o) => `<option value="${escH(o.id)}">${escH(o.pfad)}</option>`).join("")}</select></label></div>
       <div class="mw-unten"><span></span><button type="button" class="mw-knopf" data-t="ab">Abbrechen</button><button type="button" class="mw-knopf mw-haupt" data-t="speichern">Speichern</button></div>`;
     const angefasst = new Set(), feld = (f) => fl.querySelector(`[data-feld="${f}"]`), setzen = (f, w) => { if (!w) return; feld(f).value = w; angefasst.add(f); };
+    // Playlists: Haken = alle ausgewählten Lieder sind drin, Strich = einige. Sport und Karaoke stehen immer zur Wahl und entstehen erst beim ersten Lied.
+    const plWahl = new Map(), plName = (n) => [...plStand.keys()].find((x) => x.toLowerCase() === n.toLowerCase()), drin = B().playlistNamen(), plStand = new Map(playlists().map((p) => { const n = ids.filter((i) => drin[i]?.includes(p.name)).length; return [p.name, n === ids.length ? true : n ? null : false]; }));
+    for (const n of ["Sport", "Karaoke"]) if (!plName(n)) plStand.set(n, false);
+    const plZeig = () => { const box = fl.querySelector("[data-pl]"); box.innerHTML = [...plStand.keys()].map((n) => `<label class="haken"><input type="checkbox" data-plname="${escH(n)}">${escH(n)}</label>`).join(""); box.querySelectorAll("input").forEach((c) => { const w = plWahl.has(c.dataset.plname) ? plWahl.get(c.dataset.plname) : plStand.get(c.dataset.plname); c.checked = w === true; c.indeterminate = w === null; }); };
+    const plNeu = () => { const i = fl.querySelector("[data-plneu]"), n = i.value.trim(); if (!n) return false; const da = plName(n) || n; if (!plStand.has(da)) plStand.set(da, false); plWahl.set(da, true); i.value = ""; plZeig(); return true; };
+    let umGewaehlt = false; plZeig();
+    fl.addEventListener("change", (e) => { if (e.target.dataset.plname) plWahl.set(e.target.dataset.plname, e.target.checked); if ("umbenennen" in e.target.dataset) umGewaehlt = true; });
     let bild, bildAdr = "", jeLied = null;   // jeLied: beim Füllen mehrerer Lieder aus dem Dateinamen bekommt jedes seine eigenen Werte
     const img = fl.querySelector("[data-bild]"), bt = fl.querySelector("[data-bildtext]");
     const zeigBild = (b, t) => { if (bildAdr) URL.revokeObjectURL(bildAdr); bildAdr = b ? URL.createObjectURL(new Blob([b.daten])) : ""; img.hidden = !b; if (b) img.src = bildAdr; bt.textContent = t; };
@@ -244,6 +258,7 @@
       const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t;
       try {
         if (t === "ab") return nav.zurueck();
+        if (t === "plneu") { if (!plNeu()) meldung(fl, "Bitte einen Namen eingeben.", "alert"); return; }
         if (t === "spiel") return void nav.starten(abspielbar([eins]), 0);
         if (t === "name") {
           if (eins) { const v = ausDateiname(eins.name); for (const f in v) setzen(f, v[f]); return; }
@@ -258,7 +273,12 @@
           const felder = Object.fromEntries([...angefasst].map((f) => [f, feld(f).value])), um = fl.querySelector("[data-umbenennen]").checked, o = fl.querySelector("[data-ordner]"), ordnerId = o.value, ordner = ordnerId ? o.selectedOptions[0].textContent : "";
           const liste = l.map((x) => { const f = { ...(jeLied?.[x.id] || {}), ...felder }, neu = (f.titel ?? x.titel) || ""; return [x.id, { felder: f, ...(bild !== undefined ? { bild } : {}), ...(um && neu ? { name: neu } : {}), ...(ordnerId ? { ordnerId, ordner } : {}) }]; });
           if (eins && angefasst.has("titel") && !felder.titel.trim()) return meldung(fl, "Der Titel darf nicht leer sein.", "alert");
-          const r = await ausfuehren(fl, (fort) => B().stapel(liste, fort)); if (r && noch()) { W.meldung = r.text; if (!r.schlecht.length) { ids.forEach((i) => W.wahl.delete(i)); nav.zurueck(); } }
+          plNeu(); const dazu = [...plWahl].filter(([n, w]) => w && plStand.get(n) !== true).map(([n]) => n), raus = [...plWahl].filter(([n, w]) => !w && plStand.get(n) !== false).map(([n]) => n), mitPl = dazu.length + raus.length > 0;
+          const nurPl = mitPl && !angefasst.size && bild === undefined && !jeLied && !ordnerId && !umGewaehlt;   // dann bleibt die Musikdatei unberührt
+          const r = await ausfuehren(fl, async (fort) => {
+            const e = nurPl ? { gut: ids.length, schlecht: [] } : await B().stapel(liste, fort); if (!mitPl) return e;
+            try { await B().playlistsSetzen(ids, dazu, raus); return e; } catch (x) { return { gut: nurPl ? 0 : e.gut, schlecht: [...e.schlecht, { lied: "Playlists", grund: x.message }] }; }
+          }); if (r && noch()) { W.meldung = r.text; if (!r.schlecht.length) { ids.forEach((i) => W.wahl.delete(i)); nav.zurueck(); } }
         }
       } catch (f) { b.disabled = false; meldung(fl, f.message, "alert"); }
     };
@@ -318,8 +338,8 @@
   function vorschlagsliste(erg, v, fl, nav, neu) {
     if (!v.length) { erg.innerHTML = `<p class="mu-info">Keine offenen Vorschläge. Claude legt sie auf Wunsch an, zum Beispiel: „Schlag Tags für die unfertigen Lieder vor.“</p>`; return; }
     // Cover: { id } oder { datei: "bild.jpg" } aus dem Ordner des Liedes
-    const l = B().lieder(), coverId = (x) => x.cover?.id || B().bilder(l[x.id].ordner).find((b) => b.name.toLowerCase() === String(x.cover?.datei || "").toLowerCase())?.id, z = v.map((x) => ({ v: x, a: { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x) } }));
-    erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><ul class="mu-liste">${z.map((x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...unterschied({ ...l[x.v.id] }, x.a), ...(x.v.cover && !x.a.cover ? [["Cover", "", `Bild „${x.v.cover.datei}“ nicht gefunden`]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n)).join("")}</ul>
+    const l = B().lieder(), coverId = (x) => x.cover?.id || B().bilder(l[x.id].ordner).find((b) => b.name.toLowerCase() === String(x.cover?.datei || "").toLowerCase())?.id, z = v.map((x) => ({ v: x, a: { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x) }, pl: (Array.isArray(x.playlists) ? x.playlists : []).filter((n) => typeof n === "string" && n.trim()) }));
+    erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><ul class="mu-liste">${z.map((x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...unterschied({ ...l[x.v.id] }, x.a), ...(x.v.cover && !x.a.cover ? [["Cover", "", `Bild „${x.v.cover.datei}“ nicht gefunden`]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n)).join("")}</ul>
       <div class="mw-unten"><span>${z.length} Vorschläge</span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
     const gewaehlt = () => [...erg.querySelectorAll("[data-nr]:checked")].map((c) => z[c.dataset.nr]);
     erg.querySelector("[data-nein]").addEventListener("click", async () => { const g = gewaehlt(); if (!g.length || !confirm(`${g.length} Vorschläge verwerfen?`)) return; try { await B().vorschlagSetzen(g.map((x) => x.v), "verworfen"); neu(); } catch (e) { meldung(fl, e.message, "alert"); } });
@@ -329,6 +349,7 @@
         const liste = [], kaputt = [];
         for (const x of g) try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.cover ? { bild: await bildFertig(new Blob([(await B().bildAusOneDrive(x.a.cover)).daten])) } : {}) }]); } catch (e) { kaputt.push({ id: x.v.id, lied: x.v.lied, grund: "Cover: " + e.message }); }
         const s = await B().stapel(liste, fort, { quelle: "Vorschlag" }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = g.filter((x) => !fehl.has(x.v.id));
+        for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);
         if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen"); return { gut: s.gut, schlecht: [...s.schlecht, ...kaputt] };
       }); if (r) { W.meldung = r.text; neu(); }
     });
