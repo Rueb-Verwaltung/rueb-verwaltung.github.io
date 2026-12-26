@@ -141,9 +141,11 @@ function zeile(e) {
   return `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(e.id)}" data-titel="${esc(e.titel)}" aria-label="„${esc(e.titel)}“ erledigt"></button>${a}</div>`;
 }
 const ERLEDIGT_HIER = new Set(LS.get("erledigtHier", []));
+// Aufgaben öffnen im Kalender direkt ihre Leseansicht, nicht nur den Monat
+const aufgabeLink = (id) => `kalender/#aufgabe=${encodeURIComponent(id)}`;
 function zeileLink(e) {
   const sub = [datumKurz(e.datum) + (e.zeit ? " " + e.zeit : ""), e.betragText].filter(Boolean).map(esc).join(" · ");
-  const href = e.link || e.modul.link || "#";
+  const href = e.link || (e.modul.modul === "kalender" && e.art === "aufgabe" && e.id ? aufgabeLink(e.id) : e.modul.link) || "#";
   const geb = /geburtstag/i.test(e.titel || "") && e.art !== "aufgabe";   // nur echte Geburtstage, keine Aufgaben „Geschenk zum Geburtstag“
   const farbe = geb ? GEBURTSTAG_FARBE : PERSON_FARBE[e.person] || MODUL_FARBE[e.modul.modul] || "var(--p-ohne)";
   const strich = e.person === "Peter & Jana" && !geb ? "var(--p-peter)" : farbe;
@@ -308,7 +310,7 @@ async function suchdatenLaden() {
   const [k, f] = await Promise.all([jsonLaden(QUELLEN.kalender), jsonLaden(QUELLEN.familie)]);
   const z = [];
   const dd = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
-  for (const a of k?.aufgaben || []) if (!a.erledigt) z.push({ g: "Aufgaben", t: a.titel, s: [dd(a.faellig), a.person, a.bereich, a.notiz].filter(Boolean).join(" · "), u: "kalender/#aufgaben" });
+  for (const a of k?.aufgaben || []) if (!a.erledigt) z.push({ g: "Aufgaben", t: a.titel, s: [dd(a.faellig), a.person, a.bereich, a.notiz].filter(Boolean).join(" · "), u: a.id ? aufgabeLink(a.id) : "kalender/#aufgaben" });
   for (const t of k?.termine || []) z.push({ g: "Termine", t: t.titel, s: [dd(t.datum), t.zeit, t.ort, t.person, t.notiz].filter(Boolean).join(" · "), u: "kalender/#kalender" });
   for (const l of f?.listen || []) { z.push({ g: "Listen", t: l.name, s: `${l.punkte.filter((p) => !p.erledigt).length} offen`, u: "familie/#listen" }); for (const p of l.punkte) if (!p.erledigt) z.push({ g: "Listen", t: p.text, s: `auf „${l.name}“`, u: "familie/#listen" }); }
   for (const r of f?.routinen || []) z.push({ g: "Routinen", t: r.text, s: r.person || "", u: "familie/#routinen" });
@@ -724,7 +726,7 @@ function render(module) {
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
   let html = "";
-  if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="kalender/#aufgaben" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
+  if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="${esc(aufgabeLink(z.id))}" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
   let leer = true;
   for (const k of ["ueber", "heute", "morgen"]) {
     if (!g[k].length) continue;
