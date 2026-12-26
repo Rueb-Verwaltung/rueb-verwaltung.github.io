@@ -186,6 +186,8 @@ Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 **Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
 Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.
 
+**Playlists:** Unter „Playlists“ eine leere Liste anlegen und über „Lieder auswählen“ aus allen Liedern an- und abwählen, mit Suche (C223). Geschrieben wird gesammelt bei „Speichern“, die Musikdateien bleiben unberührt.
+
 **Schutz:** Es ändert sich nur der ID3-Kopf. Vor dem Hochladen wird geprüft, dass die Tondaten Byte für Byte gleich sind; gespeichert wird mit `If-Match`. Bearbeiten geht nur bei MP3.
 
 **Internet:** MusicBrainz und Cover Art Archive werden nur auf Knopfdruck gefragt, gesendet werden nur Titel und Interpret.

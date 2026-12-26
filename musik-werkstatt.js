@@ -61,6 +61,7 @@
       .mw-unten > span { flex: 1; min-width: 120px; color: var(--text-2); font-size: 14px; }
       .mw-lied { display: flex; align-items: center; gap: 10px; padding: 4px 12px; min-height: 52px; }
       .mu-liste .mw-lied > button { display: block; flex: 1; width: auto; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+      .mw-lied > label.haken { flex: 1; min-width: 0; margin: 0; min-height: 48px; cursor: pointer; } .mw-lied > label.haken > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
       .mw-lied small { display: block; font-size: 13px; color: var(--text-2); }
       .mu-liste .mw-lied > .mw-herz { flex: none; width: 44px; padding: 0; text-align: center; font-size: 20px; }
       .mw-fehlt { color: var(--rot, #c0392b); }
@@ -125,11 +126,12 @@
       } catch (f) { b.disabled = false; meldung(fl, f.message, "alert"); }
     };
   }
+  const passt = (x, text) => { const h = glatt([x.name, x.titel, x.interpret, x.album, x.genre, x.jahr, x.playlists].join(" ")); return glatt(text).split(/\s+/).filter(Boolean).every((y) => h.includes(y)); };
   let suchtext = "";
   function suche(fl, nav, noch) {
     fl.innerHTML = `<label>Titel, Interpret, Album, Genre, Playlist<input type="search" value="${escH(suchtext)}"></label><div data-erg style="margin-top:12px"></div>`;
     const i = fl.querySelector("input"), erg = fl.querySelector("[data-erg]"), l = alle().sort((a, b) => nachText(anzeige(a), anzeige(b)));
-    const zeig = () => { suchtext = i.value; const w = glatt(i.value).split(/\s+/).filter(Boolean); liederliste(erg, w.length ? l.filter((x) => { const h = glatt([x.name, x.titel, x.interpret, x.album, x.genre, x.jahr, x.playlists].join(" ")); return w.every((y) => h.includes(y)); }) : l, nav, { noch }); };
+    const zeig = () => { suchtext = i.value; liederliste(erg, l.filter((x) => passt(x, i.value)), nav, { noch }); };
     let uhr; i.addEventListener("input", () => { clearTimeout(uhr); uhr = setTimeout(zeig, 150); }); zeig(); i.focus();
   }
   const kopfAbspielen = (fl, liste, nav, mehr = "") => { fl.innerHTML = `<div class="mu-start"><button type="button" data-a="">Alles abspielen</button><button type="button" data-a="1">Zufällig</button></div>${mehr}<div data-erg></div>`; fl.querySelectorAll("[data-a]").forEach((b) => { b.disabled = !liste.length; b.addEventListener("click", () => nav.starten(abspielbar(liste), 0, !!b.dataset.a)); }); return fl.querySelector("[data-erg]"); };
@@ -138,13 +140,56 @@
   const playlists = () => B().sammlung().playlists.filter((p) => !p.archiviert);
   function playlistOeffnen(nav, pid) {
     nav.tiefer({ name: B().sammlung().playlists.find((x) => x.id === pid).name, bau: gesichert((f, n, noch) => {
-      const p = B().sammlung().playlists.find((x) => x.id === pid), l = nachIds(p.lieder), erg = kopfAbspielen(f, l, n, `<div class="mw-reihe"><button type="button" data-weg>Playlist ausblenden</button></div>`); liederliste(erg, l, n, { pid: p.id, noch });
+      const p = B().sammlung().playlists.find((x) => x.id === pid), l = nachIds(p.lieder), erg = kopfAbspielen(f, l, n, `<div class="mw-reihe"><button type="button" data-auswahl>Lieder auswählen</button><button type="button" data-weg>Playlist ausblenden</button></div>`); liederliste(erg, l, n, { pid: p.id, noch });
+      if (!l.length) erg.innerHTML = `<p class="mu-info">Diese Playlist ist noch leer. Über „Lieder auswählen“ kommen Lieder hinein.</p>`;
+      f.querySelector("[data-auswahl]").addEventListener("click", () => auswahlOeffnen(n, p));
       f.querySelector("[data-weg]").addEventListener("click", async (ev) => { if (!confirm(`„${p.name}“ ausblenden? Die Lieder bleiben.`)) return; ev.target.disabled = true; try { await B().playlistWeg(p.id); n.zurueck(); } catch (x) { ev.target.disabled = false; meldung(f, x.message, "alert"); } });
     }) });
   }
+  /* Lieder einer Playlist aus allen Liedern an- und abwählen. Nicht gespeicherte Haken bleiben bis zum Schließen der App gemerkt:
+     offen = Playlist → Map(Lied → an/ab), nur die Abweichungen vom gespeicherten Stand */
+  const offen = new Map();
+  const auswahlOeffnen = (nav, p) => nav.tiefer({ name: `Lieder für „${p.name}“`, bau: gesichert((f, n, noch) => auswahl(f, n, p.id, noch)) });
+  function auswahl(fl, nav, pid, noch) {
+    const drin = new Set(B().sammlung().playlists.find((x) => x.id === pid).lieder), l = alle().sort((a, b) => nachText(anzeige(a), anzeige(b)));
+    if (!offen.has(pid)) offen.set(pid, new Map());
+    const neu = offen.get(pid), an = (id) => neu.get(id) ?? drin.has(id), setze = (id, w) => { neu.delete(id); if (w !== drin.has(id)) neu.set(id, w); };
+    for (const id of [...neu.keys()]) setze(id, neu.get(id));   // inzwischen anders gespeichert
+    fl.innerHTML = `<label>Suchen: Titel, Interpret, Album, Genre, Playlist<input type="search"></label><div class="mw-reihe" role="group" aria-label="Anzeige" style="margin-top:12px"><button type="button" data-nur="" aria-pressed="true"></button><button type="button" data-nur="1" aria-pressed="false"></button></div><div data-erg></div>
+      <div class="mw-unten"><span data-zahl role="status"></span><button type="button" class="mw-knopf" data-t="ab">Abbrechen</button><button type="button" class="mw-knopf mw-haupt" data-t="speichern">Speichern</button></div>`;
+    const i = fl.querySelector("input"), erg = fl.querySelector("[data-erg]"), knoepfe = [...fl.querySelectorAll("[data-nur]")], sp = fl.querySelector('[data-t="speichern"]'); let nur = false, treffer = [], hoechstens = 300, laeuft = false;
+    const zahl = () => {
+      const n = l.filter((x) => an(x.id)).length, g = treffer.filter((x) => an(x.id)).length, a = erg.querySelector("[data-alle]"); knoepfe[0].textContent = `Alle (${l.length})`; knoepfe[1].textContent = `Ausgewählt (${n})`;
+      fl.querySelector("[data-zahl]").textContent = `${n} ausgewählt${neu.size ? `, ${neu.size} noch nicht gespeichert` : ""}`; sp.disabled = laeuft || !neu.size; if (a) { a.checked = g === treffer.length; a.indeterminate = g > 0 && g < treffer.length; }
+    };
+    const zeig = () => {
+      treffer = l.filter((x) => (!nur || an(x.id)) && passt(x, i.value));
+      erg.innerHTML = treffer.length ? `<label class="haken"><input type="checkbox" data-alle>${i.value.trim() ? "Alle Treffer" : "Alle"} (${treffer.length})</label><ul class="mu-liste">${treffer.slice(0, hoechstens).map((x) => `<li class="mw-lied"><label class="haken"><input type="checkbox" data-lied="${escH(x.id)}" ${an(x.id) ? "checked" : ""}><span>${escH(anzeige(x))}<small>${escH([x.interpret, x.album].filter(Boolean).join(" · "))}</small></span></label></li>`).join("")}</ul>${treffer.length > hoechstens ? `<div class="mw-reihe"><button type="button" data-t="mehr">Weitere anzeigen (${treffer.length - hoechstens})</button></div>` : ""}` : `<p class="mu-info">${nur && !i.value.trim() ? "Noch kein Lied ausgewählt." : "Nichts gefunden."}</p>`; zahl();
+    };
+    let uhr; i.addEventListener("input", () => { clearTimeout(uhr); uhr = setTimeout(() => { hoechstens = 300; zeig(); }, 150); });
+    erg.addEventListener("change", (e) => { const c = e.target; if (c.dataset.lied) setze(c.dataset.lied, c.checked); else { const w = c.checked; treffer.forEach((x) => setze(x.id, w)); erg.querySelectorAll("[data-lied]").forEach((y) => { y.checked = w; }); } zahl(); });
+    fl.onclick = async (e) => {
+      const b = e.target.closest("button"); if (!b || laeuft) return; const t = b.dataset.t;
+      if ("nur" in b.dataset) { nur = !!b.dataset.nur; knoepfe.forEach((k) => k.setAttribute("aria-pressed", k === b)); hoechstens = 300; return zeig(); }
+      if (t === "mehr") { hoechstens += 300; return zeig(); }
+      if (t === "ab") { offen.delete(pid); return nav.zurueck(); }
+      if (t !== "speichern") return;
+      laeuft = true; fl.querySelectorAll("input, button").forEach((x) => { x.disabled = true; }); fl.querySelector("[data-zahl]").textContent = "Wird gespeichert …";
+      const ids = (w) => [...neu].filter(([, v]) => v === w).map(([id]) => id);
+      try { await B().playlistAendern(pid, ids(true), ids(false)); offen.delete(pid); if (noch()) nav.zurueck(); }
+      catch (f) { laeuft = false; if (!noch()) return; fl.querySelectorAll("input, button").forEach((x) => { x.disabled = false; }); zahl(); meldung(fl, `Nicht gespeichert: ${f.message}`, "alert"); }
+    };
+    const rest = neu.size; zeig(); if (rest) meldung(fl, "Ihre letzten Haken sind noch da, aber noch nicht gespeichert.");
+  }
   function listen(fl, nav) {
     const pl = playlists();
-    fl.innerHTML = pl.length ? `<ul class="mu-liste">${pl.map((p) => `<li><button type="button" data-p="${escH(p.id)}"><b>${escH(p.name)}</b><small>${p.lieder.length} ›</small></button></li>`).join("")}</ul>` : `<p class="mu-info">Noch keine Playlist. Unter „Lieder bearbeiten“ Lieder auswählen und bei „Playlists“ ankreuzen.</p>`;
+    fl.innerHTML = `<form class="mw-kasten"><label>Neue Playlist<input type="text" maxlength="80" autocomplete="off" data-plname-neu></label><div class="mw-reihe" style="margin:8px 0 0"><button class="mw-haupt">Anlegen und Lieder auswählen</button></div></form>` + (pl.length ? `<ul class="mu-liste">${pl.map((p) => `<li><button type="button" data-p="${escH(p.id)}"><b>${escH(p.name)}</b><small>${p.lieder.length} ›</small></button></li>`).join("")}</ul>` : `<p class="mu-info">Noch keine Playlist.</p>`);
+    fl.querySelector("form").addEventListener("submit", async (e) => {
+      e.preventDefault(); const i = fl.querySelector("[data-plname-neu]"), k = e.target.querySelector("button"), n = i.value.trim(); if (k.disabled) return; if (!n) return meldung(fl, "Bitte einen Namen eingeben.", "alert");
+      if (playlists().some((p) => p.name.trim().toLowerCase() === n.toLowerCase())) return meldung(fl, `Die Playlist „${n}“ gibt es schon.`, "alert");
+      k.disabled = true;
+      try { const id = await B().playlistNeu(n); if (!fl.isConnected) return; playlistOeffnen(nav, id); auswahlOeffnen(nav, { id, name: n }); } catch (f) { k.disabled = false; meldung(fl, f.message, "alert"); }
+    });
     fl.onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) playlistOeffnen(nav, b.dataset.p); };
   }
   function interpreten(fl, nav) {
