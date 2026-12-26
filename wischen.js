@@ -214,6 +214,7 @@
       location.href = u.href; dunkel.style.opacity = 0;
       blatt.style.transition = "opacity .2s"; blatt.style.opacity = 0; setTimeout(weg, 210); return;
     }
+    if (window.RB_MANTEL && RB_MANTEL.oeffnen(u.href, weg)) { setTimeout(function () { if (laeuft) weg(); }, 6000); return; }   // Musik spielt weiter (mantel.js)
     location.href = u.href;
     setTimeout(weg, 6000);   // Seite kam nicht (kein Netz): nicht hinter dem Blatt festhängen
   }

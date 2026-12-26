@@ -813,6 +813,12 @@ document.addEventListener("visibilitychange", async () => {
   try { const m = await cockpitLaden(); geladenUm = Date.now(); if (m) { LS.set("cache", m); render(m); abzeichen(m); } } catch {}
 });
 
+// Aus einem Modul zurück, das im Rahmen lag (mantel.js): Die Startseite wurde nicht neu geladen, also gleich auffrischen
+document.addEventListener("rb-heim", async () => {
+  postZaehlen();
+  try { const m = await cockpitLaden(); geladenUm = Date.now(); if (m) { LS.set("cache", m); render(m); abzeichen(m); } } catch {}
+});
+
 async function start() {
   const ziel = $("#tag");
   try {
@@ -841,11 +847,13 @@ ansicht();
 starthilfeRender();
 start();
 // „überall suchen“ aus einem Modul (suchleiste.js, C188): Begriff übernehmen und gleich suchen
-if (location.hash.startsWith("#suche=")) {
+function sucheAusAdresse() {
+  if (!location.hash.startsWith("#suche=")) return;
   let q = ""; try { q = decodeURIComponent(location.hash.slice(7)); } catch {}
   history.replaceState(history.state, "", location.pathname + "#heute");
   ansicht(); $("#suche").value = q; suchen(q);
 }
+sucheAusAdresse(); addEventListener("hashchange", sucheAusAdresse);
 
 // C116: Zahl „Post: X ungelesen“ bleibt mit Outlook gleich – beim Zurückkehren und jede Minute, solange sichtbar
 document.addEventListener("visibilitychange", () => { if (!document.hidden) postZaehlen(); });

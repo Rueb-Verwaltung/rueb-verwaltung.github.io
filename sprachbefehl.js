@@ -294,7 +294,7 @@
     if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
     var url = new URL(ziel, HUB);
     if (daten && location.pathname === url.pathname) { document.dispatchEvent(new CustomEvent("rb-auftrag")); if (url.hash && location.hash !== url.hash) location.hash = url.hash; return Promise.resolve({ weiter: true }); }
-    location.href = url.href;
+    if (!(window.RB_MANTEL && RB_MANTEL.oeffnen(url.href))) location.href = url.href;
     return Promise.resolve({ weiter: true });
   }
   function euro(n) { return Math.round(n).toLocaleString("de-DE") + " Euro"; }
