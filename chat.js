@@ -272,16 +272,17 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
     }
   })().finally(() => { archivLauf = null; }));
 
-  /* ---------- Mitteilung an die anderen (höchstens alle 2 Minuten eine) ---------- */
+  /* ---------- Mitteilung an die anderen: Push bei jeder Nachricht, der Ersatzweg über Power Automate höchstens alle 2 Minuten ---------- */
   async function melden(teil) {
     const von = teil[0].von, an = PERSONEN.filter((p) => p !== von);
-    if (!an.length || Date.now() - LS.get("chatGemeldet", 0) < PUSH_PAUSE) return;
-    LS.set("chatGemeldet", Date.now());
+    if (!an.length) return;
     const text = teil[teil.length - 1].text.replace(/\s+/g, " ").slice(0, 120), link = `${location.origin}/#chat`;
     if (window.RB_PUSH?.konfiguriert()) {
-      const r = await RB_PUSH.senden(await AUTH.token(), { an, art: "chat.nachricht", titel: `Chat von ${von}`, text, link }).catch(() => null);
+      const r = await RB_PUSH.senden(await AUTH.token(), { an, art: "chat.nachricht", titel: `Chat von ${von}${teil.length > 1 ? ` (${teil.length} neue Nachrichten)` : ""}`, text, link }).catch(() => null);
       if (RB_PUSH.erledigt(r, an)) return;
     }
+    if (Date.now() - LS.get("chatGemeldet", 0) < PUSH_PAUSE) return;
+    LS.set("chatGemeldet", Date.now());
     await ordnerSicher(MELDUNGEN);
     await ruf(`${url(`${MELDUNGEN}/${new Date().toISOString().replace(/[:.]/g, "-")} Chat ${neueId()}.json`)}:/content`, { method: "PUT", schreiben: true, headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ format: "rueb-meldung", version: 1, an: an.join(" & "), von, text: `Chat von ${von}: ${text}`, link, zeit: new Date().toISOString() }) });

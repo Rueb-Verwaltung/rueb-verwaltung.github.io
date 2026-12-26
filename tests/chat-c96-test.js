@@ -121,6 +121,26 @@ const MONAT = berlin(new Date()).slice(0, 7);
   pr('Danach gehen beide wartenden Nachrichten raus', await bis(() => ['Alte App', 'Noch eine'].every((t) => monat().nachrichten.some((x) => x.text === t)), 14000));
   pr('Zusatzfelder bleiben', monat().zusatz?.bleibt === 1 && monat().nachrichten.length > neu.nachrichten.length);
 
+  // Push: jede Nachricht einzeln, keine Pause; die Pause gilt nur für den Ersatzweg über Power Automate
+  const meldungen = () => [...dateien].filter(([k]) => k.includes('/Meldungen/')).map(([, f]) => JSON.parse(f.body));
+  pr('Ersatzweg: trotz mehrerer Nachrichten nur eine Meldungsdatei je Absender', meldungen().filter((m) => m.von === 'Peter').length === 1 && meldungen().length <= 2, meldungen());
+  const G = await geraet('Peter', 'Pixel 7'), pushes = [], dateienVor = meldungen().length;
+  await G.ctx.route('https://rueb-push.*.workers.dev/**', (r) => {
+    const q = r.request(); if (q.method() === 'POST' && /\/senden$/.test(q.url())) pushes.push(JSON.parse(q.postData()));
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify({ an: ['Jana'], ok: 1, geraete: 1, stumm: [] }) });
+  });
+  await G.p.goto('http://localhost:8780/#chat'); await G.p.waitForSelector('.chat .chat-feld');
+  for (const t of ['Push eins', 'Push zwei', 'Push drei']) { await senden(G.p, t); await bis(() => monat().nachrichten.some((x) => x.text === t)); await bis(() => pushes.some((x) => x.text === t), 4000); }
+  pr('Drei Nachrichten hintereinander: drei Pushes', pushes.map((x) => x.text).join('|') === 'Push eins|Push zwei|Push drei', pushes);
+  pr('Push nur an die andere Person, Titel ohne Zusatz', pushes.length === 3 && pushes.every((x) => x.an.join() === 'Jana' && x.art === 'chat.nachricht' && x.titel === 'Chat von Peter'), pushes);
+  pr('Push angekommen: keine zusätzliche Meldungsdatei', meldungen().length === dateienVor, meldungen());
+  pushes.length = 0; await G.ctx.unroute('https://graph.microsoft.com/**'); await G.ctx.route('https://graph.microsoft.com/**', (r) => r.abort());
+  await senden(G.p, 'Stapel eins'); await senden(G.p, 'Stapel zwei'); await G.p.waitForTimeout(500);
+  await G.ctx.unroute('https://graph.microsoft.com/**'); await G.ctx.route('https://graph.microsoft.com/**', graph);
+  await bis(() => pushes.length > 0, 14000); await G.p.waitForTimeout(500);
+  pr('Zusammen nachgetragen: ein Push mit Anzahl im Titel', pushes.length === 1 && pushes[0].titel === 'Chat von Peter (2 neue Nachrichten)' && pushes[0].text === 'Stapel zwei', pushes);
+  await G.ctx.close();
+
   // Gerät ohne gewählte Person
   const O = await geraet('', 'Pixel 7'); await O.p.goto('http://localhost:8780/#chat');
   pr('Ohne Person: erst wählen, wer schreibt', await bis(async () => /Wer schreibt auf diesem Gerät/.test(await O.p.innerText('.chat'))));
