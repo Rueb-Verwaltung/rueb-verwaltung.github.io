@@ -1,5 +1,5 @@
-/* Musik (C91, erste Stufe): Musikdateien aus OneDrive abspielen. Nur lesen: Die App legt nichts an,
-   verschiebt, teilt oder löscht nichts. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
+/* Musik (C91, erste Stufe): Musikdateien aus OneDrive abspielen. Dieser Player liest nur: Er legt nichts an,
+   verschiebt, teilt oder löscht nichts. Suche, Playlists und Bearbeiten (C216) stecken in musik-werkstatt.js und musik-bestand.js, beide optional. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt oder gespielt (eigener, geschützter Bereich folgt).
    Die Musik läuft weiter, wenn die Ansicht geschlossen wird; Bedienung dann über die kleine Leiste unten
    und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token(), RB_LADEN und RB_MEDIEN (verlauf, anmelden), optional ORDNER und RB_COVER.
@@ -37,7 +37,7 @@
   async function inhalt(id) {
     let url = `/items/${encodeURIComponent(id || await wurzel())}/children?$select=id,name,size,folder,file,audio&$top=200`, alle = [];
     while (url) { const d = await api(url); alle = alle.concat(d.value || []); url = d["@odata.nextLink"]; }
-    alle = nachName(alle.filter((x) => !privat(x)));
+    alle = nachName(alle.filter((x) => !privat(x))); if (window.RB_BESTAND) alle.forEach(window.RB_BESTAND.ergaenzen);
     return { ordner: alle.filter((x) => x.folder), titel: alle.filter(istTon), fremd: alle.filter(istFremd).length };
   }
   async function alleTitel(id, liste = []) {
@@ -363,10 +363,16 @@
     const taste = (e) => { if (e.key === "Escape") zurueckOderZu(); };
     addEventListener("keydown", taste); box.querySelector("[data-zu]").addEventListener("click", zurueckOderZu);
 
+    // Ebenen aus musik-werkstatt.js (C216): { name, bau(fl, nav, noch), breit }; noch() = Ebene ist noch zu sehen
+    const nav = { tiefer: (e) => { stapel.push(e); weg.tiefer(); laden(); }, zurueck: () => weg.zuTiefe(stapel.length - 1), starten, neu: () => laden() };
     async function laden() {
-      const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
+      const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name; fl.classList.toggle("breit", !!hier.breit);
+      if (hier.bau) { fl.replaceChildren(); await hier.bau(fl, nav, () => n === ladung && box.isConnected); return zeigen(); }
       fl.innerHTML = `<p class="mu-info">Wird aus OneDrive geladen …</p>`;
       let d;
+      // Titel und Interpret aus dem Bestand; fehlt er, bleibt es beim Dateinamen
+      try { await window.RB_BESTAND?.laden(); } catch {}
+      if (n !== ladung) return;
       try { d = await inhalt(hier.id); }
       catch (e) {
         if (n !== ladung) return;
@@ -389,6 +395,7 @@
         catch (e) { fl.insertAdjacentHTML("afterbegin", `<p class="mu-info" role="alert">${escH(e.message)}</p>`); }
         b.disabled = false; b.textContent = text;
       }));
+      if (!hier.id) window.RB_WERKSTATT?.start(fl, nav);
       zeigen();
     }
     laden(); zeigen();
