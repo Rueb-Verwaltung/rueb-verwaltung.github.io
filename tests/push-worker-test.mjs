@@ -37,7 +37,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (String(url).startsWith("https://graph.microsoft.com/")) return new Response(JSON.stringify({ id: o.headers.Authorization === "Bearer gut" ? "drive-ok" : "fremd" }), { status: 200 });
   if (String(url).startsWith("https://push.test/")) {
     const k = [...kv.values()].map((v) => JSON.parse(v)).find((x) => x.abo?.endpoint === url);
-    gesendet.push({ url, ok: !!o.headers.Authorization.startsWith("vapid t="), enc: o.headers["Content-Encoding"] });
+    gesendet.push({ url, ok: !!o.headers.Authorization.startsWith("vapid t="), enc: o.headers["Content-Encoding"], ttl: o.headers.TTL });
     return new Response("", { status: url.endsWith("/weg") ? 410 : 201 });
   }
   return new Response("", { status: 404 });
@@ -106,6 +106,8 @@ e = await probe("meldung.kommentar"); pruef("C174: andere Art derselben Gruppe k
 e = await probe("erinnerung.muell"); pruef("C174: ganze Gruppe aus gilt für jeden Unterpunkt", e.ziele === "" && e.stumm.join() === "Jana", e);
 e = await probe("meldung.zuruf", ["Peter", "Jana"]); pruef("C174: der andere bekommt sie weiter", e.ziele === "peter" && e.stumm.join() === "Jana", e);
 e = await probe(undefined); pruef("C174: ohne Kennung (Testnachricht, ältere App) kommt immer an", e.ziele === "jana", e);
+e = await probe("chat.nachricht"); pruef("Haltezeit: Chatnachricht 4 Wochen (TTL 2419200)", e.ziele === "jana" && gesendet[0].ttl === "2419200", gesendet);
+e = await probe("meldung.zuruf", ["Peter"]); pruef("Haltezeit: Zuruf 1 Stunde (TTL 3600)", e.ziele === "peter" && gesendet[0].ttl === "3600", gesendet);
 await anfrage("/abo", { person: "Jana", abo: { ...abo, endpoint: "https://push.test/jana2" } });
 e = await probe("meldung.zuruf"); pruef("C174: gilt je Gerät, Janas zweites Gerät bekommt sie", e.ziele === "jana2" && e.ok === 1 && !e.stumm.length, e);
 await anfrage("/abo/weg", { endpoint: "https://push.test/jana2" });

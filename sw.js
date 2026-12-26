@@ -2,7 +2,7 @@
 importScripts("scan-eingang/teilen-sw.js");
 importScripts("/sw-schnell.js");
 importScripts("/laden.js?v=1");   // C208: Video und Musik aus dem OneDrive in Teilstücken, nie zwischengespeichert
-const CACHE = "start-v10";
+const CACHE = "start-v11";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("start-") && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => { 
