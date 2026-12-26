@@ -264,9 +264,10 @@
       });
   }
   function ordnerKlar(tok) { return Promise.resolve(window.ORDNER && ORDNER.klaeren ? ORDNER.klaeren(tok) : null).catch(function () {}).then(function () { return tok; }); }
-  function ablegen(ordner, inhalt) {
+  function eingangName() { return new Date().toISOString().replace(/[:.]/g, "-") + " Sprache.json"; }
+  function ablegen(ordner, inhalt, name) {
     return token().then(ordnerKlar).then(function (tok) {
-      var pfad = ((window.ORDNER ? ORDNER.pfad(ordner) : ordner) + "/" + new Date().toISOString().replace(/[:.]/g, "-") + " Sprache.json").split("/").map(encodeURIComponent).join("/");
+      var pfad = ((window.ORDNER ? ORDNER.pfad(ordner) : ordner) + "/" + (name || eingangName())).split("/").map(encodeURIComponent).join("/");
       return fetch("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + ":/content", {
         method: "PUT", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(inhalt),
       }).then(function (r) { if (!r.ok) throw new Error("Speichern im OneDrive fehlgeschlagen (" + r.status + ")"); });
@@ -278,14 +279,32 @@
   // Ein Modul in älterer Fassung bindet laden.js noch nicht ein: dann hier nachladen
   if (!window.RB_LADEN) { var ls = document.createElement("script"); ls.src = "/laden.js?v=1"; document.head.appendChild(ls); }
   // Datei über ihren Pfad lesen (laden.js, C208); null, wenn es sie nicht gibt
-  function dateiLesen(pfad) {
+  function dateiLesen(datei) {
+    var pfad = (window.ORDNER ? ORDNER.pfad(datei) : datei).split("/").map(encodeURIComponent).join("/");
     var opt = { token: function (abgelehnt) { return window.RB_LADEN.token(abgelehnt).then(function (t) { return t || token(); }); } };
     return window.RB_LADEN.abruf("https://graph.microsoft.com/v1.0/me/drive/root:/" + pfad + "?$select=id,@microsoft.graph.downloadUrl", opt)
-      .then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && window.RB_LADEN.datei(m, opt); }).then(function (r) { return r && r.ok ? r.json() : null; });
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && window.RB_LADEN.datei(m, opt); }).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function cockpitLesen(datei) {
-    var pfad = ((window.ORDNER ? ORDNER.pfad("Rüb Cockpit") : "Rüb Cockpit") + "/" + datei).split("/").map(encodeURIComponent).join("/");
-    return dateiLesen(pfad).catch(function () { return null; });
+    return dateiLesen("Rüb Cockpit/" + datei);
+  }
+  /* Kalender und Familie frisch aus den Moduldaten (C221), gerechnet mit dem Baustein des Moduls; geht das nicht, gilt die Übergabedatei */
+  var DIREKT = {
+    "kalender.json": { daten: "Kalender App/kalender-daten.json", baustein: "RB_TAGE", skript: "/kalender/tagesdaten.js?v=1" },
+    "familie.json": { daten: "Familie App/familie-daten.json", baustein: "RB_TAGE_FAMILIE", skript: "/familie/tagesdaten.js?v=1" },
+  };
+  function bausteinLaden(d) {
+    if (window[d.baustein]) return Promise.resolve(window[d.baustein]);
+    return new Promise(function (fertig) {
+      var s = document.createElement("script"); s.src = d.skript;
+      s.onload = s.onerror = function () { fertig(window[d.baustein] || null); };
+      document.head.appendChild(s);
+    });
+  }
+  function frischLesen(datei) {
+    var d = DIREKT[datei];
+    if (!d) return cockpitLesen(datei);
+    return Promise.all([cockpitLesen(datei), Promise.race([dateiLesen(d.daten), new Promise(function (ok) { setTimeout(ok, 4000, null); })]), bausteinLaden(d)]).then(function (x) { return (x[1] && x[2] && x[2].ausDaten(x[1], x[0])) || x[0]; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
   var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
@@ -314,8 +333,7 @@
         return { gelesen: (e.length === 1 ? "Im Büro liegt eine Sache: " : "Im Büro liegen " + e.length + " Sachen. ") + e.slice(0, 3).map(function (x) { return x.titel; }).join(". ") + "." };
       });
       if (b.was === "liste") {
-        var pfad = ((window.ORDNER ? ORDNER.pfad("Familie App") : "Familie App") + "/familie-daten.json").split("/").map(encodeURIComponent).join("/");
-        return dateiLesen(pfad).then(function (d) {
+        return dateiLesen("Familie App/familie-daten.json").then(function (d) {
             var n = b.liste.toLowerCase(), l = ((d && d.listen) || []).filter(function (x) { var y = String(x.name).toLowerCase(); return y.indexOf(n) === 0 || n.indexOf(y) === 0; })[0];
             if (!l) return { gelesen: "Eine Liste „" + b.liste + "“ gibt es nicht." };
             var offen = (l.punkte || []).filter(function (p) { return !p.erledigt; }).map(function (p) { return p.text; });
@@ -378,7 +396,7 @@
   }
   function vorlesen(wann) {
     return token().then(ordnerKlar).then(function (tok) {
-      return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return cockpitLesen(f); }));
+      return Promise.all(["kalender.json", "familie.json", "realcash.json"].map(function (f) { return frischLesen(f); }));
     }).then(function (daten) {
       var text = tagesText(daten, wer(), null, wann);
       sprechen(text);
@@ -600,8 +618,10 @@
   }
   // #befehl (Kurzbefehl) oder Schnellzugriff „Sprechen“ (?app=sprechen, C80): Mikrofon gleich starten; ?app bleibt für „Zum Home-Bildschirm“
   if (location.hash === "#befehl" || /[?&]app=sprechen/.test(location.search)) { history.replaceState(history.state, "", location.pathname + location.search); setTimeout(function () { knopf.click(); }, 300); }
+  // Ergebnis: Name der Datei im Kalender-Eingang; solange sie dort liegt, hat noch kein Kalender den Haken übernommen
   function abhaken(id, titel) {
-    return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] });
+    var name = eingangName();
+    return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] }, name).then(function () { return name; });
   }
   window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag, diktat: diktat, kannHoeren: !!SR };
 })();

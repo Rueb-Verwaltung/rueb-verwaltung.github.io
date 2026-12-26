@@ -2,7 +2,7 @@
 // Start: Testserver auf 8780 (siehe datenerhalt-test.js), dann: node tests/aufgabe-direkt-test.js. Daten erfunden.
 const { chromium } = require('playwright');
 const B = 'http://localhost:8780', heute = new Date().toLocaleDateString('sv');
-const kal = { version: 1, export: { monat: heute.slice(0, 7), am: heute }, termine: [], verlauf: [], archiv: [], bereiche: [], aufgaben: [
+const kal = { version: 1, export: { monat: heute.slice(0, 7), am: heute }, termine: [{ id: 't', titel: 'Mustertermin', datum: heute, person: 'Peter' }], verlauf: [], archiv: [], bereiche: [], aufgaben: [
   { id: 'a b/1', titel: 'Monatsabschluss Muster', faellig: heute, zeit: '', person: 'Peter', bereich: 'Haus', notiz: 'Notiz dazu', anleitung: 'Schritt eins', rhythmus: null, erledigt: null },
   { id: 'Z1', titel: 'Müll rausbringen', faellig: '', person: 'Peter', von: 'Jana', zuruf: true, bereich: '', notiz: '', rhythmus: null, erledigt: null }] };
 const LINK = 'https://rueb-verwaltung.github.io/kalender/';
@@ -27,6 +27,7 @@ const cockpit = { format: 'rueb-cockpit', version: 1, modul: 'kalender', name: '
       if (/(Startseite|Rüb Cockpit):?\/children/.test(u)) return r.fulfill({ json: { value: [{ id: 'C', name: 'kalender.json', file: {}, eTag: 'c', '@microsoft.graph.downloadUrl': 'https://graph.microsoft.com/Startseite/kalender.json' }] } });
       if (/items\/C\/content/.test(u)) return r.fulfill({ json: cockpit });
       if (/items\/K\/content/.test(u)) return r.fulfill({ json: kal });
+      if (/Wiedervorlage:?\/children/.test(u)) return r.fulfill({ json: { value: [{ name: heute + ' Akte', webUrl: 'https://onedrive.test/akte' }] } });   // seit C221 frisch aus dem Ordner
       return /children|delta/.test(u) ? r.fulfill({ json: { value: [] } }) : r.fulfill({ status: 404, json: {} });
     });
     const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message)); return p;

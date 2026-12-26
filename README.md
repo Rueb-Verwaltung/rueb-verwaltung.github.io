@@ -6,7 +6,7 @@ Startseite der Rüb-Apps: https://rueb-verwaltung.github.io/
 - Jedes Modul ist eine eigene App mit eigenem Repo, eigener Datendatei im OneDrive und eigener Anmeldung:
   - Real Cash: https://rueb-verwaltung.github.io/realcash/
   - Scan-Eingang: https://rueb-verwaltung.github.io/scan-eingang/
-- Regel für die Trennbarkeit: Module teilen keinen Code und lesen nicht die Daten eines anderen Moduls. Verbindungen nur über eigene Übergabedateien, die ein Modul schreibt und das andere nur liest.
+- Regel für die Trennbarkeit: Verbindungen zwischen Modulen laufen über eigene Übergabedateien, die ein Modul schreibt und das andere nur liest. Ausnahme (C221): Startseite und Vorlesen lesen Kalender und Familie direkt und benutzen dafür den Rechenbaustein des Moduls (`kalender/tagesdaten.js`, `familie/tagesdaten.js`).
 - Neues Modul: eine Kachel in `index.html` ergänzen.
 
 ## Tagesansicht (Cockpit)
@@ -24,6 +24,16 @@ Jedes Modul schreibt seine eigene Datei, z. B. `Rüb Cockpit/kalender.json`. For
 ```
 
 Fehlt eine Datei, fehlt nur dieses Modul in der Ansicht. Die Module bleiben dadurch voneinander unabhängig.
+
+**Kalender und Familie direkt (C221).** Die Übergabedatei entsteht nur, wenn die App selbst speichert oder geöffnet wird. Ändert ein anderes Gerät oder Claude die Moduldaten, wäre sie veraltet. Deshalb gilt:
+
+- Startseite und Vorlesen lesen `kalender-daten.json` und `familie-daten.json` direkt (nur lesen) und rechnen mit `kalender/tagesdaten.js` bzw. `familie/tagesdaten.js`. Dieselben Dateien rechnen auch die Übergabedatei im Modul. Regeln nur dort ändern und `?v=` an allen Stellen hochzählen (Modul, Startseite, `DIREKT` in `sprachbefehl.js`).
+- Wiedervorlagen kommen auf der Startseite aus dem Ordner „Wiedervorlage“, sonst aus der letzten `kalender.json`.
+- Rückfall: Übergabedatei oder der letzte direkt gelesene Stand dieses Geräts, je nachdem, was neuer ist, mit Hinweis über der Liste. Ohne Netz der gespeicherte Stand.
+- Die Übergabedateien werden weiter geschrieben (Power Automate, Real Cash, Rückfall).
+- Aufgefrischt wird beim Öffnen, beim Zurückkehren (höchstens alle 30 Sekunden), sobald wieder Netz da ist und jede Minute, solange die Startseite offen ist. Geladen wird eine Datei nur bei neuer Kennung (eTag), neu gezeichnet nur bei Änderung.
+- Auf der Startseite Abgehaktes bleibt ausgeblendet, bis die Kalenderdaten den Haken enthalten oder die Datei im Kalender-Eingang weg ist.
+- Büro und Real Cash kommen weiter nur aus ihren Übergabedateien.
 
 ## Ausbauplan
 
@@ -89,7 +99,7 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 
 | Gesagt | Wirkung |
 |---|---|
-| „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus `kalender.json`/`familie.json` (Rüb Cockpit) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
+| „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus Kalender und Familie (direkt aus den Moduldaten, sonst aus `kalender.json`/`familie.json`) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
 | „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Familie → Haus → Fristen (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
 | „Vertrag Handy Telekom 25 Euro monatlich“ | Büro → Verträge (Formular vorausgefüllt; Bereich und Frist dort ergänzen) |
 | „Zählerstand Strom 12.345“ | Stand mit heutigem Datum beim passenden Zähler; gibt es keinen eindeutigen, wird ein neuer Zähler angelegt (Sammlung `staende` im Familie-Eingang) |

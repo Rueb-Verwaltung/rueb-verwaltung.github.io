@@ -1,7 +1,8 @@
 /* Rüb – Tagesansicht (Cockpit).
-   Liest nur die Übergabedateien „Rüb Cockpit/*.json“ (Format „rueb-cockpit“ 1) aus dem eigenen OneDrive.
-   Schreibt nichts. Kein gemeinsamer Code mit den Modulen: jedes Modul schreibt seine Datei selbst,
-   die Startseite fügt sie nur zusammen. Fehlt ein Modul, fehlt nur seine Datei. */
+   Kalender und Familie (C221): liest deren Daten direkt und rechnet mit demselben Baustein wie das Modul
+   (kalender/tagesdaten.js, familie/tagesdaten.js). So stimmt die Ansicht auch, wenn ein anderes Gerät oder Claude geändert hat.
+   Büro und Real Cash, dazu als Rückfall für alle: die Übergabedateien „Rüb Cockpit/*.json“ (Format „rueb-cockpit“ 1),
+   die jedes Modul selbst schreibt. Die Startseite schreibt nichts in Moduldaten. */
 "use strict";
 
 const CFG = {
@@ -78,26 +79,86 @@ const AUTH = {
 // Robuste Anmeldung für alle Module (anmeldung-teilen.js, C136); ohne den Baustein gilt der Code oben
 window.RB_ANMELDUNG?.haerten(AUTH, "rb.", "");
 
-/* ---------- Cockpit-Dateien lesen ---------- */
+/* ---------- Übersicht laden: Moduldaten direkt, Übergabedateien als Rückfall (C221) ---------- */
 const GRAPH = "https://graph.microsoft.com/v1.0/me/drive";
+const DIREKT = {
+  kalender: { datei: "Kalender App/kalender-daten.json", rechnen: (roh, uebergabe, wv) => window.RB_TAGE?.ausDaten(roh, uebergabe, { wv }) },
+  familie: { datei: "Familie App/familie-daten.json", rechnen: (roh) => window.RB_TAGE_FAMILIE?.ausDaten(roh) },
+};
+const WIEDERVORLAGE = "Wiedervorlage", KAL_EINGANG = "Kalender App/Eingang";
+const ROH = {};   // zuletzt gelesene Moduldaten mit eTag, nur im Arbeitsspeicher: unverändert = nicht noch einmal laden
+// Antwortet OneDrive nicht, soll das die Ansicht nicht aufhalten: nach 10 s gilt der Rückfall
+const lesen = (url, tok) => fetch(url, { ...(tok ? { headers: { Authorization: "Bearer " + tok } } : {}), cache: "no-store", signal: AbortSignal.timeout?.(10000) })
+  .then((res) => { if (!res.ok) throw new Error(`OneDrive ${res.status}`); return res.json(); });
+async function inhaltLesen(f) {
+  const res = await window.RB_LADEN.datei(f, { signal: AbortSignal.timeout?.(10000) });   // laden.js (C208)
+  if (!res.ok) throw new Error(`OneDrive ${res.status}`);
+  return res.json();
+}
+async function direktLesen(name, tok) {
+  try {
+    const f = await lesen(`${GRAPH}/root:/${pfadTeile(DIREKT[name].datei)}?$select=id,eTag,@microsoft.graph.downloadUrl`, tok);
+    if (!f.eTag || ROH[name]?.etag !== f.eTag) ROH[name] = { etag: f.eTag, daten: await inhaltLesen(f) };
+    return ROH[name].daten;
+  } catch (e) { console.warn("Direkt lesen", name, e); return null; }
+}
+const namenLesen = (ordner, tok) => lesen(`${GRAPH}/root:/${pfadTeile(ordner)}:/children?$select=name,webUrl&$top=200`, tok).then((j) => (Array.isArray(j.value) ? j.value : null)).catch(() => null);
+const zeitVon = (m) => Date.parse(m?.stand) || 0;
 async function cockpitLaden() {
   const tok = await AUTH.token();
   if (!tok) return null;
   await window.ORDNER?.klaeren(tok);
-  const pfad = op(CFG.ordner).split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(`${GRAPH}/root:/${pfad}:/children?$select=id,name,file,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
-  if (res.status === 404) return [];
+  const vorher = LS.get("cache", null) || [];
+  // Erst nachsehen, welche Haken der Kalender noch nicht abgeholt hat, dann die Daten: sonst springt eine Aufgabe kurz zurück
+  const haken = [...ERLEDIGT_HIER.values()], eingang = haken.length ? namenLesen(KAL_EINGANG, tok) : Promise.resolve(null);
+  const direkt = { kalender: eingang.then(() => direktLesen("kalender", tok)), familie: direktLesen("familie", tok) };
+  const wv = namenLesen(WIEDERVORLAGE, tok).then((l) => (l ? window.RB_TAGE?.wiedervorlagenAus(l) : undefined));
+  const res = await fetch(`${GRAPH}/root:/${pfadTeile(CFG.ordner)}:/children?$select=id,name,file,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
   if (res.status === 401) { LS.del("token"); return null; }
-  if (!res.ok) throw new Error(`OneDrive ${res.status}`);
-  const dateien = (await res.json()).value.filter((f) => f.file && /\.json$/i.test(f.name));
-  const module = await Promise.all(dateien.map(async (f) => {
+  if (!res.ok && res.status !== 404) throw new Error(`OneDrive ${res.status}`);
+  const dateien = res.ok ? (await res.json()).value.filter((f) => f.file && /\.json$/i.test(f.name)) : [];
+  const module = (await Promise.all(dateien.map(async (f) => {
     try {
-      const j = await (await window.RB_LADEN.datei(f)).json();
+      const j = await inhaltLesen(f);
       if (j && j.format === "rueb-ausbau" && Array.isArray(j.punkte)) return { ...j, _etag: f.eTag, _geaendert: f.lastModifiedDateTime };
       return j && j.format === "rueb-cockpit" && Array.isArray(j.eintraege) ? j : null;
-    } catch { return null; }
-  }));
-  return module.filter(Boolean);
+    } catch { return vorher.find((m) => m.modul && m.modul + ".json" === f.name) || null; }   // Abruf gescheitert: letzter Stand dieses Geräts
+  }))).filter(Boolean);
+  const uebergabe = module.find((m) => m.modul === "kalender");
+  for (const name of Object.keys(DIREKT)) {
+    const datei = module.find((m) => m.modul === name), roh = await direkt[name];
+    let neu = roh && DIREKT[name].rechnen(roh, datei, name === "kalender" ? await wv : undefined);
+    if (neu) neu._direkt = true;
+    else {   // Rückfall: Übergabedatei oder, falls neuer, was dieses Gerät zuletzt direkt gelesen hat
+      const alt = vorher.find((m) => m.modul === name && m._direkt);
+      neu = zeitVon(alt) > zeitVon(datei) ? alt : datei;
+      if (neu) neu = { ...neu, _rueckfall: true };
+    }
+    if (datei) module[module.indexOf(datei)] = neu;   // gleicher Platz, sonst wechselt die Reihenfolge gleichzeitiger Einträge
+    else if (neu) module.push(neu);
+  }
+  const kal = module.find((m) => m.modul === "kalender");
+  hakenAbgleichen(haken, kal?._direkt && !kal._rueckfall ? ROH.kalender.daten : null, zeitVon(uebergabe), (await eingang)?.map((x) => x.name));
+  return module;
+}
+const merken = (module) => LS.set("cache", module.map(({ _rueckfall, ...m }) => m));
+
+/* ---------- Auf der Startseite abgehakt ----------
+   Der Haken liegt als Datei im Kalender-Eingang, bis ein Kalender geöffnet wird und ihn übernimmt. Bis dahin steht die Aufgabe
+   in kalender-daten.json noch offen und bleibt hier ausgeblendet: { id, zeit, datum (Fälligkeit beim Abhaken), datei (im Eingang) }. */
+const ERLEDIGT_HIER = new Map(LS.get("erledigtHier", []).map((x) => (typeof x === "string" ? { id: x, zeit: LS.get("erledigtHierZeit", 0) || 0 } : x)).filter((x) => x?.id).map((x) => [x.id, x]));
+const hakenSichern = () => LS.set("erledigtHier", [...ERLEDIGT_HIER.values()].slice(-200));
+function hakenAbgleichen(haken, roh, uebergabeZeit, eingang) {
+  for (const h of haken) {
+    const a = roh?.aufgaben.find((x) => x.id === h.id);
+    // Übernommen: erledigt, weg oder (Wiederholung) auf den nächsten Tag weitergerückt
+    let fertig = !!roh && (!a || !!a.erledigt || (h.datum !== undefined && (a.faellig || "") !== h.datum));
+    // Haken nicht mehr im Eingang, Aufgabe trotzdem offen: wieder geöffnet oder Haken verworfen. Eine Minute Luft für OneDrive.
+    if (!fertig && h.datei) fertig = !!eingang && !eingang.includes(h.datei) && Date.now() - h.zeit > 60000 && (!!roh || uebergabeZeit > h.zeit);
+    else if (!fertig) fertig = uebergabeZeit > h.zeit;   // Haken aus der Zeit vor C221
+    if (fertig && ERLEDIGT_HIER.get(h.id) === h) ERLEDIGT_HIER.delete(h.id);
+  }
+  if (haken.length) hakenSichern();
 }
 
 /* ---------- Anzeige ---------- */
@@ -138,9 +199,8 @@ function gruppen(module) {
 function zeile(e) {
   const a = zeileLink(e);
   if (e.modul.modul !== "kalender" || e.art !== "aufgabe" || String(e.id).startsWith("wv:") || ERLEDIGT_HIER.has(e.id)) return a;
-  return `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(e.id)}" data-titel="${esc(e.titel)}" aria-label="„${esc(e.titel)}“ erledigt"></button>${a}</div>`;
+  return `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(e.id)}" data-datum="${esc(e.datum)}" data-titel="${esc(e.titel)}" aria-label="„${esc(e.titel)}“ erledigt"></button>${a}</div>`;
 }
-const ERLEDIGT_HIER = new Set(LS.get("erledigtHier", []));
 // Aufgaben öffnen im Kalender direkt ihre Leseansicht, nicht nur den Monat
 const aufgabeLink = (id) => `kalender/#aufgabe=${encodeURIComponent(id)}`;
 function zeileLink(e) {
@@ -704,7 +764,12 @@ function starthilfeRender() {
 document.body.classList.toggle("nutzer-jana", person() === "Jana");
 if (window.RB_PUSH?.offen()) RB_PUSH.schalterSichern(() => AUTH.token()).catch((e) => console.warn("Push-Schalter", e));   // beim letzten Mal ohne Netz geändert
 
+let gezeigt = null;   // zuletzt gezeigter Stand: Nach dem Abhaken nicht auf einen älteren zurückfallen
+// Vergleich ohne Zeitstempel: Hat sich nichts geändert, bleibt die Liste beim Auffrischen unberührt
+let gezeigtAbdruck = "";
+const abdruckVon = (module) => JSON.stringify([heute(), [...ERLEDIGT_HIER.keys()], (module || []).filter(istModul).map(({ stand, ...m }) => m)]);
 function render(module) {
+  gezeigt = module; gezeigtAbdruck = abdruckVon(module);
   const ziel = $("#tag");
   if (module === null) {
     ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Büro und Real Cash an einem Ort.</p>
@@ -716,7 +781,6 @@ function render(module) {
   const ausbau = module.find((m) => m.format === "rueb-ausbau");
   module = module.filter(istModul);
   const kal = module.find((m) => m.modul === "kalender");
-  if (kal && ERLEDIGT_HIER.size) { const stand = new Date(kal.stand).getTime(); if (stand > (LS.get("erledigtHierZeit", 0) || 0)) { ERLEDIGT_HIER.clear(); LS.del("erledigtHier"); } }
   if (kal && ERLEDIGT_HIER.size) kal.eintraege = kal.eintraege.filter((e) => !ERLEDIGT_HIER.has(e.id));
   // Pinnwand: offene Zurufe an diese Person (oder an alle, solange keine Person gewählt ist)
   const ich = person();
@@ -725,8 +789,8 @@ function render(module) {
   if (kal) kal.eintraege = kal.eintraege.filter((e) => !zurufIds.has(e.id));
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
-  let html = "";
-  if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="${esc(aufgabeLink(z.id))}" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
+  let html = kal?._rueckfall ? `<p class="leise">Kalenderdaten gerade nicht lesbar. Stand der Aufgaben und Termine: ${esc(zeitDe(kal.stand))}.</p>` : "";
+  if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-datum="${esc(z.datum || "")}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="${esc(aufgabeLink(z.id))}" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
   let leer = true;
   for (const k of ["ueber", "heute", "morgen"]) {
     if (!g[k].length) continue;
@@ -748,9 +812,9 @@ function render(module) {
     if (!window.RB_SPRACHE) return;
     b.classList.add("an"); b.disabled = true;
     try {
-      await RB_SPRACHE.abhaken(b.dataset.ab, b.dataset.titel);
-      ERLEDIGT_HIER.add(b.dataset.ab); LS.set("erledigtHier", [...ERLEDIGT_HIER].slice(-200)); LS.set("erledigtHierZeit", Date.now());
-      const z = b.closest(".e-mit-haken"); z.classList.add("weg"); setTimeout(() => render(module), 700);
+      const datei = await RB_SPRACHE.abhaken(b.dataset.ab, b.dataset.titel);
+      ERLEDIGT_HIER.set(b.dataset.ab, { id: b.dataset.ab, zeit: Date.now(), datum: b.dataset.datum, datei }); hakenSichern();
+      const z = b.closest(".e-mit-haken"); z.classList.add("weg"); setTimeout(() => { if (gezeigt) { render(gezeigt); abzeichen(gezeigt); } }, 700);
     } catch (err) { b.classList.remove("an"); b.disabled = false; alert(err.message || err); }
   }));
   postZaehlen();
@@ -806,12 +870,18 @@ function abzeichen(module) {
   } catch {}
 }
 
-// Beim Zurückkehren in die App neu laden (höchstens alle 2 Minuten)
+// Von selbst aktuell bleiben: beim Zurückkehren in die App (höchstens alle 30 Sekunden), auch wenn der Browser die Seite aus dem
+// Speicher holt, sobald wieder Netz da ist und jede Minute, solange sie offen ist. Neu gezeichnet wird nur, wenn sich etwas geändert hat.
 let geladenUm = 0;
-document.addEventListener("visibilitychange", async () => {
-  if (document.hidden || Date.now() - geladenUm < 120000 || !LS.get("token", null)) return;
-  try { const m = await cockpitLaden(); geladenUm = Date.now(); if (m) { LS.set("cache", m); render(m); abzeichen(m); } } catch {}
-});
+async function auffrischen() {
+  if (document.hidden || Date.now() - geladenUm < 30000 || !LS.get("token", null)) return;
+  geladenUm = Date.now();
+  try { const m = await cockpitLaden(); if (m && abdruckVon(m) !== gezeigtAbdruck) { merken(m); render(m); abzeichen(m); } else if (m) merken(m); } catch { geladenUm = 0; }   // Stand bleibt stehen, nächstes Mal neu
+}
+document.addEventListener("visibilitychange", auffrischen);
+addEventListener("pageshow", (e) => { if (e.persisted) auffrischen(); });
+addEventListener("online", auffrischen);
+setInterval(() => { if (navigator.onLine !== false && !document.body.classList.contains("ansicht-ki")) auffrischen(); }, 60 * 1000);
 
 async function start() {
   const ziel = $("#tag");
@@ -821,7 +891,7 @@ async function start() {
     if (vorher && (await AUTH.token().catch(() => "ohne-netz"))) { render(vorher); abzeichen(vorher); }
     else ziel.innerHTML = `<p class="leise">Lade …</p>`;
     const module = await cockpitLaden();
-    if (module) LS.set("cache", module);
+    if (module) merken(module);
     geladenUm = Date.now();
     render(module);
     abzeichen(module);
@@ -833,7 +903,9 @@ async function start() {
       addEventListener("online", () => start(), { once: true });
       return;
     }
-    ziel.innerHTML = `<p class="fehler">Tagesansicht nicht verfügbar: ${esc(e.message || e)}</p><button class="knopf" id="anmelden">Erneut anmelden</button>`;
+    const fehler = `<p class="fehler">Tagesansicht nicht ${vorher ? "aktualisiert" : "verfügbar"}: ${esc(e.message || e)}</p><button class="knopf" id="anmelden">Erneut anmelden</button>`;
+    if (vorher && LS.get("token", null)) { render(vorher); abzeichen(vorher); ziel.insertAdjacentHTML("afterbegin", fehler); }   // letzter Stand statt leerer Seite
+    else ziel.innerHTML = fehler;
     $("#anmelden").onclick = () => AUTH.anmelden();
   }
 }
