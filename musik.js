@@ -1,5 +1,5 @@
-/* Musik (C91, erste Stufe): Musikdateien aus OneDrive abspielen. Nur lesen: Die App legt nichts an,
-   verschiebt, teilt oder löscht nichts. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
+/* Musik (C91, erste Stufe): Musikdateien aus OneDrive abspielen. Dieser Player liest nur: Er legt nichts an,
+   verschiebt, teilt oder löscht nichts. Suche, Playlists und Bearbeiten (C216) stecken in musik-werkstatt.js und musik-bestand.js, beide optional. Quelle ist der Ordner „Musik“, solange es ihn nicht gibt „To Do/Musik“.
    Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt oder gespielt (eigener, geschützter Bereich folgt).
    Die Musik läuft weiter, wenn die Ansicht geschlossen wird; Bedienung dann über die kleine Leiste unten
    und den Sperrbildschirm. Abspaltbar: braucht nur AUTH.token(), RB_LADEN und RB_MEDIEN (verlauf, anmelden), optional ORDNER und RB_COVER.
@@ -37,7 +37,7 @@
   async function inhalt(id) {
     let url = `/items/${encodeURIComponent(id || await wurzel())}/children?$select=id,name,size,folder,file,audio&$top=200`, alle = [];
     while (url) { const d = await api(url); alle = alle.concat(d.value || []); url = d["@odata.nextLink"]; }
-    alle = nachName(alle.filter((x) => !privat(x)));
+    alle = nachName(alle.filter((x) => !privat(x))); if (window.RB_BESTAND) alle.forEach(window.RB_BESTAND.ergaenzen);
     return { ordner: alle.filter((x) => x.folder), titel: alle.filter(istTon), fremd: alle.filter(istFremd).length };
   }
   async function alleTitel(id, liste = []) {
@@ -206,6 +206,39 @@
     ms.playbackState = !x ? "none" : laeuft() ? "playing" : "paused";
   }
 
+  /* Liedtext (C216): in der Großansicht statt des Covers, zum Mitsingen. Steht in der MP3-Datei, geladen erst beim Umschalten.
+     Zeilen mit Zeit „[01:23.4] …“ (LRC) laufen mit, ohne Zeit wird von Hand gerollt. */
+  const L = { an: false, x: null, zeilen: [], lief: false, jetzt: -1, sperre: null };
+  function textZeilen(t) {
+    const l = []; for (const z of t.split("\n")) { const m = [...z.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)], w = z.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, "").trim(); if (/^\[[a-z]+:.*\]$/i.test(w)) continue; if (m.length) for (const y of m) l.push({ s: +y[1] * 60 + +y[2].replace(":", "."), t: w }); else l.push({ t: w }); }
+    return l.some((z) => z.s !== undefined) ? l.filter((z) => z.s !== undefined).sort((a, b) => a.s - b.s) : l;
+  }
+  async function textHolen(x) {
+    L.x = x; L.zeilen = []; L.jetzt = -1; const el = () => document.querySelector(".mu-text"); const sag = (t) => { const e = el(); if (e) { e.replaceChildren(Object.assign(document.createElement("p"), { className: "mu-info", textContent: t })); e.scrollTop = 0; } };
+    sag("Liedtext wird geladen …");
+    try {
+      const t = x.id && window.RB_BESTAND?.liedtext ? await window.RB_BESTAND.liedtext(x) : ""; if (L.x !== x || !el()) return;
+      if (!t) return sag("Für dieses Lied ist noch kein Text hinterlegt. Eintragen: Suchen › ⋯ beim Lied › „Tags bearbeiten“ › „Liedtext“.");
+      L.zeilen = textZeilen(t); el().replaceChildren(...L.zeilen.map((z) => Object.assign(document.createElement("p"), { textContent: z.t || "\u00a0" }))); el().scrollTop = 0; mitlaufen();
+    } catch (e) { if (L.x === x) { sag(navigator.onLine === false ? "Keine Verbindung – der Liedtext wird aus OneDrive geladen." : "Der Liedtext ließ sich nicht laden."); L.x = null; } }
+  }
+  function mitlaufen() {
+    const el = document.querySelector(".mu-text"); if (!L.an || !el || L.x !== jetzt() || L.zeilen[0]?.s === undefined) return;
+    let n = -1; while (n + 1 < L.zeilen.length && L.zeilen[n + 1].s <= ton.currentTime + 0.2) n++;
+    if (n === L.jetzt) return; el.children[L.jetzt]?.removeAttribute("aria-current"); L.jetzt = n; const z = el.children[n]; if (!z) return;
+    z.setAttribute("aria-current", "true"); el.scrollTo({ top: z.offsetTop - el.clientHeight / 2 + z.offsetHeight / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  // Beim Mitsingen bleibt der Bildschirm an
+  function wach(an) {
+    if (an && !L.sperre && navigator.wakeLock) { L.sperre = navigator.wakeLock.request("screen").then((s) => { s.addEventListener("release", () => { L.sperre = null; }); return s; }, () => { L.sperre = null; }); }
+    else if (!an && L.sperre) { L.sperre.then((s) => s?.release()); L.sperre = null; }
+  }
+  function textZeigen(voll, x) {
+    const el = voll?.querySelector(".mu-text"); wach(!!(el && L.an && laeuft())); if (!el) return;
+    el.hidden = !L.an; voll.querySelector(".mu-voll-bild .mu-cover").hidden = L.an; const k = voll.querySelector("[data-text]"); k.setAttribute("aria-pressed", String(L.an)); setzen(k, L.an ? "Cover" : "Liedtext");
+    if (L.an && (L.x !== x || !el.childElementCount)) textHolen(x);
+  }
+
   /* ---------- Anzeige ---------- */
   const BILD = { spiel: "M8 5.5v13l10-6.5z", halt: "M8 5.5v13M16 5.5v13", vor: "M6 6v12l8.5-6zM18 6v12", zurueck: "M18 6v12l-8.5-6zM6 6v12", zufall: "M4 7h3.5l8 10H20M4 17h3.5l2.3-2.9M13.4 9.6 15.500 7H20M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500", zu: "M6 6l12 12M18 6 6 18", note: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z" };
   const symbol = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BILD[n]}"/></svg>`;
@@ -260,7 +293,12 @@
       .mu-was .mu-oeffnen { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 8px; background: none; -webkit-tap-highlight-color: transparent; }
       .mu-voll { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; background: var(--grund); overscroll-behavior: none; touch-action: none; }
       .mu-voll > * { width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; }
-      .mu-voll-kopf { padding: max(10px, env(safe-area-inset-top)) 12px 0; }
+      .mu-voll-kopf { display: flex; justify-content: space-between; padding: max(10px, env(safe-area-inset-top)) 12px 0; }
+      .mu-voll-kopf [data-text] { padding: 0 16px; }
+      .mu-voll-bild .mu-cover[hidden] { display: none; }
+      .mu-text { position: relative; width: 100%; height: 100%; height: 100cqh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box; padding: 4px 0 40px; }
+      .mu-text p { margin: 0; padding: 3px 0; font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; } .mu-text p.mu-info { font-size: 16px; }
+      .mu-text p[aria-current] { font-weight: 700; color: var(--akzent); }
       .mu-voll-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
       .mu-voll-bild { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px 24px; container-type: size; }
       .mu-voll-bild .mu-cover { width: min(78vw, 46vh); height: min(78vw, 46vh); width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 14px; }
@@ -317,13 +355,15 @@
     window.RB_LEISTE?.();
     const box = document.querySelector(".mu"); if (!box) return;
     box.querySelectorAll("[data-titel]").forEach((b) => (b.dataset.titel === x?.id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
-    const sp = box.querySelector(".mu-spieler"), voll = box.querySelector(".mu-voll"); sp.hidden = !x; if (!x) return;
+    const sp = box.querySelector(".mu-spieler"), voll = box.querySelector(".mu-voll"); sp.hidden = !x; if (!x) return wach(false);
+    textZeigen(voll, x);
     const nr = `Titel ${S.i + 1} von ${S.reihe.length}`;
     setzen(sp.querySelector(".mu-meldung"), S.meldung || [x.audio?.artist, nr].filter(Boolean).join(" · ")); beschriften(sp, x);
     if (voll) { setzen(voll.querySelector(".mu-meldung"), S.meldung || x.audio?.artist || nr); beschriften(voll, x); }
     fortschritt();
   }
   function fortschritt() {
+    mitlaufen();
     const ist = S.ab || (S.laedt && S.stelle) || ton.currentTime;
     document.querySelectorAll(".mu-lauf").forEach((el) => {
       const r = el.querySelector("input"); if (!r.dataset.zieht) r.value = ton.duration ? (ist / ton.duration) * 1000 : 0;
@@ -334,17 +374,18 @@
   /* Großansicht: liegt in der Musik-Ansicht und ist dort eine Ebene im Verlauf. zu() geht über den Verlauf zurück. */
   function grossBauen(box, zu) {
     const v = document.createElement("div"); v.className = "mu-voll"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", "Laufender Titel");
-    v.innerHTML = `<div class="mu-voll-kopf"><button type="button" data-klein aria-label="Zurück">←</button></div><div class="mu-voll-bild">${coverFeld()}</div>
+    v.innerHTML = `<div class="mu-voll-kopf"><button type="button" data-klein aria-label="Zurück">←</button><button type="button" data-text aria-pressed="false">Liedtext</button></div><div class="mu-voll-bild">${coverFeld()}<div class="mu-text" tabindex="0" role="region" aria-label="Liedtext" hidden></div></div>
       <div class="mu-voll-unten"><div class="mu-titel"></div><div class="mu-meldung" role="status"></div>${bedienung()}</div>`;
     verbinden(v); v.querySelector("[data-klein]").addEventListener("click", zu);
+    const um = () => { L.an = !L.an; zeigen(); }; v.querySelector("[data-text]").addEventListener("click", um); v.querySelector(".mu-cover").addEventListener("click", um);
     // Nach unten wischen schließt; die Ansicht hängt dabei am Finger. Der Rand gehört der Zurück-Geste des Handys.
     let g = null; const ruhe = () => { g = null; v.style.transform = ""; };
-    v.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = e.touches.length === 1 && !e.target.closest("input") && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    v.addEventListener("touchstart", (e) => { const t = e.touches[0]; g = e.touches.length === 1 && !e.target.closest("input, .mu-text") && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
     v.addEventListener("touchmove", (e) => { if (!g) return; if (e.cancelable) e.preventDefault(); v.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - g.y)}px)`; }, { passive: false });
     v.addEventListener("touchend", (e) => { if (!g) return; const t = e.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y; g = null; if (dy > 90 && dy > 1.5 * Math.abs(dx)) { zu(); setTimeout(ruhe, 300); } else ruhe(); });
     v.addEventListener("touchcancel", ruhe);
     const rest = [...box.children]; rest.forEach((e) => { e.inert = true; }); box.appendChild(v); zeigen(); v.querySelector("[data-klein]").focus();
-    return () => { v.remove(); rest.forEach((e) => { e.inert = false; }); box.querySelector(".mu-oeffnen").focus(); };
+    return () => { v.remove(); wach(false); rest.forEach((e) => { e.inert = false; }); box.querySelector(".mu-oeffnen").focus(); };
   }
 
   function oeffnen() {
@@ -363,10 +404,16 @@
     const taste = (e) => { if (e.key === "Escape") zurueckOderZu(); };
     addEventListener("keydown", taste); box.querySelector("[data-zu]").addEventListener("click", zurueckOderZu);
 
+    // Ebenen aus musik-werkstatt.js (C216): { name, bau(fl, nav, noch), breit }; noch() = Ebene ist noch zu sehen
+    const nav = { tiefer: (e) => { stapel.push(e); weg.tiefer(); laden(); }, zurueck: () => weg.zuTiefe(stapel.length - 1), starten, neu: () => laden() };
     async function laden() {
-      const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
+      const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name; fl.classList.toggle("breit", !!hier.breit);
+      if (hier.bau) { fl.replaceChildren(); await hier.bau(fl, nav, () => n === ladung && box.isConnected); return zeigen(); }
       fl.innerHTML = `<p class="mu-info">Wird aus OneDrive geladen …</p>`;
       let d;
+      // Titel und Interpret aus dem Bestand; fehlt er, bleibt es beim Dateinamen
+      try { await window.RB_BESTAND?.laden(); } catch {}
+      if (n !== ladung) return;
       try { d = await inhalt(hier.id); }
       catch (e) {
         if (n !== ladung) return;
@@ -389,6 +436,7 @@
         catch (e) { fl.insertAdjacentHTML("afterbegin", `<p class="mu-info" role="alert">${escH(e.message)}</p>`); }
         b.disabled = false; b.textContent = text;
       }));
+      if (!hier.id) window.RB_WERKSTATT?.start(fl, nav);
       zeigen();
     }
     laden(); zeigen();

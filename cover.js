@@ -94,5 +94,7 @@
     for (const [alt, w] of fertig) { if (fertig.size <= BEHALTEN) break; fertig.delete(alt); if (w) URL.revokeObjectURL(w.url); }
     return c;
   }
-  window.RB_COVER = { holen, lesen };
+  // Nach dem Ändern eines Covers (C216)
+  const vergessen = (kennung) => { const c = fertig.get(kennung); fertig.delete(kennung); if (c) setTimeout(() => URL.revokeObjectURL(c.url), 60e3); };
+  window.RB_COVER = { holen, lesen, vergessen };
 })();
