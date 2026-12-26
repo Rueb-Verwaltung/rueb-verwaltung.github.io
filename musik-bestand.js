@@ -11,7 +11,7 @@
   "use strict";
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", ORT = "Rüb-Verwaltung App/Musik", GEDAECHTNIS = "KI-Gedächtnis/Musik";
   const QUELLEN = ["Musik", "To Do/Musik"], PFLICHT = ["titel", "interpret", "bild"];
-  const NAMEN = { titel: "Titel", interpret: "Interpret", album: "Album", albuminterpret: "Album-Interpret", jahr: "Jahr", track: "Track", cd: "CD", genre: "Genre", komponist: "Komponist", kommentar: "Kommentar", bild: "Cover" };
+  const NAMEN = { titel: "Titel", interpret: "Interpret", album: "Album", albuminterpret: "Album-Interpret", jahr: "Jahr", track: "Track", cd: "CD", genre: "Genre", komponist: "Komponist", kommentar: "Kommentar", liedtext: "Liedtext", bild: "Cover" };
   const privat = (n) => /privat/i.test(n || ""), istMp3 = (n) => /\.mp3$/i.test(n), istTon = (n) => /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(n);
   const jetztIso = () => new Date().toISOString();
   const wer = () => { try { return (typeof person === "function" ? person() : "") || ""; } catch { return ""; } };
@@ -110,7 +110,15 @@
       const r = await RB_LADEN.datei(x, { bereich: `bytes=${von}-${bis}` }); if (!r.ok) throw new Error("OneDrive " + r.status);
       const d = new Uint8Array(await r.arrayBuffer()); return r.status === 206 ? d : d.subarray(von, bis + 1);
     });
-    return { ...e, ...t.felder, bild: t.bild };
+    return { ...e, ...t.felder, bild: t.bild, text: t.text };
+  }
+  // Liedtext steht nur in der MP3-Datei (nicht im Bestand) und wird erst bei Bedarf geholt: nur der Kopf der Datei
+  const texte = new Map();
+  async function liedtext(x, signal) {
+    if (texte.has(x.id)) return texte.get(x.id); if (!istMp3(x.name)) return "";
+    const hol = async (bis) => { const r = await RB_LADEN.datei(x, { bereich: `bytes=0-${bis - 1}`, signal }); if (!r.ok) throw new Error("OneDrive " + r.status); return new Uint8Array(await r.arrayBuffer()).subarray(0, bis); };
+    let d = await hol(65536); const n = RB_ID3.kopfLaenge(d); if (n > d.length) d = await hol(n);
+    const t = RB_ID3.lesen(d)?.felder.liedtext || ""; texte.set(x.id, t); if (texte.size > 50) texte.delete(texte.keys().next().value); return t;
   }
   let sucht = null, bilder = {};   // Ordner → Bilddateien, für „Cover aus dem Ordner“
   // Ordner durchgehen, nur neue und geänderte Lieder lesen. fort(fertig, gesamt)
@@ -144,7 +152,7 @@
     const m = await ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`); if (!m) throw new Error("Das Lied gibt es nicht mehr.");
     if (privat(m.name)) throw new Error("Private Dateien werden hier nicht geändert.");
     const alt = D.bestand.daten.lieder[id] || {}, neu = { ...alt, name: m.name }, vorher = {}; let altBild;
-    const felder = Object.fromEntries(Object.entries(a.felder || {}).map(([f, w]) => [f, String(w ?? "").trim()]));
+    const felder = Object.fromEntries(Object.entries(a.felder || {}).map(([f, w]) => [f, String(w ?? "").replace(/\r\n?/g, "\n").trim()]));
     if (Object.keys(felder).length || a.bild !== undefined) {
       if (!istMp3(m.name)) throw new Error("Tags lassen sich nur bei MP3 ändern.");
       const d = new Uint8Array(await (await RB_LADEN.lesen(await RB_LADEN.datei(m), { max: 240 * 1048576 })).arrayBuffer());
@@ -158,7 +166,7 @@
         const r = await ruf(`${item(id)}/content`, { method: "PUT", body: new Blob([n]), kopf: { "Content-Type": "audio/mpeg", "If-Match": m.eTag } });
         if (!r) throw new Error("Das Lied gibt es nicht mehr.");
         if (r.size !== n.length) throw new Error("OneDrive hat eine andere Größe gemeldet. Bitte das Lied prüfen; die alte Fassung steht im Versionsverlauf.");
-        for (const f of [...RB_ID3.FELDER, "fehler"]) delete neu[f]; Object.assign(neu, ist?.felder, { bild: !!ist?.bild, ctag: r.cTag, groesse: r.size });
+        for (const f of [...RB_ID3.FELDER, "fehler"]) delete neu[f]; const { liedtext: lt, ...rest } = ist?.felder || {}; texte.delete(id); Object.assign(neu, rest, { bild: !!ist?.bild, text: !!lt, ctag: r.cTag, groesse: r.size });
         if (a.bild !== undefined) { vorher.bild = altBild ? "Cover" : ""; window.RB_COVER?.vergessen?.(id); }
       }
     }
@@ -175,6 +183,7 @@
   }
   // Mehrere Lieder nacheinander; danach Bestand, Protokoll und Gedächtnis in einem Zug. Fehler bei einem Lied halten die anderen nicht auf.
   let letzte = [];
+  const ohneText = (f) => ("liedtext" in f ? { ...f, liedtext: f.liedtext ? "Liedtext" : "" } : f);   // ins Protokoll nur, ob es einen gab; der alte Text steht im OneDrive-Versionsverlauf
   async function stapel(liste, fort = () => {}, { quelle = "", ausgangRueck = false } = {}) {
     await ortKlar(); await laden(); const gut = [], schlecht = []; let n = 0;
     for (const [id, a] of liste) {
@@ -185,7 +194,7 @@
     if (gut.length) {
       letzte = ausgangRueck ? [] : gut; const meine = Object.fromEntries(gut.map((p) => [p.id, D.bestand.daten.lieder[p.id]]));
       await speichern("bestand", (d) => { Object.assign(d.lieder, meine); });
-      await speichern("protokoll", (d) => { d.eintraege.push(...gut.map(({ altBild, altOrdner, warnung, ...p }) => ({ ...p, ...(quelle ? { quelle } : {}) }))); d.eintraege = d.eintraege.slice(-5000); });
+      await speichern("protokoll", (d) => { d.eintraege.push(...gut.map(({ altBild, altOrdner, warnung, ...p }) => ({ ...p, vorher: ohneText(p.vorher), nachher: ohneText(p.nachher), ...(quelle ? { quelle } : {}) }))); d.eintraege = d.eintraege.slice(-5000); });
       await gedaechtnis();
     }
     return { gut: gut.length, schlecht };
@@ -228,7 +237,7 @@
   async function gedaechtnis() {
     const l = Object.entries(D.bestand.daten.lieder), offen = l.filter(([, x]) => !x.nurLesen && fehlt(x).length), zahl = (f) => { const z = {}; for (const [, x] of l) if (x[f]) z[x[f]] = (z[x[f]] || 0) + 1; return Object.entries(z).sort((a, b) => b[1] - a[1]); };
     const zeile = ([id, x]) => `- ${x.ordner}/${x.name} – fehlt: ${fehlt(x).map((f) => NAMEN[f]).join(", ")} (id ${id})`;
-    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Playlists\n${(D.sammlung?.daten.playlists || []).filter((p) => !p.archiviert).map((p) => `- ${p.name} (${p.lieder.length}): ${p.lieder.map((i) => D.bestand.daten.lieder[i]).filter(Boolean).map((x) => [x.titel || x.name, x.interpret].filter(Boolean).join(" – ")).join("; ")}`).join("\n") || "- keine"}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
+    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Mit Liedtext: ${l.filter(([, x]) => x.text).length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Playlists\n${(D.sammlung?.daten.playlists || []).filter((p) => !p.archiviert).map((p) => `- ${p.name} (${p.lieder.length}): ${p.lieder.map((i) => D.bestand.daten.lieder[i]).filter(Boolean).map((x) => [x.titel || x.name, x.interpret].filter(Boolean).join(" – ")).join("; ")}`).join("\n") || "- keine"}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
     try { await ordnerSicher(GEDAECHTNIS); await ruf(`${weg(`${GEDAECHTNIS}/Bestand.md`)}:/content`, { method: "PUT", body: t, kopf: { "Content-Type": "text/markdown" } }); } catch (e) { console.warn("Musik-Gedächtnis", e.message); }
   }
 
@@ -238,5 +247,5 @@
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
   window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
-    liebling, lieblingSetzen, playlistNeu, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
+    liebling, lieblingSetzen, playlistNeu, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();

@@ -3,14 +3,14 @@
                                   → { version, laenge, felder, bild, rahmen } oder null (kein ID3v2)
      RB_ID3.schreiben(d, neu)     d = GANZE Datei, neu = { felder: { titel: "…", … }, bild: undefined | null | { typ, daten } }
                                   → neue Datei als Uint8Array. Felder, die in neu fehlen, bleiben; "" löscht das Feld.
-     RB_ID3.sparsam(holen)        liest nur Texte und „hat Cover“, überspringt das Bild; holen(von, bis) → Uint8Array → { felder, bild: true|false }
+     RB_ID3.sparsam(holen)        liest nur Texte und „hat Cover“, „hat Liedtext“, überspringt beide; holen(von, bis) → Uint8Array → { felder, bild: true|false, text: true|false }
      RB_ID3.kopfLaenge(d)         Länge des Kopfes in Byte (0 = keiner), RB_ID3.tonAb(d) = wo die Tondaten beginnen
-   Grundsätze: Tondaten werden nie angefasst. Einträge, die wir nicht kennen (Songtext, Bewertung, ReplayGain …), bleiben erhalten.
+   Grundsätze: Tondaten werden nie angefasst. Einträge, die wir nicht kennen (Bewertung, ReplayGain …), bleiben erhalten.
    Vorhandene Fassung 2.3 oder 2.4 bleibt; ohne Tag oder bei 2.2 entsteht 2.3, weil Windows und alte Geräte das am sichersten lesen. */
 (function (global) {
   "use strict";
   // Feld → Eintrag in 2.3/2.4 und in 2.2
-  const FELDER = { titel: ["TIT2", "TT2"], interpret: ["TPE1", "TP1"], album: ["TALB", "TAL"], albuminterpret: ["TPE2", "TP2"], jahr: ["TYER", "TYE"], track: ["TRCK", "TRK"], cd: ["TPOS", "TPA"], genre: ["TCON", "TCO"], komponist: ["TCOM", "TCM"], kommentar: ["COMM", "COM"] };
+  const FELDER = { titel: ["TIT2", "TT2"], interpret: ["TPE1", "TP1"], album: ["TALB", "TAL"], albuminterpret: ["TPE2", "TP2"], jahr: ["TYER", "TYE"], track: ["TRCK", "TRK"], cd: ["TPOS", "TPA"], genre: ["TCON", "TCO"], komponist: ["TCOM", "TCM"], kommentar: ["COMM", "COM"], liedtext: ["USLT", "ULT"] };
   // Alte Kennungen 2.2 → 2.3, damit beim Umschreiben nichts verloren geht
   const AUS22 = { TT1: "TIT1", TT2: "TIT2", TT3: "TIT3", TP1: "TPE1", TP2: "TPE2", TP3: "TPE3", TP4: "TPE4", TAL: "TALB", TYE: "TYER", TRK: "TRCK", TPA: "TPOS", TCO: "TCON", TCM: "TCOM", COM: "COMM", ULT: "USLT", TBP: "TBPM", TEN: "TENC", TCR: "TCOP", TPB: "TPUB", TLA: "TLAN", TLE: "TLEN", TSS: "TSSE", TKE: "TKEY", TXT: "TEXT", TXX: "TXXX", WXX: "WXXX", TRC: "TSRC", TOR: "TORY", TOA: "TOPE", TOT: "TOAL", TDA: "TDAT", TIM: "TIME", UFI: "UFID", POP: "POPM", CNT: "PCNT" };
   const GENRES = "Blues|Classic Rock|Country|Dance|Disco|Funk|Grunge|Hip-Hop|Jazz|Metal|New Age|Oldies|Other|Pop|R&B|Rap|Reggae|Rock|Techno|Industrial|Alternative|Ska|Death Metal|Pranks|Soundtrack|Euro-Techno|Ambient|Trip-Hop|Vocal|Jazz+Funk|Fusion|Trance|Classical|Instrumental|Acid|House|Game|Sound Clip|Gospel|Noise|AlternRock|Bass|Soul|Punk|Space|Meditative|Instrumental Pop|Instrumental Rock|Ethnic|Gothic|Darkwave|Techno-Industrial|Electronic|Pop-Folk|Eurodance|Dream|Southern Rock|Comedy|Cult|Gangsta|Top 40|Christian Rap|Pop/Funk|Jungle|Native American|Cabaret|New Wave|Psychadelic|Rave|Showtunes|Trailer|Lo-Fi|Tribal|Acid Punk|Acid Jazz|Polka|Retro|Musical|Rock & Roll|Hard Rock".split("|");
@@ -93,10 +93,11 @@
     if (!bildTyp(d, p)) for (p = ab; p < ab + 300 && !bildTyp(d, p); p++) if (p >= d.length) return null;
     const typ = bildTyp(d, p); return typ ? { art, typ, daten: d.subarray(p) } : null;
   }
-  // Kommentar: { sprache, art (Beschreibung), text }. Technische Kommentare (iTunNORM …) haben eine Beschreibung.
+  const zeilen = (t) => t.replace(/\r\n?/g, "\n");
+  // Kommentar und Liedtext: { sprache, art (Beschreibung), text }. Technische Kommentare (iTunNORM …) haben eine Beschreibung.
   function kommentarAus(d) {
     const kod = d[0], breit = kod === 1 || kod === 2, [e, w] = bisNull(d, 4, breit);
-    return { sprache: zeichen(d, 1, 3), art: text(d.subarray(4, e), kod), text: saeubern(text(d.subarray(w), kod)) };
+    return { sprache: zeichen(d, 1, 3), art: text(d.subarray(4, e), kod), text: saeubern(zeilen(text(d.subarray(w), kod))) };
   }
   const feldVon = (id) => { for (const f in FELDER) if (FELDER[f].includes(id)) return f; return id === "TDRC" ? "jahr" : null; };
 
@@ -108,6 +109,7 @@
       if (x.id === (v2 ? "PIC" : "APIC")) { const b = bildAus(x.daten, v2); if (b && (!bild || (b.art === 3 && bild.art !== 3))) bild = b; continue; }
       const f = feldVon(x.id); if (!f || felder[f]) continue;
       if (f === "kommentar") { const k = kommentarAus(x.daten); if (!k.art && k.text) felder.kommentar = k.text; continue; }
+      if (f === "liedtext") { const k = kommentarAus(x.daten); if (k.text) felder.liedtext = k.text; continue; }
       let t = saeubern(text(x.daten.subarray(1), x.daten[0])); if (f === "genre") t = genreText(t);
       if (f === "jahr") t = (/\d{4}/.exec(t) || [t])[0];
       if (t) felder[f] = t;
@@ -117,16 +119,17 @@
 
   /* Für die Bestandsliste: Das Cover ist oft 100-mal größer als alle Texte. Liegt es im Weg, wird dahinter weitergelesen. */
   async function sparsam(holen, stueck = 32768) {
-    const a = await holen(0, stueck - 1), ende = kopfLaenge(a); if (!ende) return { felder: {}, bild: false };
-    const ganz = async () => { const r = lesen(ende <= a.length ? a : await holen(0, ende - 1)); return { felder: r?.felder || {}, bild: !!r?.bild }; };
+    const a = await holen(0, stueck - 1), ende = kopfLaenge(a); if (!ende) return { felder: {}, bild: false, text: false };
+    const ganz = async () => { const r = lesen(ende <= a.length ? a : await holen(0, ende - 1)); const { liedtext, ...felder } = r?.felder || {}; return { felder, bild: !!r?.bild, text: !!liedtext }; };
     if (ende <= a.length || a[3] === 2 || a[5]) return ganz();                       // passt hinein, oder Sonderfall
-    const v = a[3], teile = []; let p = 10, puffer = a, ab = 0, bild = false;
+    const v = a[3], teile = []; let p = 10, puffer = a, ab = 0, bild = false, lt = false;
     for (let runde = 0; p + 10 < ende;) {
       if (p + 10 > ab + puffer.length) { if (++runde > 12) return ganz(); puffer = await holen(p, Math.min(ende, p + stueck) - 1); ab = p; if (puffer.length < 10) break; }
       const q = p - ab, id = zeichen(puffer, q, 4); if (!/^[A-Z0-9]{4}$/.test(id)) break;
       const roh = gross(puffer, q + 4), s = syncsicher(puffer, q + 4); if (v === 4 && roh !== s) return ganz();   // Größe je nach Programm verschieden gezählt
       const n = roh; if (p + 10 + n > ende) break;
       if (id === "APIC") bild ||= n > 100;
+      else if (id === "USLT") lt ||= n > 12;            // nur merken, dass es einen gibt
       else if (feldVon(id)) {
         if (q + 10 + n > puffer.length) { if (++runde > 12 || n > 1 << 20) return ganz(); puffer = await holen(p, Math.min(ende, p + Math.max(stueck, n + 10)) - 1); ab = p; if (puffer.length < n + 10) break; continue; }
         teile.push(puffer.slice(q, q + 10 + n));
@@ -134,13 +137,13 @@
       p += 10 + n;
     }
     const k = verbinden(teile), klein = verbinden([bytes("ID3"), Uint8Array.of(v, 0, 0), Uint8Array.from(sync(k.length)), k]);
-    return { felder: lesen(klein)?.felder || {}, bild };
+    return { felder: lesen(klein)?.felder || {}, bild, text: lt };
   }
 
   /* ---------- Schreiben ---------- */
   const rahmen = (v, id, d, f1 = 0, f2 = 0) => verbinden([bytes(id), Uint8Array.from(v === 4 ? sync(d.length) : be(d.length)), Uint8Array.of(f1, f2), d]);
   function textRahmen(v, id, s) { const k = kodiert(v, s); return rahmen(v, id, verbinden([Uint8Array.of(k.kod), k.roh])); }
-  function kommentarRahmen(v, s) { const k = kodiert(v, s), leer = k.kod === 1 ? Uint8Array.of(0xff, 0xfe, 0, 0) : Uint8Array.of(0); return rahmen(v, "COMM", verbinden([Uint8Array.of(k.kod), bytes("deu"), leer, k.roh])); }
+  function kommentarRahmen(v, s, id = "COMM", sprache = "deu") { const k = kodiert(v, s), leer = k.kod === 1 ? Uint8Array.of(0xff, 0xfe, 0, 0) : Uint8Array.of(0); return rahmen(v, id, verbinden([Uint8Array.of(k.kod), bytes(sprache), leer, k.roh])); }
   const bildRahmen = (v, b) => rahmen(v, "APIC", verbinden([Uint8Array.of(0), bytes(b.typ), Uint8Array.of(0, 3, 0), b.daten]));
 
   // ID3v1 am Dateiende nachziehen, falls vorhanden: Sonst zeigen alte Geräte weiter die alten Angaben
@@ -155,9 +158,9 @@
 
   function schreiben(d, neu) {
     const alt = rahmenLesen(d), v = alt && alt.v >= 3 ? alt.v : 3, teile = [], jetzt = { ...(lesen(d)?.felder || {}) };
-    const aendern = Object.fromEntries(Object.entries(neu.felder || {}).filter(([f]) => FELDER[f]).map(([f, s]) => [f, String(s ?? "").trim()]));
+    const aendern = Object.fromEntries(Object.entries(neu.felder || {}).filter(([f]) => FELDER[f]).map(([f, s]) => [f, zeilen(String(s ?? "")).trim()]));
     Object.assign(jetzt, aendern);
-    for (const f of Object.keys(FELDER)) if (aendern[f]) teile.push(f === "kommentar" ? kommentarRahmen(v, aendern[f]) : textRahmen(v, f === "jahr" && v === 4 ? "TDRC" : FELDER[f][0], aendern[f]));
+    for (const f of Object.keys(FELDER)) if (aendern[f]) teile.push(f === "kommentar" ? kommentarRahmen(v, aendern[f]) : f === "liedtext" ? kommentarRahmen(v, aendern[f], "USLT", "XXX") : textRahmen(v, f === "jahr" && v === 4 ? "TDRC" : FELDER[f][0], aendern[f]));
     let bild = null;
     if (neu.bild) { const typ = bildTyp(neu.bild.daten, 0); if (!["image/jpeg", "image/png"].includes(typ)) throw new Error("Das Cover muss ein JPG oder PNG sein."); bild = bildRahmen(v, { typ, daten: neu.bild.daten }); }
     const v2 = alt?.v === 2;

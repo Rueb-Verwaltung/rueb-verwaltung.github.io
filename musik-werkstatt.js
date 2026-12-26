@@ -48,6 +48,7 @@
       .mw-haupt { background: var(--akzent) !important; color: var(--grund) !important; font-weight: 600; }
       .mw button:disabled { opacity: .5; }
       .mw input[type="text"], .mw input[type="search"], .mw select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; font-size: 16px; }
+      .mw textarea { width: 100%; box-sizing: border-box; min-height: 160px; padding: 10px 12px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
       .mw label { display: block; font-size: 14px; color: var(--text-2); }
       .mw label > input, .mw label > select { margin-top: 4px; }
       .mw-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -160,8 +161,8 @@
   async function werkstatt(fl, nav, noch) {
     // Beim Öffnen einmal abgleichen, danach höchstens alle 10 Minuten
     if (Date.now() - W.abgeglichen > 6e5) { const e = await einlesen(fl, noch); W.abgeglichen = Date.now(); if (!noch()) return; if (e.pech) W.meldung = `${e.pech} Lieder ließen sich nicht lesen. Beim nächsten Einlesen wird es erneut versucht.`; }
-    const breit = matchMedia("(min-width: 900px)").matches, sp = ["name", "titel", "interpret", "album", "albuminterpret", "jahr", "track", "genre", "playlists", "kommentar", "bild", "ordner"];
-    const kopfname = (f) => ({ name: "Dateiname", ordner: "Pfad", playlists: "Playlists" }[f] || B().NAMEN[f]);
+    const breit = matchMedia("(min-width: 900px)").matches, sp = ["name", "titel", "interpret", "album", "albuminterpret", "jahr", "track", "genre", "playlists", "kommentar", "bild", "text", "ordner"];
+    const kopfname = (f) => ({ name: "Dateiname", ordner: "Pfad", playlists: "Playlists", text: "Liedtext" }[f] || B().NAMEN[f]);
     fl.innerHTML = `<div class="mw-reihe" role="group" aria-label="Auswahl der Lieder"></div><label>Filter<input type="search" value="${escH(W.text)}"></label><div data-erg style="margin-top:12px"></div>
       <div class="mw-unten"><span data-zahl></span><button type="button" class="mw-knopf" data-t="keine">Auswahl aufheben</button><button type="button" class="mw-knopf" data-t="aktionen">Aktionen</button><button type="button" class="mw-knopf mw-haupt" data-t="tags">Tags bearbeiten</button></div>
       <div class="mw-reihe"><button type="button" data-t="neu">Neu einlesen</button><button type="button" data-t="zurueck">Letzte Änderung zurücknehmen</button><button type="button" data-t="csv">Liste als CSV</button><button type="button" data-t="m3u">Liste als M3U</button></div>`;
@@ -177,7 +178,7 @@
       const viel = gezeigt.slice(0, 600), wahl = (x) => `<input type="checkbox" data-wahl="${escH(x.id)}" aria-label="${escH(x.name)} auswählen" ${W.wahl.has(x.id) ? "checked" : ""}>`;
       const f = (x) => (B().fehlt(x).length && !x.nurLesen ? `<span class="mw-fehlt">fehlt: ${B().fehlt(x).map((y) => B().NAMEN[y]).join(", ")}</span>` : "");
       erg.innerHTML = !gezeigt.length ? `<p class="mu-info">${W.art === "unfertig" ? "Alles fertig: Jedes Lied hat Titel, Interpret und Cover." : "Keine Lieder."}</p>` : (breit
-        ? `<div class="mw-tab"><table><thead><tr><th><input type="checkbox" data-alle aria-label="Alle auswählen"></th>${sp.map((c) => `<th aria-sort="${W.nach === c ? (W.ab ? "descending" : "ascending") : "none"}"><button type="button" data-nach="${c}">${kopfname(c)}${W.nach === c ? (W.ab ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${viel.map((x) => `<tr data-id="${escH(x.id)}"><td>${wahl(x)}</td>${sp.map((c) => `<td title="${escH(c === "bild" ? "" : x[c])}">${c === "bild" ? (x.bild ? "ja" : `<span class="mw-fehlt">nein</span>`) : escH(x[c] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+        ? `<div class="mw-tab"><table><thead><tr><th><input type="checkbox" data-alle aria-label="Alle auswählen"></th>${sp.map((c) => `<th aria-sort="${W.nach === c ? (W.ab ? "descending" : "ascending") : "none"}"><button type="button" data-nach="${c}">${kopfname(c)}${W.nach === c ? (W.ab ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${viel.map((x) => `<tr data-id="${escH(x.id)}"><td>${wahl(x)}</td>${sp.map((c) => `<td title="${escH(c === "bild" ? "" : x[c])}">${c === "bild" ? (x.bild ? "ja" : `<span class="mw-fehlt">nein</span>`) : c === "text" ? (x.text ? "ja" : "") : escH(x[c] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
         : `<label class="haken"><input type="checkbox" data-alle>Alle ${gezeigt.length} auswählen</label><ul class="mu-liste">${viel.map((x) => `<li class="mw-lied">${wahl(x)}<button type="button" data-id="${escH(x.id)}">${escH(x.name)}<small>${escH([x.titel, x.interpret].filter(Boolean).join(" · "))} ${f(x)}</small></button></li>`).join("")}</ul>`) + (gezeigt.length > 600 ? `<p class="mu-info">Die ersten 600 von ${gezeigt.length}. Bitte filtern.</p>` : "");
       zaehlen();
     };
@@ -201,7 +202,7 @@
   }
   function ausgabe(art, l) {
     const z = (s) => { s = String(s ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };   // Excel soll Titel nie als Formel lesen
-    const t = art === "csv" ? "\uFEFF" + [["Dateiname", "Ordner", ...FELDER.map((f) => B().NAMEN[f]), "Cover", "Playlists"], ...l.map((x) => [x.name, x.ordner, ...FELDER.map((f) => x[f]), x.bild ? "ja" : "nein", x.playlists])].map((r) => r.map(z).join(";")).join("\r\n") : "#EXTM3U\n" + l.map((x) => `#EXTINF:-1,${[x.interpret, anzeige(x)].filter(Boolean).join(" - ")}\n${x.ordner}/${x.name}`).join("\n");
+    const t = art === "csv" ? "\uFEFF" + [["Dateiname", "Ordner", ...FELDER.map((f) => B().NAMEN[f]), "Cover", "Liedtext", "Playlists"], ...l.map((x) => [x.name, x.ordner, ...FELDER.map((f) => x[f]), x.bild ? "ja" : "nein", x.text ? "ja" : "nein", x.playlists])].map((r) => r.map(z).join(";")).join("\r\n") : "#EXTM3U\n" + l.map((x) => `#EXTINF:-1,${[x.interpret, anzeige(x)].filter(Boolean).join(" - ")}\n${x.ordner}/${x.name}`).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: art === "csv" ? "text/csv" : "audio/x-mpegurl" })); a.download = art === "csv" ? "Musikliste.csv" : "Musikliste.m3u8"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
   }
   // Führt einen Speichervorgang aus und meldet ehrlich, was nicht ging
@@ -235,6 +236,8 @@
       <div class="mw-kasten"><h3>Cover</h3><img class="mw-bild" alt="Cover" data-bild hidden><p class="mu-info" data-bildtext></p>
         <div class="mw-reihe"><button type="button" data-t="bild">Bild wählen</button><button type="button" data-t="ohne">Cover entfernen</button>${eins ? `<button type="button" data-t="bildweg">Cover sichern</button>` : ""}</div><input type="file" accept="image/*" hidden>
         ${bilder.length ? `<p class="mu-info">Bilder im selben Ordner:</p><div class="mw-bilder">${bilder.map((b) => `<button type="button" data-ob="${escH(b.id)}"><img alt="" loading="lazy" data-klein="${escH(b.id)}">${escH(ohneEndung(b.name))}</button>`).join("")}</div>` : ""}</div>
+      ${eins ? `<div class="mw-kasten"><h3>Liedtext</h3><p class="mu-info" data-lt role="status">Wird geladen …</p><textarea data-feld="liedtext" aria-label="Liedtext" rows="8" disabled></textarea>
+        <div class="mw-reihe" style="margin:8px 0 0"><button type="button" data-t="lt">Textdatei wählen</button></div><input type="file" data-ltdatei accept=".txt,.lrc,text/plain" hidden></div>` : ""}
       <div class="mw-kasten"><label class="haken"><input type="checkbox" data-umbenennen ${l.every((x) => !/^Musik\/Fertig/.test(x.ordner)) ? "checked" : ""}>Datei nach dem Titel benennen</label>
         <label>Ordner<select data-ordner><option value="">Nicht verschieben</option>${ord.map((o) => `<option value="${escH(o.id)}">${escH(o.pfad)}</option>`).join("")}</select></label></div>
       <div class="mw-unten"><span></span><button type="button" class="mw-knopf" data-t="ab">Abbrechen</button><button type="button" class="mw-knopf mw-haupt" data-t="speichern">Speichern</button></div>`;
@@ -253,7 +256,13 @@
     if (eins?.bild && window.RB_COVER) RB_COVER.holen(eins.id, (signal) => RB_LADEN.datei(eins, { signal }), new AbortController().signal).then((c) => { if (c && bild === undefined && noch()) { img.src = c.url; img.hidden = false; } }, () => {});
     fl.querySelectorAll("[data-klein]").forEach((i) => { const o = new IntersectionObserver((e) => { if (e[0].isIntersecting) { o.disconnect(); RB_LADEN.bild(i.dataset.klein, "small").then((b) => { i.src = URL.createObjectURL(b); i.onload = () => URL.revokeObjectURL(i.src); }, () => {}); } }); o.observe(i); });
     fl.addEventListener("input", (e) => { if (e.target.dataset.feld) { angefasst.add(e.target.dataset.feld); if (jeLied) for (const id in jeLied) delete jeLied[id][e.target.dataset.feld]; } });
-    fl.querySelector('input[type="file"]').addEventListener("change", async (e) => { const d = e.target.files[0]; if (!d) return; try { bild = await bildFertig(d); zeigBild(bild, "Neues Cover, noch nicht gespeichert."); } catch (f) { meldung(fl, f.message, "alert"); } e.target.value = ""; });
+    fl.querySelector('input[accept="image/*"]').addEventListener("change", async (e) => { const d = e.target.files[0]; if (!d) return; try { bild = await bildFertig(d); zeigBild(bild, "Neues Cover, noch nicht gespeichert."); } catch (f) { meldung(fl, f.message, "alert"); } e.target.value = ""; });
+    // Liedtext: Solange der vorhandene nicht gelesen ist, bleibt das Feld gesperrt, damit ihn niemand unbemerkt überschreibt
+    if (eins) {
+      const lt = feld("liedtext"), lm = fl.querySelector("[data-lt]"), knopfLt = fl.querySelector('[data-t="lt"]'); knopfLt.disabled = true;
+      B().liedtext(eins).then((w) => { lt.value = w; lt.disabled = knopfLt.disabled = false; lm.textContent = "Zum Mitsingen: beim Abspielen groß anzeigen und auf „Liedtext“ tippen. Zeiten wie [01:23.4] vor einer Zeile lassen den Text mitlaufen."; }, (x) => { lm.textContent = `Der Liedtext ließ sich nicht laden (${x.message}). Er bleibt, wie er ist.`; });
+      fl.querySelector("[data-ltdatei]").addEventListener("change", async (e) => { const d = e.target.files[0]; e.target.value = ""; if (!d) return; if (d.size > 200e3) return meldung(fl, "Die Datei ist zu groß für einen Liedtext.", "alert"); const roh = await d.arrayBuffer(); let w; try { w = new TextDecoder("utf-8", { fatal: true }).decode(roh); } catch { w = new TextDecoder("windows-1252").decode(roh); } setzen("liedtext", w); });
+    }
     fl.onclick = async (e) => {
       const b = e.target.closest("button"); if (!b) return; const t = b.dataset.t;
       try {
@@ -265,7 +274,8 @@
           jeLied = Object.fromEntries(l.map((x) => { const v = ausDateiname(x.name); return [x.id, Object.fromEntries(Object.entries(v).filter(([f, w]) => w && !x[f]))]; })); return meldung(fl, "Beim Speichern bekommt jedes Lied Titel und Interpret aus seinem Dateinamen, wo sie noch fehlen.");
         }
         if (t === "netz") return netz(fl.querySelector("[data-netz]"), feld("titel").value || ausDateiname(eins.name).titel, feld("interpret").value || ausDateiname(eins.name).interpret || "", (v, c) => { for (const f in v) setzen(f, v[f]); if (c) { bild = c; zeigBild(c, "Cover aus dem Internet, noch nicht gespeichert."); } });
-        if (t === "bild") return fl.querySelector('input[type="file"]').click();
+        if (t === "bild") return fl.querySelector('input[accept="image/*"]').click();
+        if (t === "lt") return fl.querySelector("[data-ltdatei]").click();
         if (t === "ohne") { bild = null; return zeigBild(null, "Das Cover wird beim Speichern entfernt."); }
         if (t === "bildweg") { if (img.hidden) return meldung(fl, "Kein Cover vorhanden.", "alert"); const a = document.createElement("a"); a.href = img.src; a.download = `${B().dateiname(anzeige(eins))}.jpg`; return a.click(); }
         if (b.dataset.ob) { b.disabled = true; bild = await bildFertig(new Blob([(await B().bildAusOneDrive(b.dataset.ob)).daten])); b.disabled = false; return zeigBild(bild, `Cover aus „${b.textContent.trim()}“, noch nicht gespeichert.`); }
