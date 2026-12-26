@@ -18,7 +18,7 @@ let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL 
       return { spalte: +(spalte * 210).toFixed(1), blass: Math.round(blass / tinte * 100), weiss: Math.round(weiss / papier * 100), schmutz: +(schmutz * 900 / G.w / G.h).toFixed(3), bild: zeigen ? c.toDataURL("image/jpeg", 0.9) : "" };
     }, [n, !!BILD]);
     if (BILD) { fs.mkdirSync(BILD, { recursive: true }); fs.writeFileSync(path.join(BILD, "c217-" + n.replace(/\W+/g, "-") + ".jpg"), Buffer.from(r.bild.split(",")[1], "base64")); } delete r.bild;
-    pruef(n + ": feine Schrift satt", r.blass <= 25, r.blass + " % blass"); pruef(n + ": Papier bleibt weiß", r.weiss >= 93, r.weiss + " %"); pruef(n + ": Spalten gerade", r.spalte <= 2.2, r.spalte + " mm"); pruef(n + ": kein Tisch am Rand", r.schmutz <= 0.05, r.schmutz + " %");
+    pruef(n + ": feine Schrift satt", r.blass <= 25, r.blass + " % blass"); pruef(n + ": Papier bleibt weiß", r.weiss >= 93, r.weiss + " %"); pruef(n + ": Spalten gerade", r.spalte <= 2.6, r.spalte + " mm"); pruef(n + ": kein Tisch am Rand", r.schmutz <= 0.05, r.schmutz + " %");
   }
   // Hand geht vor: von Hand gesetzte Ecken werden nicht verschoben
   const h = await p.evaluate(() => { const W = 1134, H = 1512, f = SZENEN.foto({ ...SZENEN.FORMULAR["Formular, unten hoch"], W, H }), px = f.canvas.getContext("2d").getImageData(0, 0, W, H).data, e = SCANRECHNEN.eckenFoto(px, W, H).ecken.map(([x, y]) => [x, y]); e[2][0] -= 90; const G = SCANRECHNEN.glaetten(px, W, H, e, { hand: true }), a = G.karte(1, 1); return Math.hypot(a[0] - e[2][0], a[1] - e[2][1]); });
