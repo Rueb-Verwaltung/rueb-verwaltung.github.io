@@ -96,7 +96,9 @@
       if (prompt) q.set("prompt", prompt);
       else if (konto && konto.mail && !sitzung(p + "wahl")) q.set("login_hint", konto.mail);
       else q.set("prompt", "select_account");
-      location.assign(this.basis() + "/authorize?" + q);
+      // Microsoft lässt sich nicht einbetten: Liegt das Modul im Rahmen der Startseite (mantel.js), wechselt das ganze Fenster
+      var ziel = window; try { if (parent !== window && parent.RB_MANTEL) ziel = parent; } catch (e) {}
+      ziel.location.assign(this.basis() + "/authorize?" + q);
     };
 
     AUTH.tokenAnfragen = async function (params) {

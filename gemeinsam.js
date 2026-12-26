@@ -60,7 +60,7 @@
   function ruhig() {
     var a = document.activeElement;
     // Auch pausierte Musik zählt (Telefonat, Mikrofon): Neu laden würde den Ton unterbrechen, auf dem iPhone bis zum nächsten Tipp
-    return !musikDa() && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
+    return !musikDa() && !(window.RB_MANTEL && window.RB_MANTEL.offen()) && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
   }
   var wartet = false;
   function neuLadenWennRuhig() {

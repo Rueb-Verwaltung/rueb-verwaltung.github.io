@@ -114,7 +114,12 @@
      Die Mikrofone (Sprachbefehl, Diktat, Kalender) werden an einer Stelle abgefangen, kein Modul muss etwas melden.
      Telefon und andere Apps hält das Handy selbst an, das kommt als gewöhnliche Pause im Player an. */
   const spieler = new Set(); let pausen = 0;   // pausen zählt mit, damit auch ein noch ladender Player still bleibt
-  const anhalten = (ausser) => { pausen++; for (const s of spieler) if (s !== ausser) s.halt(); };
+  const haltHier = (ausser) => { pausen++; for (const s of spieler) if (s !== ausser) s.halt(); };
+  // Liegt ein Modul im Rahmen der Startseite (mantel.js), gilt „nur einer spielt“ für beide zusammen
+  function anhalten(ausser) {
+    haltHier(ausser);
+    try { if (parent !== window) parent.RB_MEDIEN?.haltHier(); else window.RB_MANTEL?.fenster()?.RB_MEDIEN?.haltHier(); } catch {}
+  }
   function anmelden(s) {
     const an = () => anhalten(s); spieler.add(s); s.el.addEventListener("play", an);
     return () => { spieler.delete(s); s.el.removeEventListener("play", an); };
@@ -153,6 +158,11 @@
         if (Date.now() - wartet < 600) return;
         if (!n && !geschoben) { history.replaceState(history.state?.rbEbene ? history.state : null, "", location.pathname + location.search); return ende(); }
         wartet = Date.now(); history.go(n - ansicht.tiefe());
+        // Über einem Modul im Rahmen (mantel.js) teilen sich beide den Verlauf: Kam das Zurück beim Modul an, hier selbst schließen
+        if (window.RB_MANTEL?.offen()) setTimeout(() => {
+          if (!wartet || location.hash !== hash) return; wartet = 0;
+          if (n) ansicht.auf(n); else { history.replaceState(null, "", location.pathname + location.search); ende(); }
+        }, 500);
       },
     };
   }
@@ -677,5 +687,5 @@
   const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
+  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
 })();
