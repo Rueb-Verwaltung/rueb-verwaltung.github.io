@@ -10,7 +10,8 @@
    gemerkte Stelle je Video (rb.medien.stellen: Kennung und Sekunde, kein Name).
    Großansicht (C205): erst die Vorschau von Microsoft, dann das Original; „Original sichern“ gibt die unveränderte Datei heraus.
    Geladen wird über laden.js (C208); die alten Adressen von OneDrive sind nur noch der Rückfall.
-   Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token() und RB_LADEN, optional ORDNER und RB_MUSIK. */
+   Fernseher (C211): Ist einer verbunden (fernseher.js, nur Startseite), zeigt er das geöffnete Foto oder Video, hier steht die Fernbedienung.
+   Ordner und Dateien mit PRIVAT im Namen werden nie gezeigt. Braucht AUTH.token() und RB_LADEN, optional ORDNER, RB_MUSIK und RB_FERNSEHER. */
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
   // Einstiege: gezeigt wird nur, was es gibt; je Zeile gilt der erste gefundene Ort
@@ -179,6 +180,13 @@
       .med-innen { max-width: 960px; margin: 0 auto; }
       .med-fuss { border-top: 1px solid var(--linie); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
       .med-fuss > .med-geraet { display: block; width: calc(100% - 24px); max-width: 720px; min-height: 48px; margin: 10px auto; border: 1px solid var(--linie); border-radius: 12px; background: var(--grund); font-weight: 600; }
+      .med-fuss > .med-tv { display: block; width: calc(100% - 24px); max-width: 720px; min-height: 48px; margin: 10px auto; border: 1px solid var(--linie); border-radius: 12px; background: var(--grund); font-weight: 600; }
+      .med-gross .fern { width: min(100% - 32px, 520px); text-align: center; }
+      .med-gross .fern p { margin: 0 0 18px; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+      .med-gross .fern input { width: 100%; height: 44px; margin: 0; accent-color: #fff; }
+      .med-gross .fern .zeit { display: flex; justify-content: space-between; margin-bottom: 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+      .med-gross .fern .steuer { display: flex; gap: 10px; }
+      .med-gross .fern .steuer button { flex: 1; min-height: 64px; font-size: 17px; }
       .med-info { color: var(--text-2); font-size: 14.5px; line-height: 1.5; }
       .med-liste { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); overflow: hidden; }
       .med-liste li + li { border-top: 1px solid var(--linie); }
@@ -225,7 +233,7 @@
   function zeigen(liste, i = 0, { mehr } = {}) {
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
-    el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
+    el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><button type="button" data-tv hidden>TV</button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
       <div class="buehne"></div><div class="tasten"><span class="marke" role="status" hidden></span><div class="tafel" role="alert" hidden></div><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-sichern hidden>Original sichern</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
     B = { el, liste, i, mehr, sichern: null, ohneStrom: new Set(), urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null };
@@ -235,15 +243,16 @@
     el.querySelector("[data-nach]").addEventListener("click", () => blaettern(1));
     el.querySelector("[data-zoom]").addEventListener("click", () => zoom());
     el.querySelector("[data-sichern]").addEventListener("click", originalSichern);
+    if (window.RB_FERNSEHER) { const t = el.querySelector("[data-tv]"); t.hidden = false; t.addEventListener("click", () => RB_FERNSEHER.oeffnen()); tvKnopf(el); }
     el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(undefined, e.clientX, e.clientY); });
     el.addEventListener("keydown", (e) => {
-      if (e.target.closest("video, audio")) return;   // Pfeile spulen im Video
+      if (e.target.closest("video, audio, input")) return;   // Pfeile spulen im Video
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
     gesten(el, el.querySelector(".buehne"));
     el.showModal(); malen();
   }
-  function beendet() { if (!B) return; const b = B; raeumen(); B = null; bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
+  function beendet() { if (!B) return; const b = B; raeumen(); window.RB_FERNSEHER?.leeren(); B = null; bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
   function schliessen() { if (!B) return; B.el.close(); beendet(); }
   // Foto stufenlos vergrößern (Knopf, Doppeltipp, zwei Finger), z. B. um ein abfotografiertes Schreiben zu lesen.
   // (mx, my) ist die Stelle, die unter dem Finger stehen bleibt.
@@ -267,7 +276,7 @@
     const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const erlaubt = (e) => {
       const t = e.touches[0], v = e.target.closest("video");
-      if (e.target.closest("audio, button, a") || t.clientX < 24 || t.clientX > innerWidth - 24 || document.fullscreenElement) return false;
+      if (e.target.closest("audio, button, a, input") || t.clientX < 24 || t.clientX > innerWidth - 24 || document.fullscreenElement) return false;
       return !v || t.clientY < v.getBoundingClientRect().bottom - 110;   // unten liegt der Laufbalken
     };
     buehne.addEventListener("touchstart", (e) => {
@@ -322,7 +331,8 @@
     if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) vorladen(b); if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
     try {
       if (!x.id && x.finden) { x.id = await x.finden(); if (!aktuell()) return; }
-      await (istBild(x) ? foto : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
+      const tv = window.RB_FERNSEHER?.verbunden(); if (tv && istBild(x)) RB_FERNSEHER.zeigen(x, { api, angaben, adresse });
+      await (istBild(x) ? foto : tv && istVideo(x) ? fernbedienung : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
     } catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.status === 404 ? "Datei nicht gefunden – evtl. verschoben oder gelöscht." : e.message); }
   }
   /* Vorladen (C203): die nächsten 5 Fotos und das vorherige, in der verkleinerten Fassung der Großansicht, einzeln
@@ -559,6 +569,41 @@
     if (ruhe === pausen) v.play().catch(() => {});   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
   }
 
+  /* ---------- Fernseher (C211): Das Video läuft dort, hier nur die Bedienung ---------- */
+  function tvKnopf(el) { const t = el.querySelector("[data-tv]"), an = RB_FERNSEHER.verbunden(); t.textContent = an ? "TV ✓" : "TV"; t.setAttribute("aria-label", an ? "Fernseher verbunden" : "Auf dem Fernseher zeigen"); }
+  function fernbedienung(x, buehne, aktuell, hinweis) {
+    window.RB_MUSIK?.anhalten?.();
+    const b = B, zeit = (s) => dauer(Math.max(1, s * 1000)) || "0:00"; let stelle = b.stand.get(x) ?? (stellen()[x.id] || 0), laenge = 0, laeuft = true, zieht = false, gesichert = 0;
+    buehne.innerHTML = `<div class="fern"><p>Läuft auf dem Fernseher</p><input type="range" min="0" max="1" step="1" value="0" disabled aria-label="Stelle im Video"><div class="zeit"><span>0:00</span><span></span></div>
+      <div class="steuer"><button type="button" data-um="-10" aria-label="10 Sekunden zurück">−10 s</button><button type="button" data-spiel>Pause</button><button type="button" data-um="10" aria-label="10 Sekunden vor">+10 s</button></div></div>`;
+    const q = (s) => buehne.querySelector(s), balken = q("input"), [links, rechts] = buehne.querySelectorAll(".zeit span");
+    const malenZeit = () => { balken.disabled = !laenge; balken.max = Math.floor(laenge) || 1; if (!zieht) balken.value = stelle; links.textContent = zeit(zieht ? +balken.value : stelle); rechts.textContent = laenge ? zeit(laenge) : ""; q("[data-spiel]").textContent = laeuft ? "Pause" : "Abspielen"; };
+    const spulen = (s) => { stelle = Math.max(0, Math.min(s, laenge || s)); RB_FERNSEHER.senden({ t: "spulen", s: stelle }); malenZeit(); };
+    b.sichern = () => { if (stelle > 0 && laenge) { b.stand.set(x, stelle); merken(x, stelle, laenge); } };
+    balken.addEventListener("input", () => { zieht = true; malenZeit(); }); balken.addEventListener("change", () => { zieht = false; spulen(+balken.value); });
+    for (const k of buehne.querySelectorAll("[data-um]")) k.addEventListener("click", () => spulen(stelle + +k.dataset.um));
+    q("[data-spiel]").addEventListener("click", () => { laeuft = !laeuft; RB_FERNSEHER.senden({ t: laeuft ? "play" : "pause" }); malenZeit(); });
+    malenZeit();
+    RB_FERNSEHER.zeigen(x, { api, angaben, adresse }, { video: true, ab: stelle, stand: (s) => {
+      if (!aktuell()) return;
+      if (s.fehler) { b.sichern = null; return hinweis(s.fehler); }
+      if (!q(".fern")) return;
+      stelle = s.zeit || 0; laenge = s.dauer || 0; laeuft = s.laeuft; malenZeit();
+      if (s.ende) { b.sichern = null; b.stand.delete(x); merken(x, 0, laenge); if (istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); }
+      else if (Date.now() - gesichert > 5000) { gesichert = Date.now(); b.sichern?.(); }
+    } });
+  }
+  // Verbunden: Offenes geht sofort auf den Fernseher, ein Video an gleicher Stelle. Getrennt: nicht ungefragt am Handy weiterspielen
+  function tvWechsel(an) {
+    if (!B) return; tvKnopf(B.el); const b = B, x = b.liste[b.i], v = b.el.querySelector("video");
+    if (an) { if (v?.currentTime > 0) b.stand.set(x, v.currentTime); return void malen(); }
+    if (!istVideo(x)) return;
+    b.sichern?.(); b.sichern = null; const buehne = b.el.querySelector(".buehne");
+    buehne.innerHTML = `<p class="hinweis">Der Fernseher ist nicht mehr verbunden.<br><button type="button" data-weiter>Hier weiterschauen</button></p>`;
+    buehne.querySelector("button").addEventListener("click", () => malen());
+  }
+  addEventListener("DOMContentLoaded", () => window.RB_FERNSEHER?.beiWechsel(tvWechsel));
+
   /* Beliebige Mischung: Ton an den Musikplayer, Fotos und Videos in den Betrachter */
   function abspielen(liste, i = 0) {
     const x = liste[i]; if (!x) return;
@@ -596,7 +641,7 @@
     stil(); if (document.querySelector(".med")) return;
     const box = document.createElement("div"); box.className = "med"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Medien");
     box.innerHTML = `<div class="med-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Medien</h2></div><div class="med-flaeche"><div class="med-innen"></div></div>
-      <div class="med-fuss" data-mu-leiste><button type="button" class="med-geraet">Datei vom Gerät öffnen</button></div>`;
+      <div class="med-fuss" data-mu-leiste><button type="button" class="med-geraet">Datei vom Gerät öffnen</button>${window.RB_FERNSEHER ? `<button type="button" class="med-tv">Fernseher</button>` : ""}</div>`;
     document.body.appendChild(box);
     const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Medien" }], ladung = 0;
     const weg = verlauf("#medien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
@@ -604,7 +649,7 @@
     const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu, .eri")) zurueck(); };
     addEventListener("keydown", taste);
     box.querySelector("[data-zu]").addEventListener("click", zurueck);
-    box.querySelector(".med-geraet").addEventListener("click", vomGeraet);
+    box.querySelector(".med-geraet").addEventListener("click", vomGeraet); box.querySelector(".med-tv")?.addEventListener("click", () => RB_FERNSEHER.oeffnen());
     const zeile = (x, art, klein) => `<li><button type="button" data-${art}="${escH(x.id)}"><span class="t${art === "ordner" ? " ordner" : ""}">${escH(art === "ton" ? window.RB_MUSIK?.titel(x) || x.name : x.name)}</span><small>${escH(klein)}</small></button></li>`;
     const kachel = (x, i) => `<button type="button" data-sicht="${i}" aria-label="${escH((istVideo(x) ? "Video " : "Foto ") + x.name)}">${hatKachel(x) ? kachelHtml(x) : `<span class="ohne">${escH(x.name)}</span>`}${istVideo(x) ? `<span class="v">▶ ${escH(dauer(x.video?.duration))}</span>` : ""}</button>`;
 

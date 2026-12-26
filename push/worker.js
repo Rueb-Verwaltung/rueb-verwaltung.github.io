@@ -8,6 +8,7 @@
      POST /senden   { an:[...], art?, titel, text, link }   sofort senden
      POST /plan     { eintraege:[{ id, zeit, beginn?, art?, titel, text, link, an:[...] }] }  Erinnerungen ersetzen
      GET  /status                              Anzahl Geräte je Person
+     /tv/…                                     Fernseher koppeln (C211), siehe tv.js; der Fernseher selbst hat keine Anmeldung
    Zeitgesteuert (cron jede Minute): fällige Erinnerungen aus dem Plan senden.
 
    Schalter je Gerät (C174): „art“ ist die Kennung der Nachricht, z. B. meldung.zuruf. „aus“ am Gerät nennt nur
@@ -17,6 +18,9 @@
    und vergleicht dessen Kennung mit dem Geheimnis DRIVE_ID. Keine Adresse, kein Name im Code.
    Geheimnisse (wrangler secret put): VAPID_PRIVATE_JWK, DRIVE_ID. Variable: VAPID_PUBLIC.
    Speicher: KV-Namensraum PUSH (Geräte-Abos und Erinnerungsplan). */
+
+import { tv } from "./tv.js";
+export { TvRaum } from "./tv.js";   // Fernseher koppeln (C211)
 
 const HERKUNFT = "https://rueb-verwaltung.github.io";
 const PERSONEN = ["Peter", "Jana"];
@@ -156,6 +160,7 @@ const kurz = (s, n) => String(s ?? "").slice(0, n);
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: kopf(req) });
+    const t = await tv(req, env, () => angemeldet(req, env)); if (t) return antwort(req, t.inhalt, t.status);
     if (!(await angemeldet(req, env))) return antwort(req, { fehler: "nicht angemeldet" }, 401);
     const pfad = new URL(req.url).pathname;
     const j = req.method === "POST" ? await req.json().catch(() => ({})) : {};

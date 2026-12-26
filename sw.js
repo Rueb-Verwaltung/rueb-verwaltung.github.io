@@ -2,7 +2,7 @@
 importScripts("scan-eingang/teilen-sw.js");
 importScripts("/sw-schnell.js");
 importScripts("/laden.js?v=1");   // C208: Video und Musik aus dem OneDrive in Teilstücken, nie zwischengespeichert
-const CACHE = "start-v9";
+const CACHE = "start-v10";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("start-") && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => { 
@@ -10,6 +10,7 @@ self.addEventListener("fetch", (e) => {
   if (TEILEN.passt(e.request)) { e.respondWith(TEILEN.annehmen(e.request)); return; }
   const u = new URL(e.request.url);
   if (u.pathname.startsWith("/passwoerter/")) return;   // Passwörter: strenge Seite, immer direkt aus dem Netz
+  if (u.pathname.startsWith("/tv/") && !u.searchParams.has("v")) return;   // TV-Seite hat einen eigenen Dienst (C211)
   if (e.request.method === "GET" && u.origin === self.location.origin) SCHNELL.antworten(e, CACHE);
 });
 

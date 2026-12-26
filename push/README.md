@@ -37,6 +37,11 @@ Startseite → Mehr → „Push auf diesem Gerät“: Schieberegler je Gruppe (K
 - Ohne Kennung (Testnachricht, ältere App) wird immer gesendet.
 - Der Flow „Rüb Erinnerung“ (Kanal 1) kennt die Schalter nicht. Solange er läuft, kommen abgeschaltete Erinnerungen weiter über Power Automate.
 
+## Fernseher koppeln (C211)
+
+Derselbe Worker vermittelt die Kopplung von Handy und TV-Seite (`/tv/`), Code in `tv.js`. Neu dafür: ein Durable Object `TvRaum`, es entsteht beim nächsten `npx wrangler deploy` von selbst (kostenloser Tarif reicht, keine neuen Geheimnisse).
+Es liegen dort höchstens drei Minuten lang zwei verschlüsselte Verbindungstexte; den Schlüssel kennt nur, wer den Code auf dem Fernseher sieht. Fotos und Videos laufen nie über den Worker.
+
 ## Sicherheit und Daten
 
 - Nur angemeldete Geräte des Familienkontos: Der Worker prüft jedes Token bei Microsoft (eigenes OneDrive = DRIVE_ID).

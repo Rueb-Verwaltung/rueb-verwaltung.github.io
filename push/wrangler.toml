@@ -11,6 +11,15 @@ crons = ["* * * * *"]
 binding = "PUSH"
 id = "d25f109200e542e0882b7c3870b7d354"
 
+# Fernseher koppeln (C211): kurzlebiger Raum je Code
+[[durable_objects.bindings]]
+name = "TV"
+class_name = "TvRaum"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TvRaum"]
+
 [vars]
 # öffentlicher Schlüssel aus „node schluessel.mjs“ (darf öffentlich sein)
 VAPID_PUBLIC = "BFc2rYJU-UXa1DnUKf_C81ZCd_jYrQTnNKRRlQXxZocDZcnEZyfOunLgd4Az_mYXfxoYI8hBgdEqLh9McPz0OpI"
