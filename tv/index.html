@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Rüb-Verwaltung · Fernseher</title>
+  <link rel="icon" href="/icons/icon-192.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #f2f1ee; font-family: system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    [hidden] { display: none !important; }
+    #tafel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; padding: 4vmin; box-sizing: border-box; }
+    #qr { flex: none; width: 46vmin; height: 46vmin; margin-right: 6vmin; background: #fff; }
+    #qr svg { width: 100%; height: 100%; display: block; }
+    #texte { max-width: 85vmin; }
+    h1 { margin: 0 0 2vmin; font-size: 5.4vmin; }
+    p { margin: 0 0 2vmin; font-size: 3.4vmin; line-height: 1.4; color: #c4c2bd; }
+    #code { font: 700 9vmin/1.1 ui-monospace, Consolas, monospace; letter-spacing: .06em; color: #fff; }
+    button { font: 600 3.8vmin system-ui, sans-serif; padding: 2.2vmin 5vmin; border: .5vmin solid #fff; border-radius: 2vmin; background: #f2f1ee; color: #0b0b0b; cursor: pointer; }
+    button:focus { outline: .7vmin solid #4a7cff; outline-offset: .6vmin; }
+    #buehne { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #000; }
+    #buehne img, #buehne video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+    #meldung { position: absolute; left: 4vmin; bottom: 4vmin; margin: 0; padding: 1.4vmin 2.4vmin; border-radius: 1.4vmin; background: rgba(0,0,0,.75); color: #fff; font-size: 3vmin; }
+  </style>
+</head>
+<body>
+  <div id="buehne"></div>
+  <div id="tafel">
+    <div id="qr" hidden></div>
+    <div id="texte">
+      <h1 id="titel">Fotos und Videos vom Handy</h1>
+      <p id="info">Drücken Sie OK auf der Fernbedienung.</p>
+      <p id="code" hidden></p>
+      <button id="knopf" type="button" autofocus>Start</button>
+    </div>
+  </div>
+  <p id="meldung" role="status" hidden></p>
+  <script src="/familie/lib/qrcode.js"></script>
+  <script src="/tv/kopplung.js?v=1"></script>
+  <script src="/tv/tv.js?v=1"></script>
+</body>
+</html>

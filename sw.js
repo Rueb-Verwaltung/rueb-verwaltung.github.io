@@ -10,6 +10,7 @@ self.addEventListener("fetch", (e) => {
   if (TEILEN.passt(e.request)) { e.respondWith(TEILEN.annehmen(e.request)); return; }
   const u = new URL(e.request.url);
   if (u.pathname.startsWith("/passwoerter/")) return;   // Passwörter: strenge Seite, immer direkt aus dem Netz
+  if (u.pathname.startsWith("/tv/") && !u.searchParams.has("v")) return;   // TV-Seite hat einen eigenen Dienst (C211)
   if (e.request.method === "GET" && u.origin === self.location.origin) SCHNELL.antworten(e, CACHE);
 });
 
