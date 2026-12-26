@@ -70,10 +70,11 @@ export async function vapidKopf(endpoint, env, jetzt = Date.now()) {
 }
 
 /* ---------- Senden an ein Gerät ---------- */
-async function anGeraet(env, abo, nachricht) {
+// Chatnachrichten hält der Push-Dienst 4 Wochen für ein ausgeschaltetes Handy bereit, alles andere 1 Stunde
+async function anGeraet(env, abo, nachricht, art) {
   const body = await verschluesseln(abo, JSON.stringify(nachricht));
   const r = await fetch(abo.endpoint, { method: "POST", body, headers: {
-    Authorization: await vapidKopf(abo.endpoint, env), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" } });
+    Authorization: await vapidKopf(abo.endpoint, env), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: art === "chat.nachricht" ? "2419200" : "3600", Urgency: "high" } });
   return r.status;
 }
 async function geraete(env) {
@@ -97,7 +98,7 @@ export async function senden(env, an, nachricht, art) {
   let ok = 0;
   for (const g of liste) {
     try {
-      const s = await anGeraet(env, g.abo, nachricht);
+      const s = await anGeraet(env, g.abo, nachricht, art);
       if (s === 404 || s === 410) await env.PUSH.delete(g.schluessel);   // Gerät abgemeldet oder App gelöscht
       else if (s >= 200 && s < 300) ok++;
     } catch (e) { /* ein Gerät nicht erreichbar: die anderen trotzdem */ }
