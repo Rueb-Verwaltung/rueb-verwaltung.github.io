@@ -68,7 +68,7 @@
     var k = q.cloneNode(false), c = null;
     if (q !== document.body) {
       c = getComputedStyle(q); if (c.display === "none") return null;
-      if (c.position === "fixed") tief = -1e6;
+      if (c.position === "fixed" || q.matches(".kopf")) tief = -1e6;   // Kopfzeile bleibt beim Scrollen stehen (C213)
       else if (t !== "OPTION" && q.getBoundingClientRect().top + (tief < -1e5 ? 0 : scrollY) > innerHeight * 1.15) return null;
     }
     if (c && q.matches(".kopf,main,.unten")) { k.style.paddingTop = c.paddingTop; k.style.paddingBottom = c.paddingBottom; }   // Aussparungen des Handys gelten im Rahmen nicht

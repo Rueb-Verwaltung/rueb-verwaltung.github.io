@@ -16,7 +16,7 @@
   <script src="/thema.js?v=1"></script>
   <script src="/schnell.js?v=2"></script>
   <script src="/effekte.js?v=2"></script>
-  <script src="/wischen.js?v=2"></script>
+  <script src="/wischen.js?v=4"></script>
   <link rel="icon" href="icons/icon-192.png">
   <style>
     /* Startseite der Rüb-Apps: Tagesansicht (liest nur „Rüb Cockpit/*.json“) und Links zu den Modulen.
@@ -48,6 +48,7 @@
     .kopf { display: flex; align-items: center; gap: 10px; padding: 0 0 18px; }
     .logo { width: 26px; height: 26px; flex: none; background: var(--akzent);
       -webkit-mask: url("icons/logo.png") center / contain no-repeat; mask: url("icons/logo.png") center / contain no-repeat; }
+    .logo-link { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -9px; flex: none; }
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
     .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
@@ -264,7 +265,7 @@
 <body>
   <main>
     <header class="kopf">
-      <span class="logo" role="img" aria-label="Rüb-Verwaltung"></span>
+      <a class="logo-link" href="#heute" aria-label="Zum Hauptmenü" title="Zum Hauptmenü"><span class="logo"></span></a>
       <h1>Rüb-Verwaltung</h1>
       <p class="app-stand" id="app-stand" aria-label="Version und Stand der App"></p>
     </header>
@@ -375,10 +376,10 @@
   <script src="erinnerungen.js?v=7"></script>
   <script src="cover.js?v=2"></script>
   <script src="musik.js?v=6"></script>
-  <script src="cockpit.js?v=47"></script>
+  <script src="cockpit.js?v=48"></script>
   <script src="familie/nachholen.js?v=2"></script>
   <script src="chat.js?v=7"></script>
-  <script src="gemeinsam.js?v=13" defer></script>
+  <script src="gemeinsam.js?v=15" defer></script>
   <script src="sprachbefehl.js?v=21" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
