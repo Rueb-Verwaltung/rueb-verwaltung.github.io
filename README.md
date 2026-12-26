@@ -180,8 +180,11 @@ Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 
 **Regeln:** Fertig ist ein Lied mit Titel, Interpret und Cover. Dateiname = Titel, Gäste als „feat.“ beim Interpreten, Kommentar „Original“ oder „Download“.
 
-**Vorschlag:** `{ id | lied, felder, playlists, name, cover, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
+**Vorschlag:** `{ id | lied, felder, playlists, name, cover, ziel, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
 `{ id }`, `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.
+`ziel` ist freiwillig (C225): ein vorhandener Ordner mit vollem Pfad wie `Musik/Fertig/Alphabetisch/A-C`, unter `Musik` oder `To Do/Musik`. Die App legt keinen Ordner an: Gibt es ihn nicht, steht „Ordner … nicht gefunden“ in der Liste, das Lied bleibt liegen und die übrigen
+Änderungen gelten (gibt es keine, bleibt der Vorschlag offen). Liegt im Ziel schon eine Datei mit dem Namen, wird nichts überschrieben: Tags werden gespeichert, das Lied bleibt am alten Ort und der Vorschlag offen.
+Die Liste zeigt das vorgeschlagene Cover als kleines Bild. „Alle“ nimmt für einen Probelauf alle Haken auf einmal weg.
 
 **Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
 Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.

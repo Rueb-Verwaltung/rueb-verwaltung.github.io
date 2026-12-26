@@ -58,6 +58,7 @@
       .mw-kasten { border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); padding: 12px 14px; margin-bottom: 12px; }
       .mw-kasten h3 { margin: 0 0 8px; font-size: 16px; }
       .mw-unten { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 12px; background: var(--grund); border-top: 1px solid var(--linie); }
+      .mw-unten[hidden] { display: none; }
       .mw-unten > span { flex: 1; min-width: 120px; color: var(--text-2); font-size: 14px; }
       .mw-lied { display: flex; align-items: center; gap: 10px; padding: 4px 12px; min-height: 52px; }
       .mu-liste .mw-lied > button { display: block; flex: 1; width: auto; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
@@ -73,7 +74,8 @@
       .mw-alt { color: var(--text-2); text-decoration: line-through; }
       .mw-bilder { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; } .mw-bilder button { flex: none; width: 92px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); padding: 4px; font-size: 13px; color: var(--text); overflow: hidden; }
       .mw-bilder img, .mw-bild { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; background: var(--flaeche-2); display: block; }
-      .mw-bild { width: 140px; height: 140px; }`;
+      .mw-bild { width: 140px; height: 140px; }
+      .mw-mini { flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: var(--flaeche-2); }`;
     document.head.appendChild(st);
   }
   const meldung = (fl, t, art = "status") => { fl.querySelector(".mw-meldung")?.remove(); if (t) { fl.insertAdjacentHTML("afterbegin", `<p class="mu-info mw-meldung" role="${art}">${escH(t)}</p>`); fl.closest(".mu-flaeche")?.scrollTo(0, 0); } };
@@ -216,7 +218,7 @@
       const l = alle(), dopp = doppelte(l), v = B().vorschlaege(), offen = l.filter((x) => !x.nurLesen && B().fehlt(x).length), n = { unfertig: offen.length, vorschlag: v.length, alle: l.length, doppelt: dopp.size };
       fl.firstElementChild.innerHTML = Object.entries(ARTEN).map(([a, t]) => `<button type="button" data-art="${a}" aria-pressed="${W.art === a}">${t} (${n[a]})</button>`).join("");
       const erg = fl.querySelector("[data-erg]"); fl.querySelector(".mw-unten").hidden = W.art === "vorschlag"; if (W.meldung) { meldung(fl, W.meldung); W.meldung = ""; }
-      if (W.art === "vorschlag") return vorschlagsliste(erg, v, fl, nav, zeig);
+      if (W.art === "vorschlag") { fl.querySelector('[data-t="zurueck"]').disabled = !B().kannZurueck(); return vorschlagsliste(erg, v, fl, nav, zeig); }
       const w = glatt(W.text).split(/\s+/).filter(Boolean);
       gezeigt = (W.art === "alle" ? l : W.art === "doppelt" ? l.filter((x) => dopp.has(x.id)) : offen).filter((x) => { const h = glatt([x.name, x.ordner, x.playlists, ...FELDER.map((f) => x[f])].join(" ")); return w.every((y) => h.includes(y)); });
       const s = W.art === "doppelt" ? (x) => kern(x.titel || ausDateiname(x.name).titel) : (x) => (W.nach === "bild" ? (x.bild ? "1" : "0") : x[W.nach]); gezeigt.sort((a, b) => nachText(s(a), s(b)) * (W.ab ? -1 : 1) || nachText(a.name, b.name));
@@ -268,6 +270,11 @@
     const j = await new Promise((f) => c.toBlob(f, "image/jpeg", 0.9)); return { daten: new Uint8Array(await j.arrayBuffer()) };
   }
 
+  // Kleine Vorschau von Bildern aus dem OneDrive (img[data-klein]), erst beim Hineinscrollen geladen
+  function kleineBilder(box) {
+    box.querySelectorAll("[data-klein]").forEach((i) => { const o = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; o.disconnect(); RB_LADEN.bild(i.dataset.klein, "small").then((b) => { if (!i.isConnected) return; const a = URL.createObjectURL(b); i.onload = i.onerror = () => URL.revokeObjectURL(a); i.src = a; }, () => {}); }); o.observe(i); });
+  }
+
   /* ---------- Formular für ein oder mehrere Lieder ---------- */
   function formular(fl, nav, ids, noch) {
     const l = ids.map((id) => ({ id, ...B().lieder()[id] })), eins = l.length === 1 ? l[0] : null, gemeinsam = (f) => (l.every((x) => (x[f] || "") === (l[0][f] || "")) ? l[0][f] || "" : null);
@@ -299,7 +306,7 @@
     const zeigBild = (b, t) => { if (bildAdr) URL.revokeObjectURL(bildAdr); bildAdr = b ? URL.createObjectURL(new Blob([b.daten])) : ""; img.hidden = !b; if (b) img.src = bildAdr; bt.textContent = t; };
     bt.textContent = l.every((x) => x.bild) ? "Cover vorhanden." : l.some((x) => x.bild) ? "Einige Lieder haben ein Cover." : "Kein Cover.";
     if (eins?.bild && window.RB_COVER) RB_COVER.holen(eins.id, (signal) => RB_LADEN.datei(eins, { signal }), new AbortController().signal).then((c) => { if (c && bild === undefined && noch()) { img.src = c.url; img.hidden = false; } }, () => {});
-    fl.querySelectorAll("[data-klein]").forEach((i) => { const o = new IntersectionObserver((e) => { if (e[0].isIntersecting) { o.disconnect(); RB_LADEN.bild(i.dataset.klein, "small").then((b) => { i.src = URL.createObjectURL(b); i.onload = () => URL.revokeObjectURL(i.src); }, () => {}); } }); o.observe(i); });
+    kleineBilder(fl);
     fl.addEventListener("input", (e) => { if (e.target.dataset.feld) { angefasst.add(e.target.dataset.feld); if (jeLied) for (const id in jeLied) delete jeLied[id][e.target.dataset.feld]; } });
     fl.querySelector('input[accept="image/*"]').addEventListener("change", async (e) => { const d = e.target.files[0]; if (!d) return; try { bild = await bildFertig(d); zeigBild(bild, "Neues Cover, noch nicht gespeichert."); } catch (f) { meldung(fl, f.message, "alert"); } e.target.value = ""; });
     // Liedtext: Solange der vorhandene nicht gelesen ist, bleibt das Feld gesperrt, damit ihn niemand unbemerkt überschreibt
@@ -372,8 +379,8 @@
     nummern: ["Tracks durchnummerieren", `<label>Beginnen mit<input type="text" inputmode="numeric" data-o="ab" value="1"></label>`, (x, o, i, n) => ({ felder: { track: `${(parseInt(o.ab, 10) || 1) + i}/${n + (parseInt(o.ab, 10) || 1) - 1}` } })],
     leeren: ["Feld leeren", `<label>Feld<select data-o="feld">${FELDER.filter((f) => f !== "titel").map((f) => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join("")}</select></label>`, (x, o) => ({ felder: { [o.feld]: "" } })],
   };
-  const unterschied = (x, a) => [...Object.entries(a.felder || {}).filter(([f, w]) => (x[f] || "") !== w).map(([f, w]) => [B().NAMEN[f], x[f] || "", w]), ...(a.name && B().dateiname(a.name) !== ohneEndung(x.name) ? [["Dateiname", ohneEndung(x.name), B().dateiname(a.name)]] : []), ...(a.cover ? [["Cover", x.bild ? "vorhanden" : "", "neu"]] : [])];
-  const zeileNeu = (x, u, nr) => `<li class="mw-lied"><input type="checkbox" data-nr="${nr}" checked aria-label="${escH(x.name)} übernehmen"><span class="t" style="flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 0">${escH(x.name)}<small>${u.map(([n, a, w]) => `${escH(n)}: ${a ? `<span class="mw-alt">${escH(a)}</span> → ` : ""}<b>${escH(w || "(leer)")}</b>`).join("<br>")}</small></span></li>`;
+  const unterschied = (x, a) => [...Object.entries(a.felder || {}).filter(([f, w]) => (x[f] || "") !== w).map(([f, w]) => [B().NAMEN[f], x[f] || "", w]), ...(a.name && B().dateiname(a.name) !== ohneEndung(x.name) ? [["Dateiname", ohneEndung(x.name), B().dateiname(a.name)]] : []), ...(a.ordner && a.ordner !== x.ordner ? [["Ordner", x.ordner, a.ordner]] : []), ...(a.cover ? [["Cover", x.bild ? "vorhanden" : "", "neu"]] : [])];
+  const zeileNeu = (x, u, nr, { bild = "", an = true } = {}) => `<li class="mw-lied"><input type="checkbox" data-nr="${nr}" ${an ? "checked" : ""} aria-label="${escH(x.name)} übernehmen">${bild ? `<img class="mw-mini" alt="" data-klein="${escH(bild)}">` : ""}<span class="t" style="flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 0">${escH(x.name)}<small>${u.map(([n, a, w]) => `${escH(n)}: ${a ? `<span class="mw-alt">${escH(a)}</span> → ` : ""}<b>${escH(w || "(leer)")}</b>`).join("<br>")}</small></span></li>`;
   function aktionen(fl, nav, ids, noch) {
     const l = nachIds(ids).filter((x) => !x.nurLesen);
     fl.innerHTML = `<label>Aktion<select data-aktion>${Object.entries(AKTIONEN).map(([k, a]) => `<option value="${k}">${escH(a[0])}</option>`).join("")}</select></label><div class="mw-felder" data-opt style="margin-top:12px"></div><p class="mu-info">Platzhalter für Muster: %titel%, %interpret%, %album%, %jahr%, %track%, %genre%, %dateiname%</p><div data-vor></div><div class="mw-unten"><span data-zahl></span><button type="button" class="mw-knopf mw-haupt" data-los>Ausgewählte speichern</button></div>`;
@@ -390,22 +397,39 @@
   }
 
   /* ---------- Vorschläge von Claude ---------- */
+  const ohneHaken = new Set(), vSchluessel = (v) => `${v.nr}|${v.lied || v.id}`;   // weggenommene Haken bleiben beim Neuaufbau der Liste weg, solange die App offen ist
   function vorschlagsliste(erg, v, fl, nav, neu) {
     if (!v.length) { erg.innerHTML = `<p class="mu-info">Keine offenen Vorschläge. Claude legt sie auf Wunsch an, zum Beispiel: „Schlag Tags für die unfertigen Lieder vor.“</p>`; return; }
-    // Cover: { id } oder { datei: "bild.jpg" } aus dem Ordner des Liedes
-    const l = B().lieder(), coverId = (x) => x.cover?.id || B().bilder(l[x.id].ordner).find((b) => b.name.toLowerCase() === String(x.cover?.datei || "").toLowerCase())?.id, z = v.map((x) => ({ v: x, a: { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x) }, pl: (Array.isArray(x.playlists) ? x.playlists : []).filter((n) => typeof n === "string" && n.trim()) }));
-    erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><ul class="mu-liste">${z.map((x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...unterschied({ ...l[x.v.id] }, x.a), ...(x.v.cover && !x.a.cover ? [["Cover", "", `Bild „${x.v.cover.datei}“ nicht gefunden`]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n)).join("")}</ul>
-      <div class="mw-unten"><span>${z.length} Vorschläge</span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
-    const gewaehlt = () => [...erg.querySelectorAll("[data-nr]:checked")].map((c) => z[c.dataset.nr]);
+    // Cover: { id } oder { datei: "bild.jpg" } aus dem Ordner des Liedes. ziel: vorhandener Ordner, angelegt wird keiner
+    const l = B().lieder(), coverId = (x) => x.cover?.id || B().bilder(l[x.id].ordner).find((b) => b.name.toLowerCase() === String(x.cover?.datei || "").toLowerCase())?.id;
+    const pfad = (p) => String(p || "").normalize("NFC").split("/").map((t) => t.trim()).filter(Boolean).join("/"), ordner = new Map(B().ordner().map((o) => [pfad(o.pfad).toLowerCase(), o]));
+    const z = v.map((x) => {
+      const ziel = pfad(x.ziel), o = ordner.get(ziel.toLowerCase());
+      const a = { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x), ...(o ? { ordnerId: o.id, ordner: o.pfad } : {}) };
+      return { v: x, a, u: unterschied({ ...l[x.id] }, a), ohneZiel: ziel && !o ? `Ordner „${ziel}“ nicht gefunden` : "", pl: (Array.isArray(x.playlists) ? x.playlists : []).filter((n) => typeof n === "string" && n.trim()) };
+    });
+    const zeile = (x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...x.u, ...(x.ohneZiel ? [["Hinweis", "", x.ohneZiel]] : []), ...(x.v.cover && !x.a.cover ? [["Cover", "", `Bild „${x.v.cover.datei}“ nicht gefunden`]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n, { bild: x.a.cover, an: !ohneHaken.has(vSchluessel(x.v)) });
+    erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label><ul class="mu-liste">${z.map(zeile).join("")}</ul>
+      <div class="mw-unten"><span data-vzahl role="status"></span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
+    kleineBilder(erg);
+    const haken = [...erg.querySelectorAll("[data-nr]")], alleHaken = erg.querySelector("[data-valle]"), gewaehlt = () => haken.filter((c) => c.checked).map((c) => z[c.dataset.nr]);
+    const zahl = () => { const n = gewaehlt().length; alleHaken.checked = n === z.length; alleHaken.indeterminate = n > 0 && n < z.length; erg.querySelector("[data-vzahl]").textContent = `${n} von ${z.length} Vorschlägen ausgewählt`; erg.querySelectorAll("[data-ja], [data-nein]").forEach((b) => { b.disabled = !n; }); };
+    const merken = (c) => ohneHaken[c.checked ? "delete" : "add"](vSchluessel(z[c.dataset.nr].v));
+    alleHaken.addEventListener("change", () => { haken.forEach((c) => { c.checked = alleHaken.checked; merken(c); }); zahl(); });
+    haken.forEach((c) => c.addEventListener("change", () => { merken(c); zahl(); })); zahl();
     erg.querySelector("[data-nein]").addEventListener("click", async () => { const g = gewaehlt(); if (!g.length || !confirm(`${g.length} Vorschläge verwerfen?`)) return; try { await B().vorschlagSetzen(g.map((x) => x.v), "verworfen"); neu(); } catch (e) { meldung(fl, e.message, "alert"); } });
     erg.querySelector("[data-ja]").addEventListener("click", async () => {
       const g = gewaehlt(); if (!g.length) return;
       const r = await ausfuehren(fl, async (fort) => {
-        const liste = [], kaputt = [];
-        for (const x of g) try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.cover ? { bild: await bildFertig(new Blob([(await B().bildAusOneDrive(x.a.cover)).daten])) } : {}) }]); } catch (e) { kaputt.push({ id: x.v.id, lied: x.v.lied, grund: "Cover: " + e.message }); }
+        const liste = [], kaputt = [], pech = (x, grund) => kaputt.push({ id: x.v.id, lied: l[x.v.id].name, grund });
+        for (const x of g) {
+          if (x.ohneZiel && !x.u.length && !x.pl.length) { pech(x, x.ohneZiel); continue; }   // sonst gäbe es nichts zu tun: bleibt offen
+          try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover ? { bild: await bildFertig(new Blob([(await B().bildAusOneDrive(x.a.cover)).daten])) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
+        }
         const s = await B().stapel(liste, fort, { quelle: "Vorschlag" }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = g.filter((x) => !fehl.has(x.v.id));
         for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);
-        if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen"); return { gut: s.gut, schlecht: [...s.schlecht, ...kaputt] };
+        if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen");
+        return { gut: s.gut, schlecht: [...s.schlecht, ...kaputt, ...fertig.filter((x) => x.ohneZiel).map((x) => ({ lied: l[x.v.id].name, grund: x.ohneZiel }))] };
       }); if (r) { W.meldung = r.text; neu(); }
     });
   }

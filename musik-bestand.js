@@ -188,7 +188,7 @@
     await ortKlar(); await laden(); const gut = [], schlecht = []; let n = 0;
     for (const [id, a] of liste) {
       try { const p = await sichern(id, a); if (p) { gut.push(p); if (p.warnung) schlecht.push({ id, lied: p.lied, grund: p.warnung }); } }
-      catch (e) { schlecht.push({ id, lied: D.bestand.daten.lieder[id]?.name || id, grund: e.message }); if (e.offline || e.anmelden) break; }
+      catch (e) { schlecht.push({ id, lied: D.bestand.daten.lieder[id]?.name || id, grund: e.message }); if (e.offline || e.anmelden) { schlecht.push(...liste.slice(n + 1).map(([i]) => ({ id: i, lied: D.bestand.daten.lieder[i]?.name || i, grund: "nicht mehr versucht" }))); break; } }
       fort(++n, liste.length);
     }
     if (gut.length) {
