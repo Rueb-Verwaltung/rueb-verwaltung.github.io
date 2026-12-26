@@ -157,3 +157,37 @@ Gemeinsamer Betrachter `medien.js` für Startseite, Familie, Kalender und Büro.
 - **Abruf:** Die Download-Adresse von OneDrive wird ohne Anmeldekopf geholt. Mit Kopf stellt der Browser eine Vorabfrage, die OneDrive ablehnt.
 - **Kacheln:** Die Ordnerliste bestellt die Größe `c480x480` gleich mit. Microsoft beschreibt das nur für einzelne Dateien; lehnt OneDrive es ab, nimmt die App wie früher `medium` (176 px).
 - Test: `tests/original-c205-test.js`.
+
+## Musik (C91, C216)
+
+Medien › Musik spielt die eigenen Lieder aus dem OneDrive (`Musik` und `To Do/Musik`). `musik.js` ist der Player, C216 ergänzt Suche, Lieblingslieder, Playlists, Interpreten und
+„Lieder bearbeiten“ (Tags wie in Mp3tag). Alles mit PRIVAT im Namen bleibt außen vor.
+
+| Datei im Repo | Aufgabe |
+| --- | --- |
+| `id3.js` | Tags in MP3 lesen und schreiben (ID3v2.2 bis 2.4, ID3v1). Unbekannte Felder bleiben erhalten |
+| `musik-bestand.js` | Bestand abgleichen, speichern, Playlists, Vorschläge, Protokoll |
+| `musik-werkstatt.js` | Oberfläche |
+
+| Datei unter `Rüb-Verwaltung App/Musik/` | Format | Inhalt |
+| --- | --- | --- |
+| `bestand.json` | `rueb-musik-bestand` 1 | alle Lieder mit Tags, jederzeit neu erzeugbar |
+| `sammlung.json` | `rueb-musik-sammlung` 1 | Lieblingslieder und Playlists (zum Beispiel Sport, Karaoke), führend, nicht in der MP3-Datei; Tageskopien unter `Sicherung/` |
+| `vorschlaege.json` | `rueb-musik-vorschlaege` 1 | Änderungen, die Claude vorschlägt |
+| `protokoll.json` | `rueb-musik-protokoll` 1 | was wann geändert wurde, mit den alten Werten (für „Zurücknehmen“) |
+
+Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
+
+**Regeln:** Fertig ist ein Lied mit Titel, Interpret und Cover. Dateiname = Titel, Gäste als „feat.“ beim Interpreten, Kommentar „Original“ oder „Download“.
+
+**Vorschlag:** `{ id | lied, felder, playlists, name, cover, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
+`{ id }`, `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.
+
+**Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
+Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.
+
+**Schutz:** Es ändert sich nur der ID3-Kopf. Vor dem Hochladen wird geprüft, dass die Tondaten Byte für Byte gleich sind; gespeichert wird mit `If-Match`. Bearbeiten geht nur bei MP3.
+
+**Internet:** MusicBrainz und Cover Art Archive werden nur auf Knopfdruck gefragt, gesendet werden nur Titel und Interpret.
+
+Test: `tests/musik-werkstatt-c216-test.js` (braucht ffmpeg).
