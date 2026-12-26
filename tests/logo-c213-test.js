@@ -32,8 +32,8 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(20000); p.on('pageerror', (e) => errs.push(e.message));
     const auf = async (u) => { await p.goto('about:blank'); await p.goto(B + u); await p.waitForSelector('.kopf .logo-link'); await p.waitForTimeout(900); };
     const wo = () => { const u = new URL(p.url()); return u.pathname + u.hash; };
-    // Inhalt künstlich verlängern, damit jede Seite scrollt
-    const lang = () => p.evaluate(() => { const d = document.createElement('div'); d.id = 'lang'; d.style.height = '3000px'; document.querySelector('main').after(d); scrollTo(0, 1500); });
+    // Inhalt im main künstlich verlängern, damit jede Seite scrollt (dahinter angehängt würde die Kopfzeile mit dem main wegscrollen)
+    const lang = () => p.evaluate(() => { const d = document.createElement('div'); d.id = 'lang'; d.style.height = '3000px'; document.querySelector('main').append(d); scrollTo(0, 1500); });
     const klick = async () => { const k = await p.locator('.kopf .logo-link').boundingBox(); await p.mouse.click(k.x + k.width / 2, k.y + k.height / 2); await p.waitForTimeout(700); return k; };
     for (const m of ['kalender/#aufgaben', 'scan-eingang/#post', 'realcash/', 'familie/', 'passwoerter/']) {
       await auf(m);
