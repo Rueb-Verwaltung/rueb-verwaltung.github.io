@@ -16,7 +16,7 @@
     s.textContent = ".rb-mantel{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);background:var(--grund)}"
       + ".rb-mantel iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--grund)}"
       + ".rb-mantel>div{background:var(--flaeche);border-top:1px solid var(--linie);padding-bottom:env(safe-area-inset-bottom,0px)}.rb-mantel>div .mu-leiste{border-bottom:0}"
-      + ".rb-mantel.tippt>div{display:none}html.rb-im-modul,html.rb-im-modul body{overflow:hidden}html.rb-im-modul .mu{z-index:80}html.rb-im-modul #rb-update{display:none}";
+      + ".rb-mantel.tippt>div{display:none}html.rb-im-modul,html.rb-im-modul body{overflow:hidden}html.rb-im-modul :is(.mu,.eri,.med){z-index:80}html.rb-im-modul #rb-update{display:none}";
     document.head.appendChild(s);
   }
   function oeffnen(url, fertig) {
@@ -43,7 +43,7 @@
       var d = w.document, m = d.createElement("div"); m.style.cssText = "position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)"; d.body.appendChild(m);
       huelle.style.paddingTop = m.offsetHeight ? "0px" : ""; m.remove();
       if (!w.RB_MEDIEN) mikrofone(w);
-      if (!document.querySelector(".mu")) w.focus();
+      if (!document.querySelector(".mu,.eri,.med")) w.focus();
     } catch (e) {}
   }
   // Module ohne medien.js (Real Cash): Mikrofon hat trotzdem Vorrang vor der Musik

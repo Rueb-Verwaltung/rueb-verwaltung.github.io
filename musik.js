@@ -253,11 +253,8 @@
     const st = document.createElement("style"); st.id = "mu-stil";
     st.textContent = `
       .mu { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--grund); color: var(--text); }
-      .mu-kopf { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--linie); }
-      .mu-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mu button { font: inherit; color: var(--text); cursor: pointer; }
-      .mu-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
-      .mu-flaeche { flex: 1; overflow: auto; padding: 12px; }
+      .mu-flaeche { flex: 1; overflow: auto; padding: 12px 16px; }
       .mu-innen { max-width: 720px; margin: 0 auto; }
       .mu-info { color: var(--text-2); font-size: 14.5px; line-height: 1.5; }
       .mu-start { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -269,7 +266,7 @@
       .mu-liste b, .mu-liste .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
       .mu-liste small { flex: none; font-size: 13px; color: var(--text-2); }
       .mu-liste [aria-current] { background: var(--flaeche-2); font-weight: 600; }
-      .mu-spieler { border-top: 1px solid var(--linie); background: var(--flaeche); padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+      .mu-spieler { border-top: 1px solid var(--linie); background: var(--flaeche); padding: 10px 14px 8px; }
       .mu-spieler > * { max-width: 720px; margin: 0 auto; }
       .mu-titel { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mu-meldung { color: var(--text-2); font-size: 13.5px; }
@@ -342,7 +339,8 @@
     const x = jetzt();
     // Kleine Leiste über dem Menü
     // In „Medien“ sitzt die Leiste in dessen Fußzeile, sonst über dem Menü
-    const unten = document.querySelector("[data-mu-leiste]") || document.getElementById("unten"); let l = document.querySelector(".mu-leiste");
+    const orte = [...document.querySelectorAll("[data-mu-leiste]")].filter((e) => !e.closest("[inert]"));   // die oberste offene Ansicht; Verdecktes unter einem Modul ist inert
+    const unten = orte[orte.length - 1] || document.getElementById("unten"); let l = document.querySelector(".mu-leiste");
     if (l && l.parentElement !== unten) { l.remove(); l = null; }
     if (!x) l?.remove();
     else if (unten) {
@@ -392,12 +390,12 @@
     stil();
     if (document.querySelector(".mu")) return;
     const box = document.createElement("div"); box.className = "mu"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Musik");
-    box.innerHTML = `<div class="mu-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Musik</h2></div><div class="mu-flaeche"><div class="mu-innen"></div></div><div class="mu-spieler" hidden>
+    box.innerHTML = `<div class="med-oben"><button type="button" data-zu aria-label="Zurück">←</button><h2>Musik</h2></div><div class="mu-flaeche"><div class="mu-innen"></div></div><div class="mu-spieler" hidden>
       <div class="mu-was">${coverFeld()}<div><div class="mu-titel"></div><div class="mu-meldung" role="status"></div></div><button type="button" class="mu-oeffnen" aria-label="Laufenden Titel groß anzeigen"></button></div>${bedienung()}</div>`;
-    document.body.appendChild(box); verbinden(box.querySelector(".mu-spieler"));
+    window.RB_MEDIEN.leiste(box, "#musik"); document.body.appendChild(box); verbinden(box.querySelector(".mu-spieler"));
     const fl = box.querySelector(".mu-innen"); let stapel = [{ id: null, name: "Musik" }], ladung = 0, grossZu = null;   // grossZu: gesetzt, solange die Großansicht offen ist
     // Zurück-Geste (iPhone, Android), Taste und ←: eine Ebene höher, zuletzt zu (medien.js)
-    const weg = window.RB_MEDIEN.verlauf("#musik", { tiefe: () => stapel.length + (grossZu ? 1 : 0), auf: (n) => { if (grossZu) { grossZu(); grossZu = null; if (n >= stapel.length) return; } stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
+    const weg = window.RB_MEDIEN.verlauf("#musik", { tiefe: () => stapel.length + (grossZu ? 1 : 0), auf: (n) => { if (grossZu) { grossZu(); grossZu = null; if (n >= stapel.length) return; } stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); zeigen(); } });
     const zurueckOderZu = () => weg.zuTiefe(stapel.length - (grossZu ? 0 : 1));
     box.querySelector(".mu-oeffnen").addEventListener("click", () => { if (grossZu) return; grossZu = grossBauen(box, zurueckOderZu); weg.tiefer(); });
     box.addEventListener("click", (e) => { if (grossZu && e.target.closest('[data-mu="stopp"]')) zurueckOderZu(); });   // beendet: nichts mehr groß zu zeigen
