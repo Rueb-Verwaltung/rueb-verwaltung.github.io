@@ -252,6 +252,7 @@
     if (document.getElementById("mu-stil")) return;
     const st = document.createElement("style"); st.id = "mu-stil";
     st.textContent = `
+      html:has(.mu), html:has(.mu) body { overflow: hidden; }   /* die Startseite dahinter rollt nicht mit, sonst stehen zwei Rollbalken nebeneinander */
       .mu { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--grund); color: var(--text); }
       .mu-kopf { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--linie); }
       .mu-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

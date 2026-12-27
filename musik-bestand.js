@@ -34,7 +34,7 @@
   const pause = (ms) => new Promise((f) => setTimeout(f, ms));
   /* Bitte um Pause (429, 503): gilt für alle Anfragen dieses Moduls zugleich, sonst fragte jedes Lied einzeln weiter.
      Beim Speichern vieler Lieder wird bis zu 5 Minuten gewartet und danach weniger gleichzeitig gearbeitet, sonst höchstens 30 Sekunden. */
-  const FRISTEN = { antwort: 60e3, stille: 45e3, hochladen: 120e3, langsamstes: 40 };   // langsamstes = Byte je Millisekunde beim Hochladen
+  const FRISTEN = { antwort: 60e3, stille: 45e3, hochladen: 120e3, langsamstes: 40, wieder: 2e3, ohneNetz: 600e3 };   // langsamstes = Byte je Millisekunde beim Hochladen; wieder = erster Abstand beim Warten auf das Netz, ohneNetz = so lange wartet ein Lauf
   let pauseBis = 0, LAUF = null;   // LAUF: gesetzt, solange stapel() arbeitet
   const frei = async () => { for (let ms; (ms = pauseBis - Date.now()) > 0;) await pause(Math.min(ms, 1000)); };
   function bremsen(res, versuch) {
@@ -47,7 +47,7 @@
   async function ruf(adresse, { method = "GET", body, kopf = {}, frist = FRISTEN.antwort } = {}) {
     for (let versuch = 0, erneuert = false; ;) {
       await frei();
-      const tok = method === "GET" ? await AUTH.token() : await schreibToken(); if (!tok) throw Object.assign(new Error("Bitte zuerst auf der Startseite anmelden."), { anmelden: true });
+      let tok; try { tok = method === "GET" ? await AUTH.token() : await schreibToken(); } catch (e) { throw e instanceof TypeError ? ohneNetz() : e; } if (!tok) throw Object.assign(new Error("Bitte zuerst auf der Startseite anmelden."), { anmelden: true });
       const c = new AbortController(), uhr = setTimeout(() => c.abort(), frist);
       try {
         let res; try { res = await fetch(adresse, { method, body, cache: "no-store", signal: c.signal, headers: { Authorization: "Bearer " + tok, ...kopf } }); } catch { throw c.signal.aborted ? ohneAntwort() : ohneNetz(); }
@@ -60,8 +60,26 @@
       } finally { clearTimeout(uhr); }
     }
   }
-  // Nur für Lesezugriffe: ein kurzes Funkloch soll einen langen Lauf nicht beenden
-  const nochmal = async (f) => { try { return await f(); } catch (e) { if (!(e.offline || e.frist) || navigator.onLine === false) throw e; await pause(1500); return f(); } };
+  /* Verbindung weg (C226, Nachbesserung): Ein Aussetzer beendet einen langen Lauf nicht mehr. netzDa() wartet für alle Lieder gemeinsam, bis OneDrive wieder
+     antwortet; false = angehalten oder zu lange weg. Gezählt wird nur die gewartete Zeit, nicht die Uhr: Ein zugeklappter Laptop macht danach weiter. */
+  let sucheNetz = null, funkloch = false;
+  const netzDa = (halt) => (sucheNetz ||= (async () => {
+    for (let ms = FRISTEN.wieder, summe = 0; summe < FRISTEN.ohneNetz; summe += ms, ms = Math.min(ms * 1.5, 15e3)) {
+      for (let t = 0; t < ms && !halt?.an; t += 250) await pause(Math.min(250, ms - t));
+      if (halt?.an) return false;
+      if (navigator.onLine !== false) try { await ruf(`${weg(ORT)}?$select=id`, { frist: 15e3 }); return true; } catch (e) { if (!(e.offline || e.frist)) return true; }   // OneDrive antwortet; was sonst ist, meldet der eigentliche Zugriff
+      if (!funkloch) { funkloch = true; LAUF?.langsamer(); LAUF?.melden?.(); }
+    }
+    return false;
+  })().finally(() => { sucheNetz = null; funkloch = false; LAUF?.melden?.(); LAUF?.wecken?.(); }));
+  // f(versuch) bei Verbindungsfehlern wiederholen. einzeln = OneDrive antwortet, nur dieser Zugriff scheitert immer wieder
+  async function zaeh(f, halt, mal = 3) {
+    for (let v = 0; ; v++) try { return await f(v); } catch (e) {
+      if (!(e.offline || e.frist) || halt?.an) throw e;
+      if (v >= (e.frist ? 1 : mal)) throw Object.assign(e, { einzeln: true });
+      if (!await netzDa(halt)) throw e;
+    }
+  }
   // Ganze Datei laden. Abgebrochen wird erst, wenn eine Weile gar nichts mehr kommt; eine langsame Leitung darf dauern
   async function ganzeDatei(x, max) {
     const c = new AbortController(); let uhr; const lebt = () => { clearTimeout(uhr); uhr = setTimeout(() => c.abort(), FRISTEN.stille); };
@@ -88,8 +106,9 @@
   async function lies(art) {
     const m = await ruf(`${weg(`${ORT}/${art}.json`)}?$select=id,eTag,@microsoft.graph.downloadUrl`);
     if (!m) return (D[art] = { etag: null, daten: { format: "rueb-musik-" + art, version: 1, ...LEER[art]() } });
-    const r = await RB_LADEN.datei(m); if (!r.ok) throw new Error(`Musik: ${art}.json nicht lesbar (${r.status})`);
-    let daten; try { daten = JSON.parse((await r.text()).replace(/^\uFEFF/, "")); } catch { throw new Error(`Musik: ${art}.json ist beschädigt. Es wurde nichts überschrieben.`); }
+    const signal = AbortSignal.timeout?.(2 * FRISTEN.antwort), netz = (e) => { throw signal?.aborted ? ohneAntwort() : e instanceof TypeError ? ohneNetz() : e; };
+    const r = await RB_LADEN.datei(m, { signal }).catch(netz); if (!r.ok) throw new Error(`Musik: ${art}.json nicht lesbar (${r.status})`);
+    const text = await r.text().catch(netz); let daten; try { daten = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error(`Musik: ${art}.json ist beschädigt. Es wurde nichts überschrieben.`); }
     if (daten.format !== "rueb-musik-" + art) throw new Error(`Musik: ${art}.json hat ein unbekanntes Format. Es wurde nichts überschrieben.`);
     return (D[art] = { etag: m.eTag, daten });
   }
@@ -192,7 +211,7 @@
   }
   // alt = Stand aus dem laufenden Vorgang, platz(Byte) = wartet auf Arbeitsspeicher, altbild = Name des Zwischenspeichers ("" = nicht aufheben)
   async function sichern(id, a, { alt = D.bestand.daten.lieder[id] || {}, platz, halt, altbild = "" } = {}) {
-    const m = await nochmal(() => ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`)); if (!m) throw new Error("Das Lied gibt es nicht mehr.");
+    const m = await zaeh(() => ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`), halt); if (!m) throw new Error("Das Lied gibt es nicht mehr.");
     if (privat(m.name)) throw new Error("Private Dateien werden hier nicht geändert.");
     const neu = { ...alt, name: m.name }, vorher = {}; let altBild;
     const felder = Object.fromEntries(Object.entries(a.felder || {}).map(([f, w]) => [f, String(w ?? "").replace(/\r\n?/g, "\n").trim()]));
@@ -201,7 +220,7 @@
       const zurueck = await platz?.(m.size);
       try {
         if (halt?.an) throw Object.assign(new Error("angehalten"), { angehalten: true });
-        let d = await nochmal(() => ganzeDatei(m, 240 * 1048576));
+        let d = await zaeh(() => ganzeDatei(m, 240 * 1048576), halt);
         if (d.length !== m.size) throw new Error("Das Lied wurde nicht vollständig geladen. Es wurde nichts geändert.");
         let war = RB_ID3.lesen(d);
         for (const f in felder) { vorher[f] = war?.felder[f] || ""; if (vorher[f] === felder[f]) { delete felder[f]; delete vorher[f]; } }
@@ -211,7 +230,17 @@
           const tonGleich = gleich(ohneV1(d.subarray(RB_ID3.tonAb(d))), ohneV1(n.subarray(RB_ID3.tonAb(n))));
           if (!tonGleich || Object.entries(felder).some(([f, w]) => (ist?.felder[f] || "") !== w) || (a.bild && !ist?.bild)) throw new Error("Prüfung vor dem Speichern nicht bestanden. Es wurde nichts geändert.");
           const laenge = n.length, bild = !!ist?.bild, { liedtext: lt, ...rest } = ist?.felder || {}, body = new Blob([n]); d = n = war = ist = null;   // Arbeitsspeicher vor dem langen Hochladen freigeben
-          const r = await ruf(`${item(id)}/content`, { method: "PUT", body, kopf: { "Content-Type": "audio/mpeg", "If-Match": m.eTag }, frist: FRISTEN.hochladen + laenge / FRISTEN.langsamstes });
+          // Reißt die Verbindung beim Hochladen ab, ist offen, ob OneDrive gespeichert hat: erst nachsehen, dann höchstens dieselbe Fassung noch einmal senden
+          const schonDa = async () => {
+            const j = await ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`); if (!j || j.eTag === m.eTag) return null;
+            if (j.size === laenge && gleich(await ganzeDatei(j, 240 * 1048576), new Uint8Array(await body.arrayBuffer()))) return j;
+            throw Object.assign(new Error("Die Datei wurde inzwischen woanders geändert."), { status: 412 });
+          };
+          const r = await zaeh(async (v) => {
+            const da = v ? await schonDa() : null; if (da) return da;
+            try { return await ruf(`${item(id)}/content`, { method: "PUT", body, kopf: { "Content-Type": "audio/mpeg", "If-Match": m.eTag }, frist: FRISTEN.hochladen + laenge / FRISTEN.langsamstes }); }
+            catch (e) { const j = v && e.status === 412 ? await schonDa() : null; if (j) return j; throw e; }
+          }, halt);
           if (!r) throw new Error("Das Lied gibt es nicht mehr.");
           if (r.size !== laenge) throw new Error("OneDrive hat eine andere Größe gemeldet. Bitte das Lied prüfen; die alte Fassung steht im Versionsverlauf.");
           for (const f of [...RB_ID3.FELDER, "fehler"]) delete neu[f]; texte.delete(id); Object.assign(neu, rest, { bild, text: !!lt, ctag: r.cTag, groesse: r.size });
@@ -224,7 +253,7 @@
     if (a.ordnerId && a.ordner !== alt.ordner) { patch.parentReference = { id: a.ordnerId }; vorher.ordner = alt.ordner; }
     let nachher = { ...felder }, warnung = "";
     if (Object.keys(patch).length) try {
-      const r = await ruf(item(id), { method: "PATCH", body: JSON.stringify({ ...patch, "@microsoft.graph.conflictBehavior": "fail" }), kopf: { "Content-Type": "application/json" } });
+      const r = await zaeh(() => ruf(item(id), { method: "PATCH", body: JSON.stringify({ ...patch, "@microsoft.graph.conflictBehavior": "fail" }), kopf: { "Content-Type": "application/json" } }), halt);   // zweimal auf denselben Namen ist dasselbe wie einmal
       if (!r) throw new Error("Das Lied gibt es nicht mehr.");
       neu.name = r.name; if (r.cTag) neu.ctag = r.cTag; if (patch.parentReference) neu.ordner = a.ordner; if (patch.name) nachher.name = r.name; if (patch.parentReference) nachher.ordner = a.ordner;
     } catch (e) { delete vorher.name; delete vorher.ordner; if (!Object.keys(vorher).length) throw e; warnung = `Tags gespeichert, aber nicht umbenannt oder verschoben: ${e.message}`; }
@@ -238,7 +267,7 @@
      Ein Lied beginnt erst, wenn sein Cover da ist und kein früheres Lied derselben Datei oder desselben Zielnamens noch läuft. So hält ein hängendes Cover
      nur seine Lieder auf, und bei gleichem Zielnamen gewinnt wie früher das erste.
      Bestand, Protokoll und nachSchritt(nummern) folgen je 10 fertige Lieder, immer nacheinander, während die nächsten Lieder schon laufen.
-       fort(fertig, gesamt, { gut, pech, aktiv, arbeit (0 bis 1), pauseBis })
+       fort(fertig, gesamt, { gut, pech, aktiv, arbeit (0 bis 1), pauseBis, funkloch })
        halt = { an } hält an: laufende Lieder werden fertig, der Rest bleibt, wie er ist. halt.wecken setzt der Stapel
        → { gut, schlecht, abbruch, rest (nicht begonnen, weil angehalten), fertig (Nummern), nichtFest (geschrieben, aber nicht vermerkt), grund } */
   const geraet = () => (matchMedia("(max-width: 899px), (pointer: coarse)").matches || navigator.deviceMemory < 4 ? { lieder: 2, platz: 40e6, bilder: 3 } : { lieder: 4, platz: 120e6, bilder: 6 });
@@ -263,13 +292,13 @@
       const g = geraet(), gesamt = liste.length, vor = wartetAuf(liste), offen = liste.map((_, i) => i), erledigt = new Set(), stand = new Map(), gut = [], fertig = [], schlecht = [], liegen = [], name = altName, meinName = ausgangRueck ? "" : ALTBILD + Date.now();
       const last = liste.map(([id, a]) => 0.3 + (laedtDatei(a) ? (D.bestand.daten.lieder[id]?.groesse || 5e6) / 1e6 : 0)), ganz = last.reduce((x, y) => x + y, 0);
       let aktiv = 0, n = 0, getan = 0, stumm = 0, abbruch = false, grund = ""; grenze = g.lieder; halt.wecken = wecken;
-      const melden = () => fort(n, gesamt, { gut: fertig.length, pech: new Set(schlecht.map((x) => x.nr)).size, aktiv, arbeit: ganz ? getan / ganz : 1, pauseBis });
+      const melden = () => fort(n, gesamt, { gut: fertig.length, pech: new Set(schlecht.map((x) => x.nr)).size, aktiv, arbeit: ganz ? getan / ganz : 1, pauseBis, funkloch }); LAUF.melden = melden; LAUF.wecken = wecken;
       // Arbeitsspeicher der Reihe nach vergeben
       let belegt = 0; const wartend = [], verteilen = () => { while (wartend.length && (!belegt || belegt + wartend[0][0] <= g.platz)) { const [b, ok] = wartend.shift(); belegt += b; ok(() => { belegt -= b; verteilen(); }); } };
       const platz = (b) => new Promise((ok) => { wartend.push([b, ok]); verteilen(); });
       // Cover im Voraus
       const nochGebraucht = new Map(), vorrat = new Map(); let laedt = 0; for (const [, a] of liste) if (typeof a.bild === "function") nochGebraucht.set(a.bild, (nochGebraucht.get(a.bild) || 0) + 1);
-      const holBild = (f) => { const v = { da: false }; vorrat.set(f, v); laedt++; v.warten = Promise.resolve().then(f).then((w) => { v.wert = w; }, (e) => { v.fehler = e; }).then(() => { v.da = true; laedt--; wecken(); }); return v; };
+      const holBild = (f) => { const v = { da: false }; vorrat.set(f, v); laedt++; v.warten = zaeh(async () => f(), halt, 1).then((w) => { v.wert = w; }, (e) => { v.fehler = e; }).then(() => { v.da = true; laedt--; wecken(); }); return v; };
       const vorholen = () => { for (const i of offen) { if (vorrat.size >= g.bilder || laedt >= 3) return; const f = liste[i][1].bild; if (typeof f === "function" && !vorrat.has(f)) holBild(f); } };
       // Vermerken: Bestand, Protokoll, dann Playlists und Status. Klappt es nicht, geht es später an derselben Stelle weiter
       let schritt = { gut: nachtrag, nr: [], n: 0 }, paket = null, legtAb = null, pakete = 0;
@@ -283,7 +312,7 @@
       const ablegen = (alles) => (legtAb ||= (async () => {
         while (paket || schritt.n >= SCHRITT || (alles && (schritt.n || schritt.gut.length))) {
           if (!paket) { paket = schritt; schritt = { gut: [], nr: [], n: 0 }; }
-          for (let v = 0; ; v++) try { await eintragen(paket); break; } catch (e) { if (v || e.anmelden || e.bremse) throw e; await pause(2000); }
+          for (let v = 0; ; v++) try { await zaeh(() => eintragen(paket), halt); break; } catch (e) { if (v || e.anmelden || e.bremse || (e.offline && !halt.an)) throw e; await pause(2000); }
           paket = null; wecken(); if (++pakete % 10 === 0) await gedaechtnis();
         }
       })().catch((e) => { abbruch = true; grund = e.message; }).finally(() => { legtAb = null; wecken(); }));
@@ -296,16 +325,16 @@
           if (!p?.warnung) { fertig.push(i); schritt.nr.push(i); } schritt.n++; stumm = 0;
           if (++glatt >= 10 && grenze < g.lieder) { grenze++; glatt = 0; }
         } catch (e) {
-          if (e.angehalten) { liegen.push(i); return; }
+          if (e.angehalten || (halt.an && (e.offline || e.frist))) { liegen.push(i); return; }
           schlecht.push({ nr: i, id, lied: D.bestand.daten.lieder[id]?.name || id, grund: e.message });
-          if (e.offline || e.anmelden || e.bremse || (e.frist && ++stumm >= 4)) { abbruch = true; grund ||= e.message; }   // einzelne Aussetzer halten die anderen nicht auf
+          if (e.anmelden || e.bremse || ((e.offline || e.frist) && (!e.einzeln || ++stumm >= 4))) { abbruch = true; grund ||= e.message; }   // einzelne Aussetzer halten die anderen nicht auf
         }
         n++; getan += last[i];
       };
       for (;;) {
         if (!abbruch && !halt.an) {
           vorholen(); const kann = (i) => { const f = liste[i][1].bild; return vor[i].every((j) => erledigt.has(j)) && (typeof f !== "function" || vorrat.get(f)?.da); };
-          while (aktiv < grenze && offen.length && schritt.n < STAU) {
+          while (!funkloch && aktiv < grenze && offen.length && schritt.n < STAU) {
             let k = offen.findIndex(kann); if (k < 0) { if (aktiv || laedt) break; k = 0; }
             const [i] = offen.splice(k, 1); aktiv++; eins(i).finally(() => { aktiv--; erledigt.add(i); if (schritt.n >= SCHRITT) ablegen(); wecken(); });
           }

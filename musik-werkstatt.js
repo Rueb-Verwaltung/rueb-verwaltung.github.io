@@ -57,7 +57,7 @@
       .mw-pl { display: flex; flex-wrap: wrap; gap: 0 20px; margin-bottom: 8px; }
       .mw-kasten { border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); padding: 12px 14px; margin-bottom: 12px; }
       .mw-kasten h3 { margin: 0 0 8px; font-size: 16px; }
-      .mw-unten { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 12px; background: var(--grund); border-top: 1px solid var(--linie); }
+      .mw-unten { position: sticky; bottom: -12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 12px; background: var(--grund); border-top: 1px solid var(--linie); }
       .mw-unten[hidden] { display: none; }
       .mw-unten > span { flex: 1; min-width: 120px; color: var(--text-2); font-size: 14px; }
       .mw-unten > .mw-meldung { flex: 1 1 100%; margin: 0; max-height: 35vh; overflow: auto; overflow-wrap: anywhere; color: var(--text); } .mw-meldung[role="alert"] { color: light-dark(#b3261e, #ff8a80); }
@@ -282,7 +282,7 @@
     const malen = () => {
       if (!el) return; const g = anzahl, sek = (Date.now() - seit) / 1000, pause = Math.ceil(((s?.pauseBis || 0) - Date.now()) / 1000), setze = (x, t) => { if (x.textContent !== t) x.textContent = t; }, zeit = s && s.arbeit > 0 && s.n >= 3 && sek >= 5 ? sek / s.arbeit * (1 - s.arbeit) : 0;
       setze(el.querySelector("[role=status]"), g ? `${s?.gut || 0} von ${g} ${wort}` : "Wird gespeichert …");
-      setze(el.querySelector("small"), [halt.an ? "Hält an, laufende Lieder werden noch fertig" : pause > 1 ? `OneDrive bittet um eine Pause, weiter in ${pause} Sekunden` : !s ? "Wird vorbereitet" : s.n >= g ? "Wird abgeschlossen" : zeit ? dauer(zeit) : "Läuft", s?.pech ? `${s.pech} nicht geklappt` : "", "Bitte die App offen lassen"].filter(Boolean).join(" · "));
+      setze(el.querySelector("small"), [halt.an ? "Hält an, laufende Lieder werden noch fertig" : s?.funkloch ? "Keine Verbindung, es geht von selbst weiter, sobald sie wieder da ist" : pause > 1 ? `OneDrive bittet um eine Pause, weiter in ${pause} Sekunden` : !s ? "Wird vorbereitet" : s.n >= g ? "Wird abgeschlossen" : zeit ? dauer(zeit) : "Läuft", s?.pech ? `${s.pech} nicht geklappt` : "", "Bitte die App offen lassen"].filter(Boolean).join(" · "));
       const b = el.querySelector(".mw-balken"); b.classList.toggle("offen", !s?.n); if (s?.n) { b.firstChild.style.width = `${Math.round(s.arbeit * 100)}%`; b.setAttribute("aria-valuenow", Math.round(s.arbeit * 100)); }
     };
     const zeigen = (wo) => {
@@ -400,7 +400,7 @@
         const c = await fetch(`https://coverartarchive.org/release/${rel}/front-500`, { credentials: "omit", referrerPolicy: "no-referrer", signal: s.signal }); if (c.ok) return await c.blob();
         if (![429, 503].includes(c.status) || v >= 2) throw Object.assign(new Error(c.status === 404 ? "Dort gibt es kein Bild." : `Cover Art Archive antwortet nicht (${c.status}).`), { klar: true });
         const n = parseFloat(c.headers.get("retry-after")); warten = Math.min(30, n >= 0 ? n : 2 * 2 ** v) * 1000;
-      } catch (e) { throw e.klar ? e : new Error(s.signal.aborted ? "Cover Art Archive antwortet nicht." : "Cover Art Archive ist nicht erreichbar."); } finally { clearTimeout(uhr); }
+      } catch (e) { throw e.klar ? e : s.signal.aborted ? new Error("Cover Art Archive antwortet nicht.") : Object.assign(new Error("Cover Art Archive ist nicht erreichbar."), { offline: true }); } finally { clearTimeout(uhr); }
       await new Promise((f) => setTimeout(f, warten));
     }
   }

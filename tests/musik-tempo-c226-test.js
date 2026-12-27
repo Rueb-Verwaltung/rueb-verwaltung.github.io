@@ -85,10 +85,38 @@ const FAELLE = {
     await p.click('[data-ja]'); await warte(200); await w.ende(); pr('danach geht es mit dem Rest weiter', w.uebernommen().length === 30 && w.daten('protokoll').eintraege.length === 30); return w;
   },
   async Offline(b, pr) {
-    const w = await welt(b, { n: 40, vorschlag: (i, s) => ({ felder: { titel: 'Neu ' + s } }), dauer: { hoch: 100 } }), { p } = w; await w.auf(); let weg = false; w.eingriff = async (r) => { if (weg) { await r.abort(); return true; } };
+    const w = await welt(b, { n: 40, vorschlag: (i, s) => ({ felder: { titel: 'Neu ' + s } }), dauer: { hoch: 100 } }), { p } = w; await w.auf(); await p.evaluate(() => { RB_BESTAND.FRISTEN.wieder = 300; RB_BESTAND.FRISTEN.ohneNetz = 1500; }); let weg = false; w.eingriff = async (r) => { if (weg) { await r.abort(); return true; } };
     await p.click('[data-ja]'); await w.bis(() => +(/^(\d+)/.exec(document.querySelector('.mw-lauf [role=status]')?.textContent || '') || [])[1] >= 24); weg = true; await w.ende(); const t = await w.sicht('.mw-meldung'), f = w.uebernommen(), geschrieben = new Set(w.ids.filter((s) => w.tags(s).felder.titel.startsWith('Neu')));
     pr('nur wirklich Gespeichertes gilt als übernommen', f.length >= 10 && f.length < 40 && f.every((s) => geschrieben.has(s)), [f.length, geschrieben.size]); pr('ehrliche Meldung, sichtbar', /Keine Verbindung/.test(t || '') && /nicht mehr versucht|weitere/.test(t || '') && (geschrieben.size === f.length || /fehlt noch der Vermerk/.test(t)), t);
     weg = false; await p.click('[data-ja]'); await warte(200); await w.ende(); pr('noch einmal „Übernehmen“ macht den Rest', w.uebernommen().length === 40 && w.ids.every((s) => w.tags(s).felder.titel === 'Neu ' + s) && w.tonGleich()); pr('Protokoll am Ende vollständig, nichts doppelt', w.daten('protokoll').eintraege.length === 40 && new Set(w.daten('protokoll').eintraege.map((x) => x.id)).size === 40, w.daten('protokoll').eintraege.length); return w;
+  },
+  // Verbindung mitten im Lauf 5 Sekunden weg; bei S05 ist das Lied geschrieben, nur die Antwort fehlt, bei S06 kam es nie an
+  async Funkloch(b, pr) {
+    const N = 30, w = await welt(b, { n: N, mitCover: () => true, vorschlag: (i, s) => ({ felder: { titel: 'Neu ' + s }, name: 'Neu ' + s, cover: { mb: mb(i % 3) }, ziel: FERTIG }), dauer: { hoch: 150 } }), { p } = w; await w.auf(); await p.evaluate(() => { RB_BESTAND.FRISTEN.wieder = 400; });
+    let weg = false, einmal = new Set(), versionen = 0;
+    w.eingriff = async (r, e) => {
+      if (weg) { await r.abort(); return true; }
+      if (e.m === 'PUT' && e.id === 'S05') versionen++;
+      if (e.m === 'PUT' && ['S05', 'S06'].includes(e.id) && !einmal.has(e.id)) { einmal.add(e.id); if (e.id === 'S05') { const x = w.D.get('S05'); x.inhalt = r.request().postDataBuffer(); x.v += 1e6; } weg = true; setTimeout(() => { weg = false; }, 5000); await r.abort(); return true; }
+    };
+    await p.click('[data-ja]'); pr('Verbindung weg: Hinweis in der Fußleiste, der Lauf wartet', await w.bis(() => /Keine Verbindung, es geht von selbst weiter/.test(document.querySelector('.mw-lauf small')?.textContent || ''), null, 15000)); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-funkloch.png' });
+    await w.ende(60000); const t = await w.text(); pr('danach geht es ohne Zutun weiter, alle Lieder gespeichert', t === `${N} Lieder gespeichert.` && w.uebernommen().length === N && w.ids.every((s) => w.tags(s).felder.titel === 'Neu ' + s && w.D.get(s).name === `Neu ${s}.mp3` && w.D.get(s).eltern === 'F') && w.tonGleich(), t);
+    const e = w.daten('protokoll').eintraege; pr('Antwort verloren, aber geschrieben: erkannt und nicht noch einmal gesendet', einmal.size === 2 && versionen === 1, versionen); pr('Protokoll vollständig, mit den alten Werten', e.length === N && e.every((x) => x.vorher.titel === 'Alt ' + x.id), e.length);
+    await p.click('[data-t="zurueck"]'); await w.bis(() => /zurückgenommen\./.test(document.querySelector('.mw-meldung')?.textContent || '')); pr('Zurücknehmen stellt auch diese Lieder samt Cover wieder her', w.ids.every((s) => w.tags(s).felder.titel === 'Alt ' + s && hash(w.tags(s).bild.daten) === hash(altJpg) && w.D.get(s).name === `Stück ${s}.mp3`), await w.text()); return w;
+  },
+  // Ein einzelnes Lied scheitert immer, das Netz ist da: Die anderen laufen weiter. Dazu Anhalten, solange das Netz weg ist
+  async Einzeln(b, pr) {
+    const w = await welt(b, { n: 24, vorschlag: (i, s) => ({ felder: { titel: 'Neu ' + s } }), dauer: { hoch: 300 } }), { p } = w; await w.auf(); await p.evaluate(() => { RB_BESTAND.FRISTEN.wieder = 200; }); let weg = false;
+    w.eingriff = async (r, e) => { if (weg || (e.m === 'PUT' && e.id === 'S02')) { await r.abort(); return true; } };
+    await p.click('[data-ja]'); await w.bis(() => +(/^(\d+)/.exec(document.querySelector('.mw-lauf [role=status]')?.textContent || '') || [])[1] >= 8); weg = true; await w.bis(() => /Keine Verbindung/.test(document.querySelector('.mw-lauf small')?.textContent || '')); await p.click('[data-halt]'); pr('Anhalten wirkt auch ohne Netz', await w.ende(8000), await w.text().catch(() => ''));
+    weg = false; await p.click('[data-ja]'); await warte(200); await w.ende(); const t = await w.text(); pr('nur das eine Lied bleibt offen, alle anderen sind gespeichert', w.uebernommen().length === 23 && w.status('S02') === 'offen' && w.tags('S02').felder.titel === 'Alt S02' && /Nicht ganz geklappt: Stück S02\.mp3 \(Keine Verbindung\)$/.test(t), t); return w;
+  },
+  async Ansicht(b, pr) {
+    const w = await welt(b, { n: 40, hoehe: 700, vorschlag: () => ({ felder: { titel: 'Neu' } }) }), { p } = w; await w.auf();
+    await p.evaluate(() => { const g = document.querySelector('.mw-gruppe'), e = g.parentElement; for (let i = 0; i < 14; i++) g.after(g.cloneNode(true)); document.body.style.minHeight = '3000px'; });
+    const oben = await p.evaluate(() => { const u = document.querySelector('.mw-unten').getBoundingClientRect(); let drueber = 0, geprueft = 0; const f = document.querySelector('.mu-flaeche'); for (let s = 0; s < 120; s += 6) { f.scrollTop = s; for (const k of document.querySelectorAll('.mw-gruppe > input')) { const r = k.getBoundingClientRect(), x = r.left + 11, y = r.top + 11; if (y > u.top + 2 && y < Math.min(u.bottom, innerHeight) - 2) { geprueft++; if (document.elementFromPoint(x, y) === k) drueber++; } } } return { drueber, geprueft }; });
+    pr('Kästchen liegen nie über der Fußleiste', oben.geprueft > 0 && oben.drueber === 0, oben); pr('nur ein Rollbalken, die Seite dahinter rollt nicht mit', await p.evaluate(() => { scrollTo(0, 500); return getComputedStyle(document.documentElement).overflowY === 'hidden' && innerWidth === document.documentElement.clientWidth; }));
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-ansicht.png' }); await p.evaluate(() => document.querySelector('.mu').remove()); pr('danach rollt die Startseite wieder', await p.evaluate(() => getComputedStyle(document.documentElement).overflowY !== 'hidden')); return w;
   },
   async Abgemeldet(b, pr) {
     const w = await welt(b, { n: 30, vorschlag: (i, s) => ({ felder: { titel: 'Neu ' + s } }), dauer: { hoch: 150 } }), { p } = w; await w.auf(); await p.click('[data-ja]'); await w.bis(() => +(/^(\d+)/.exec(document.querySelector('.mw-lauf [role=status]')?.textContent || '') || [])[1] >= 12);
