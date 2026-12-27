@@ -23,7 +23,7 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
   const D = new Map(); let z = 0; const neu = (id, name, eltern, inhalt) => D.set(id, { id, name, eltern, inhalt, v: ++z, c: ++z }); const APP = 'Rüb-Verwaltung App';
   neu('R', '', null); neu('APP', APP, 'R'); neu('KI', 'KI-Gedächtnis', 'APP'); neu('M', 'Musik', 'R'); neu('F', 'Fertig', 'M'); neu('TD', 'To Do', 'R'); neu('TM', 'Musik', 'TD'); neu('BE', 'Bearbeiten', 'TM');
   const lied = (t, i, c) => Buffer.concat([tag(3, [...(t ? [titelText(3, t)] : []), ...(i ? [txt(3, 'TPE1', i)] : []), ...(c ? [rahmen(3, 'APIC', apic(jpg))] : [])]), t2]);
-  neu('L1', 'Fertiges Lied.mp3', 'F', lied('Fertiges Lied', 'Gruppe Eins', true)); neu('L2', 'Gruppe Zwei - Testlied (Official Video) ft. Gast Drei [ quelle.cc ].mp3', 'BE', t2); neu('L3', 'Gruppe Vier - Anderes Lied (Remix) (2019).mp3', 'BE', t2);
+  neu('L1', 'Fertiges Lied.mp3', 'F', Buffer.from(ID3.schreiben(U(lied('Fertiges Lied', 'Gruppe Eins', true)), { felder: { album: 'Album Eins', albuminterpret: 'Gruppe Eins', kommentar: 'Original', jahr: '2001' } }))); neu('L2', 'Gruppe Zwei - Testlied (Official Video) ft. Gast Drei [ quelle.cc ].mp3', 'BE', t2); neu('L3', 'Gruppe Vier - Anderes Lied (Remix) (2019).mp3', 'BE', t2);
   neu('L4', 'PRIVAT Stimme.mp3', 'BE', t2); neu('B1', 'testlied.jpg', 'BE', jpg); neu('L5', 'Alt.wma', 'F', t2);
   const pfadZu = (p) => { let x = D.get('R'); for (const t of p.split('/').filter(Boolean)) { x = [...D.values()].find((y) => y.eltern === x.id && y.name === t); if (!x) return null; } return x; };
   const schreib = [], geholt = []; let stoerung = 0; const fremd = [], klein = [];
@@ -65,10 +65,17 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
   pruef('Unfertige aus „Musik“ und „To Do/Musik“, ohne PRIVAT', /Unfertig \(2\)/.test(t) && /Alle \(3\)/.test(t) && !/privat/i.test(t), t);
   pruef('Bestand und Gedächtnis im OneDrive', daten('bestand')?.lieder.L1.titel === 'Fertiges Lied' && daten('bestand').lieder.L1.bild === true && !daten('bestand').lieder.L4 && pfadZu(`${APP}/KI-Gedächtnis/Musik/Bestand.md`)?.inhalt.toString().includes('Unfertig: 2'), daten('bestand'));
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-liste.png' });
+  { await klick('[data-art="alle"]', 300); const z = await p.$$eval('.mw-lied', (l) => l.map((x) => [x.querySelector('button').dataset.id, !!x.querySelector('.mw-ok'), x.querySelector('.mw-fehlt')?.textContent || '', x.querySelector('.mw-zusatz')?.textContent || ''])), n = (i) => z.find((x) => x[0] === i);
+    pruef('Grüner Haken, nur orange Hinweise, wenn die gepflegten Tags da sind', n('L1')?.[1] === true && n('L1')[2] === '' && n('L1')[3] === 'ohne: Genre, Track, Komponist', z);
+    pruef('Kein Haken, rot genannt, was fehlt', n('L3')?.[1] === false && /^fehlt: Titel, Interpret, Cover, Kommentar, Album, Album-Interpret$/.test(n('L3')[2]), z);
+    const a = await p.evaluate(() => { const v = { titel: 'a', interpret: 'b', bild: true, album: 'c' }, f = (o) => [RB_BESTAND.fehlt({ ...v, ordner: o }).join(), RB_BESTAND.zusatzFehlt({ ...v, ordner: o }).join()]; return [f('Musik/Fertig/Games & TV'), f('Musik/Fertig/Cover & Remix'), f('Musik/Fertig/Deutsch')]; });
+    pruef('Sonderordner: eigene Regel', JSON.stringify(a) === JSON.stringify([['', 'kommentar,jahr,genre,track,komponist'], ['kommentar', 'jahr,genre,track,komponist'], ['kommentar,albuminterpret', 'jahr,genre,track,komponist']]), a);
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-haken.png' });
+    await klick('[data-art="unfertig"]', 300); }
   // Ein Lied: aus Dateiname, Cover aus dem Ordner, umbenennen
   await klick('[data-id="L2"]'); await klick('[data-t="name"]', 100);
   pruef('Formular aus Dateiname gefüllt', await p.inputValue('[data-feld="titel"]') === 'Testlied' && await p.inputValue('[data-feld="interpret"]') === 'Gruppe Zwei ft. Gast Drei');
-  await klick('[data-ob="B1"]', 400); await p.fill('[data-feld="kommentar"]', 'Download'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-form.png' });
+  await klick('[data-ob="B1"]', 400); await p.fill('[data-feld="kommentar"]', 'Download'); await p.fill('[data-feld="album"]', 'Album Zwei'); await p.fill('[data-feld="albuminterpret"]', 'Gruppe Zwei'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-form.png' });
   await p.selectOption('[data-ordner]', { label: 'Musik/Fertig' }); await klick('[data-t="speichern"]', 1800);
   let l2 = D.get('L2'), i2 = ID3.lesen(U(l2.inhalt));
   pruef('Gespeichert: Tags, Cover, Name, Ordner; Tondaten gleich', i2?.felder.titel === 'Testlied' && i2.felder.kommentar === 'Download' && hash(i2.bild.daten) === hash(jpg) && l2.name === 'Testlied.mp3' && l2.eltern === 'F' && hash(U(l2.inhalt).subarray(ID3.tonAb(U(l2.inhalt)))) === hash(t2), [l2.name, i2?.felder]);

@@ -10,7 +10,9 @@
 (function () {
   "use strict";
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", ORT = "Rüb-Verwaltung App/Musik", GEDAECHTNIS = "KI-Gedächtnis/Musik";
-  const QUELLEN = ["Musik", "To Do/Musik"], PFLICHT = ["titel", "interpret", "bild"];
+  const QUELLEN = ["Musik", "To Do/Musik"], PFLICHT = ["titel", "interpret", "bild", "kommentar", "album", "albuminterpret"], ZUSATZ = ["jahr", "genre", "track", "komponist"];
+  // Aus dem gepflegten Bestand abgeleitet (27.12.2026): PFLICHT ist dort fast immer da, ZUSATZ nur manchmal. Ordner mit eigener Regel:
+  const AUSNAHME = { "Musik/Fertig/Cover & Remix": { frei: ["albuminterpret"] }, "Musik/Fertig/Games & TV": { frei: ["albuminterpret"], zusatz: ["kommentar"] } };
   const NAMEN = { titel: "Titel", interpret: "Interpret", album: "Album", albuminterpret: "Album-Interpret", jahr: "Jahr", track: "Track", cd: "CD", genre: "Genre", komponist: "Komponist", kommentar: "Kommentar", liedtext: "Liedtext", bild: "Cover" };
   const privat = (n) => /privat/i.test(n || ""), istMp3 = (n) => /\.mp3$/i.test(n), istTon = (n) => /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(n);
   const jetztIso = () => new Date().toISOString();
@@ -102,7 +104,9 @@
     while (url) { const d = await ruf(url); alle.push(...(d?.value || [])); url = d?.["@odata.nextLink"]; }
     return alle.filter((x) => !privat(x.name));
   }
-  const fehlt = (l) => PFLICHT.filter((f) => !l[f]);
+  const sonder = (l) => { const a = AUSNAHME[l.ordner] || {}; return { frei: a.frei || [], zusatz: a.zusatz || [] }; };
+  const fehlt = (l) => { const a = sonder(l); return PFLICHT.filter((f) => !l[f] && !a.frei.includes(f) && !a.zusatz.includes(f)); };   // leer = grüner Haken
+  const zusatzFehlt = (l) => [...sonder(l).zusatz, ...ZUSATZ].filter((f) => !l[f]);   // nur ein Hinweis
   async function einlesen(x) {
     const e = { name: x.name, ordner: x.ordner, groesse: x.size, ctag: x.cTag };
     if (!istMp3(x.name)) return { ...e, nurLesen: true, titel: x.name.replace(/\.[^.]+$/, "") };
@@ -242,7 +246,7 @@
   async function gedaechtnis() {
     const l = Object.entries(D.bestand.daten.lieder), offen = l.filter(([, x]) => !x.nurLesen && fehlt(x).length), zahl = (f) => { const z = {}; for (const [, x] of l) if (x[f]) z[x[f]] = (z[x[f]] || 0) + 1; return Object.entries(z).sort((a, b) => b[1] - a[1]); };
     const zeile = ([id, x]) => `- ${x.ordner}/${x.name} – fehlt: ${fehlt(x).map((f) => NAMEN[f]).join(", ")} (id ${id})`;
-    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Mit Liedtext: ${l.filter(([, x]) => x.text).length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Playlists\n${(D.sammlung?.daten.playlists || []).filter((p) => !p.archiviert).map((p) => `- ${p.name} (${p.lieder.length}): ${p.lieder.map((i) => D.bestand.daten.lieder[i]).filter(Boolean).map((x) => [x.titel || x.name, x.interpret].filter(Boolean).join(" – ")).join("; ")}`).join("\n") || "- keine"}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
+    const t = `# Musik – Bestand\n\nVon der Rüb-App erzeugt am ${new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}. Nicht von Hand ändern, wird überschrieben. Anleitung: „00 Index.md“ in diesem Ordner.\n\n- Lieder: ${l.length}\n- Fertig (Titel, Interpret, Cover, Kommentar, Album, Album-Interpret): ${l.filter(([, x]) => !x.nurLesen).length - offen.length}\n- Unfertig: ${offen.length}\n- Mit Liedtext: ${l.filter(([, x]) => x.text).length}\n- Andere Formate, nur abspielbar: ${l.filter(([, x]) => x.nurLesen).length}\n\n## Häufigste Genres\n${zahl("genre").slice(0, 20).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Häufigste Interpreten\n${zahl("interpret").slice(0, 30).map(([g, n]) => `- ${g}: ${n}`).join("\n")}\n\n## Playlists\n${(D.sammlung?.daten.playlists || []).filter((p) => !p.archiviert).map((p) => `- ${p.name} (${p.lieder.length}): ${p.lieder.map((i) => D.bestand.daten.lieder[i]).filter(Boolean).map((x) => [x.titel || x.name, x.interpret].filter(Boolean).join(" – ")).join("; ")}`).join("\n") || "- keine"}\n\n## Unfertige Lieder\n${offen.map(zeile).join("\n") || "- keine"}\n`;
     try { await ordnerSicher(GEDAECHTNIS); await ruf(`${weg(`${GEDAECHTNIS}/Bestand.md`)}:/content`, { method: "PUT", body: t, kopf: { "Content-Type": "text/markdown" } }); } catch (e) { console.warn("Musik-Gedächtnis", e.message); }
   }
 
@@ -251,6 +255,6 @@
   function ergaenzen(x) { const l = D.bestand?.daten.lieder[x.id]; if (l && !x.audio?.title && l.titel) x.audio = { ...x.audio, title: l.titel, artist: l.interpret, album: l.album }; return x; }
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
-  window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
+  window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, zusatzFehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
     liebling, lieblingSetzen, playlistNeu, playlistAendern, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();
