@@ -178,7 +178,7 @@ Medien › Musik spielt die eigenen Lieder aus dem OneDrive (`Musik` und `To Do/
 
 Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 
-**Regeln:** Fertig ist ein Lied mit Titel, Interpret und Cover. Dateiname = Titel, Gäste als „feat.“ beim Interpreten, Kommentar „Original“ oder „Download“.
+**Regeln:** Fertig ist ein Lied mit Titel, Interpret und Cover. Dateiname = Titel, Gäste als „ft.“ beim Interpreten, Kommentar „Original“ oder „Download“.
 
 **Vorschlag:** `{ id | lied, felder, playlists, name, cover, ziel, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner) oder
 `{ id }`, `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.

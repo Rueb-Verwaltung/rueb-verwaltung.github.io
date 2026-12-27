@@ -53,9 +53,9 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(700);
 
   /* ---------- Regeln ---------- */
-  const R = await p.evaluate(() => { const r = RB_WERKSTATT.regeln; return { a: r.ausDateiname('Gruppe A - Lied Eins (Lyrics) ft. Gast B [ ezmp3.cc ].mp3'), b: r.ausDateiname('Name x Zweiter - Titel (Boris Mix) (Official Music Video).mp3'), c: r.ausDateiname('Nur Titel [ ezmp3.cc ].mp3'), d: r.ausDateiname('Eins feat. Zwei - Lied (2018).mp3'), e: r.musterLesen('%track%. %interpret% - %titel%', '03. Wer - Was.mp3'), f: r.musterSchreiben('%track% %titel%', { track: '3/12', titel: 'Was', name: 'x.mp3' }), g: r.feat('A ft. B'), h: r.GROSS.wort('über den wolken') }; });
-  pruef('Dateiname → Titel, Interpret, Gast, Jahr', R.a.titel === 'Lied Eins' && R.a.interpret === 'Gruppe A feat. Gast B' && R.b.titel === 'Titel (Boris Mix)' && R.b.interpret === 'Name x Zweiter' && R.c.titel === 'Nur Titel' && !R.c.interpret && R.d.interpret === 'Eins feat. Zwei' && R.d.jahr === '2018' && R.d.titel === 'Lied', R);
-  pruef('Muster, feat., Großschreibung', R.e.track === '03' && R.e.titel === 'Was' && R.f === '03 Was' && R.g === 'A feat. B' && R.h === 'Über Den Wolken', R);
+  const R = await p.evaluate(() => { const r = RB_WERKSTATT.regeln; return { a: r.ausDateiname('Gruppe A - Lied Eins (Lyrics) ft. Gast B [ ezmp3.cc ].mp3'), b: r.ausDateiname('Name x Zweiter - Titel (Boris Mix) (Official Music Video).mp3'), c: r.ausDateiname('Nur Titel [ ezmp3.cc ].mp3'), d: r.ausDateiname('Eins feat. Zwei - Lied (2018).mp3'), e: r.musterLesen('%track%. %interpret% - %titel%', '03. Wer - Was.mp3'), f: r.musterSchreiben('%track% %titel%', { track: '3/12', titel: 'Was', name: 'x.mp3' }), g: r.feat('A feat. B'), h: r.GROSS.wort('über den wolken') }; });
+  pruef('Dateiname → Titel, Interpret, Gast, Jahr', R.a.titel === 'Lied Eins' && R.a.interpret === 'Gruppe A ft. Gast B' && R.b.titel === 'Titel (Boris Mix)' && R.b.interpret === 'Name x Zweiter' && R.c.titel === 'Nur Titel' && !R.c.interpret && R.d.interpret === 'Eins ft. Zwei' && R.d.jahr === '2018' && R.d.titel === 'Lied', R);
+  pruef('Muster, ft., Großschreibung', R.e.track === '03' && R.e.titel === 'Was' && R.f === '03 Was' && R.g === 'A ft. B' && R.h === 'Über Den Wolken', R);
 
   /* ---------- Werkstatt ---------- */
   const text = () => p.innerText('.mu-flaeche'), klick = async (s, ms = 500) => { await p.click(s); await p.waitForTimeout(ms); }, daten = (n) => JSON.parse(pfadZu(`${APP}/Musik/${n}.json`)?.inhalt.toString() || 'null');
@@ -67,7 +67,7 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-liste.png' });
   // Ein Lied: aus Dateiname, Cover aus dem Ordner, umbenennen
   await klick('[data-id="L2"]'); await klick('[data-t="name"]', 100);
-  pruef('Formular aus Dateiname gefüllt', await p.inputValue('[data-feld="titel"]') === 'Testlied' && await p.inputValue('[data-feld="interpret"]') === 'Gruppe Zwei feat. Gast Drei');
+  pruef('Formular aus Dateiname gefüllt', await p.inputValue('[data-feld="titel"]') === 'Testlied' && await p.inputValue('[data-feld="interpret"]') === 'Gruppe Zwei ft. Gast Drei');
   await klick('[data-ob="B1"]', 400); await p.fill('[data-feld="kommentar"]', 'Download'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-form.png' });
   await p.selectOption('[data-ordner]', { label: 'Musik/Fertig' }); await klick('[data-t="speichern"]', 1800);
   let l2 = D.get('L2'), i2 = ID3.lesen(U(l2.inhalt));
@@ -79,14 +79,14 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
   pruef('Zurücknehmen stellt Name, Ordner und Tags wieder her', l2.name.startsWith('Gruppe Zwei') && l2.eltern === 'BE' && !ID3.lesen(U(l2.inhalt))?.felder.titel && !ID3.lesen(U(l2.inhalt))?.bild, [l2.name, l2.eltern]);
   // Internet
   await klick('[data-id="L3"]'); await klick('[data-t="netz"]', 100); pruef('Ohne Tippen auf „Suchen“ geht nichts ins Internet', fremd.length === 0); await klick('[data-los]', 400); await klick('[data-n="0"]', 700);
-  pruef('MusicBrainz füllt Felder und Cover', await p.inputValue('[data-feld="album"]') === 'Das Album' && await p.inputValue('[data-feld="interpret"]') === 'Gruppe Vier feat. Neun' && (await text()).includes('Cover aus dem Internet') && fremd.length === 2, fremd);
+  pruef('MusicBrainz füllt Felder und Cover', await p.inputValue('[data-feld="album"]') === 'Das Album' && await p.inputValue('[data-feld="interpret"]') === 'Gruppe Vier ft. Neun' && (await text()).includes('Cover aus dem Internet') && fremd.length === 2, fremd);
   stoerung = 1; const v3 = D.get('L3').inhalt; await klick('[data-t="speichern"]', 1200);
   pruef('Konflikt: Meldung, Datei unverändert, Formular bleibt', (await text()).includes('inzwischen woanders geändert') && D.get('L3').inhalt === v3 && await p.locator('[data-feld="titel"]').count() === 1, await text());
   await klick('[data-t="ab"]');
   // Aktionen für mehrere
   await p.check('[data-alle]'); await klick('[data-t="aktionen"]'); t = await text(); pruef('Aktion mit Vorschau', t.includes('Testlied') && t.includes('Anderes Lied (Remix)') && t.includes('2 von 2'), t);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-aktion.png' });
-  await klick('.mu-innen [data-los]', 1800); pruef('Aktion schreibt alle', ID3.lesen(U(D.get('L3').inhalt))?.felder.jahr === '2019' && ID3.lesen(U(D.get('L2').inhalt))?.felder.interpret === 'Gruppe Zwei feat. Gast Drei');
+  await klick('.mu-innen [data-los]', 1800); pruef('Aktion schreibt alle', ID3.lesen(U(D.get('L3').inhalt))?.felder.jahr === '2019' && ID3.lesen(U(D.get('L2').inhalt))?.felder.interpret === 'Gruppe Zwei ft. Gast Drei');
   // Vorschläge von Claude
   const ordM = pfadZu(`${APP}/Musik`); neu('V', 'vorschlaege.json', ordM.id, Buffer.from(JSON.stringify({ format: 'rueb-musik-vorschlaege', version: 1, vorschlaege: [{ lied: D.get('L3').name, felder: { titel: 'Anderes Lied (Remix)', genre: 'Dance' }, name: 'Anderes Lied (Remix)', cover: { id: 'B1' }, von: 'Claude', status: 'open' }, { id: 'L3', lied: D.get('L3').name, felder: { genre: 'Dance', boese: 'x' }, playlists: ['Sport'], name: 'Anderes Lied (Remix)', cover: { datei: 'Testlied.jpg' }, von: 'Claude', eigenes: 1 }] })));
   await p.goto('http://localhost:8780/?neu#musik'); await p.waitForTimeout(900); await klick('[data-w="werkstatt"]', 1200); await klick('[data-art="vorschlag"]', 300); t = await text();

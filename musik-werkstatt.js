@@ -17,13 +17,13 @@
     return s.replace(/\s*\[[^\]]*\.(?:cc|com|net|to|org|io)\s*\]/gi, "").replace(/_/g, " ").replace(MUELL, "").replace(/\s+(?:_\s*)?(?:official (?:music )?(?:lyric )?video|lyrics?(?: on screen)?|HQ Audio|Audio HD|HD Quality|HD|HQ|4K)(?=\s|$)/gi, "").replace(/\s+/g, " ").replace(/[\s\-–,]+$/, "").trim();
   }
   const FEAT = /\s*[([]?\s*\b(?:feat\.?|ft\.?|featuring)\s+([^()[\]]+?)\s*[)\]]?(?=\s*[([]|\s*$|\s+-\s)/i;
-  const feat = (s) => (s || "").replace(/\s*[([]?\s*\b(?:feat\.?|ft\.?|featuring)\s+([^()[\]]+)[)\]]?/i, " feat. $1").replace(/\s+/g, " ").trim();
+  const feat = (s) => (s || "").replace(/\s*[([]?\s*\b(?:feat\.?|ft\.?|featuring)\s+([^()[\]]+)[)\]]?/i, " ft. $1").replace(/\s+/g, " ").trim();
   // „Interpret - Titel ft. Gast (Zusatz) [ quelle.cc ].mp3“ → Felder nach der Hausregel: Gast zum Interpreten, Zusatz wie (Remix) bleibt im Titel
   function ausDateiname(name) {
     let s = saeubern(ohneEndung(name)); const e = {}, j = /\s*[([]((?:19|20)\d{2})[)\]]\s*$/.exec(s); if (j) { e.jahr = j[1]; s = s.slice(0, j.index); }
     let gast = ""; const m = /^(.+?)(?:\s+[-–]\s*|\s*[-–]\s+)(.+)$/.exec(s); let titel = m ? m[2] : s, interpret = m ? m[1] : "";
     const g = FEAT.exec(titel); if (g) { gast = g[1].trim(); titel = (titel.slice(0, g.index) + titel.slice(g.index + g[0].length)).trim(); }
-    if (interpret) { interpret = feat(interpret); e.interpret = gast && !glatt(interpret).includes(glatt(gast)) ? interpret + (/ feat\. /.test(interpret) ? ", " : " feat. ") + gast : interpret; }
+    if (interpret) { interpret = feat(interpret); e.interpret = gast && !glatt(interpret).includes(glatt(gast)) ? interpret + (/ ft\. /.test(interpret) ? ", " : " ft. ") + gast : interpret; }
     e.titel = titel.replace(/\s+/g, " ").trim(); return e;
   }
   const PLATZ = { titel: "titel", interpret: "interpret", album: "album", albuminterpret: "albuminterpret", jahr: "jahr", track: "track", genre: "genre", komponist: "komponist", kommentar: "kommentar", cd: "cd" };
@@ -195,7 +195,7 @@
     fl.onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) playlistOeffnen(nav, b.dataset.p); };
   }
   function interpreten(fl, nav) {
-    const z = new Map(); for (const x of alle()) { const n = (x.albuminterpret || x.interpret || "Unbekannt").replace(/ feat\. .*$/i, ""); (z.get(n) || z.set(n, []).get(n)).push(x); }
+    const z = new Map(); for (const x of alle()) { const n = (x.albuminterpret || x.interpret || "Unbekannt").replace(/ (?:feat|ft)\. .*$/i, ""); (z.get(n) || z.set(n, []).get(n)).push(x); }
     const l = [...z].sort((a, b) => nachText(a[0], b[0]));
     fl.innerHTML = `<ul class="mu-liste">${l.map(([n, x], i) => `<li><button type="button" data-i="${i}"><b>${escH(n)}</b><small>${x.length} ›</small></button></li>`).join("")}</ul>`;
     fl.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { const [n, x] = l[b.dataset.i]; nav.tiefer({ name: n, bau: gesichert((f, na, noch) => { const li = nachIds(x.map((y) => y.id)).sort((a, c) => nachText(a.album, c.album) || nachText(a.track, c.track) || nachText(anzeige(a), anzeige(c))); liederliste(kopfAbspielen(f, li, na), li, na, { noch }); }) }); } };
@@ -348,7 +348,7 @@
 
   /* ---------- Internet: MusicBrainz und Cover Art Archive ---------- */
   async function netz(box, titel, interpret, nehmen) {
-    box.innerHTML = `<div class="mw-kasten"><h3>Suche bei MusicBrainz</h3><div class="mw-felder"><label>Titel<input type="text" data-q="t" value="${escH(titel)}"></label><label>Interpret<input type="text" data-q="i" value="${escH(interpret.replace(/ feat\. .*/i, ""))}"></label></div><div class="mw-reihe"><button type="button" class="mw-haupt" data-los>Suchen</button></div><p class="mu-info">Nur Titel und Interpret werden an musicbrainz.org geschickt.</p><div data-treffer></div></div>`;
+    box.innerHTML = `<div class="mw-kasten"><h3>Suche bei MusicBrainz</h3><div class="mw-felder"><label>Titel<input type="text" data-q="t" value="${escH(titel)}"></label><label>Interpret<input type="text" data-q="i" value="${escH(interpret.replace(/ (?:feat|ft)\. .*/i, ""))}"></label></div><div class="mw-reihe"><button type="button" class="mw-haupt" data-los>Suchen</button></div><p class="mu-info">Nur Titel und Interpret werden an musicbrainz.org geschickt.</p><div data-treffer></div></div>`;
     const erg = box.querySelector("[data-treffer]"), wert = (q) => box.querySelector(`[data-q="${q}"]`).value.trim().replace(/["\\]/g, " ");
     box.querySelector("[data-los]").addEventListener("click", async (e) => {
       e.stopPropagation(); if (!wert("t")) return; erg.innerHTML = `<p class="mu-info">Wird gesucht …</p>`;
@@ -374,7 +374,7 @@
     ersetzen: ["Text ersetzen", `<label>Feld<select data-o="feld">${FELDER.map((f) => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join("")}<option value="name">Dateiname</option></select></label><label>Suchen<input type="text" data-o="von"></label><label>Ersetzen durch<input type="text" data-o="durch"></label><label class="haken"><input type="checkbox" data-o="regex">Regulärer Ausdruck</label>`,
       (x, o) => { if (!o.von) return {}; const w = o.feld === "name" ? ohneEndung(x.name) : x[o.feld] || "", n = w.replace(o.regex ? new RegExp(o.von, "g") : new RegExp(o.von.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), o.regex ? o.durch : () => o.durch).trim(); return n === w ? {} : o.feld === "name" ? { name: n } : { felder: { [o.feld]: n } }; }],
     schreibweise: ["Groß- und Kleinschreibung", `<label>Feld<select data-o="feld">${["titel", "interpret", "album", "albuminterpret", "genre"].map((f) => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join("")}</select></label><label>Art<select data-o="art"><option value="wort">Jedes Wort Groß</option><option value="satz">Nur der Satzanfang</option><option value="gross">ALLES GROSS</option><option value="klein">alles klein</option></select></label>`, (x, o) => (x[o.feld] ? { felder: { [o.feld]: GROSS[o.art](x[o.feld]) } } : {})],
-    feat: ["„ft.“ und „featuring“ zu „feat.“", "", (x) => ({ felder: { ...(x.interpret ? { interpret: feat(x.interpret) } : {}) } })],
+    feat: ["„feat.“ und „featuring“ zu „ft.“", "", (x) => ({ felder: { ...(x.interpret ? { interpret: feat(x.interpret) } : {}) } })],
     muell: ["Zusätze entfernen, z. B. (Official Video), [ quelle.cc ]", "", (x) => { const n = saeubern(ohneEndung(x.name)); return { ...(x.titel ? { felder: { titel: saeubern(x.titel) } } : {}), ...(n !== ohneEndung(x.name) ? { name: n } : {}) }; }],
     nummern: ["Tracks durchnummerieren", `<label>Beginnen mit<input type="text" inputmode="numeric" data-o="ab" value="1"></label>`, (x, o, i, n) => ({ felder: { track: `${(parseInt(o.ab, 10) || 1) + i}/${n + (parseInt(o.ab, 10) || 1) - 1}` } })],
     leeren: ["Feld leeren", `<label>Feld<select data-o="feld">${FELDER.filter((f) => f !== "titel").map((f) => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join("")}</select></label>`, (x, o) => ({ felder: { [o.feld]: "" } })],
