@@ -184,7 +184,16 @@ Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 `{ id }` oder `{ mb }` (Kennung einer Veröffentlichung bei MusicBrainz; die App lädt das Bild erst beim „Übernehmen“ vom Cover Art Archive), `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.
 `ziel` ist freiwillig (C225): ein vorhandener Ordner mit vollem Pfad wie `Musik/Fertig/Alphabetisch/A-C`, unter `Musik` oder `To Do/Musik`. Die App legt keinen Ordner an: Gibt es ihn nicht, steht „Ordner … nicht gefunden“ in der Liste, das Lied bleibt liegen und die übrigen
 Änderungen gelten (gibt es keine, bleibt der Vorschlag offen). Liegt im Ziel schon eine Datei mit dem Namen, wird nichts überschrieben: Tags werden gespeichert, das Lied bleibt am alten Ort und der Vorschlag offen.
-Die Liste ist nach dem heutigen Ordner der Lieder gruppiert, jeder Ordner hat einen eigenen Haken. Gespeichert wird in Schritten von 10 Liedern samt Protokoll und Status, ein Abbruch kostet höchstens den laufenden Schritt. Sie zeigt das vorgeschlagene Cover als kleines Bild. „Alle“ nimmt für einen Probelauf alle Haken auf einmal weg.
+Die Liste ist nach dem heutigen Ordner der Lieder gruppiert, jeder Ordner hat einen eigenen Haken. Sie zeigt das vorgeschlagene Cover als kleines Bild. „Alle“ nimmt für einen Probelauf alle Haken auf einmal weg.
+
+**Übernehmen vieler Lieder (C226):** gilt für alles, was Lieder speichert (Vorschläge, Aktionen, Formular, Zurücknehmen).
+- *Anzeige:* Stand, Balken und Restzeit stehen in der Fußleiste `.mw-unten`, dort wo getippt wurde, danach auch das Ergebnis. „Anhalten“ lässt laufende Lieder fertig werden, der Rest bleibt offen. Wer die Ansicht verlässt, findet den Stand unter „Lieder bearbeiten“ wieder.
+- *Tempo:* 4 Lieder gleichzeitig, am Handy 2, zusammen höchstens 120 bzw. 40 MB Musikdateien. Cover kommen im Voraus, jedes nur einmal, höchstens 6 bzw. 3 auf Vorrat; nach 45 Sekunden ohne Antwort bleiben nur die Lieder mit diesem Cover offen. Reines Verschieben lädt nichts herunter. Graph-`$batch` ist dafür bewusst nicht im Einsatz.
+- *Bitte um Pause (429, 503):* `Retry-After` gilt für alle Anfragen des Moduls, bis 5 Minuten; danach zunächst halb so viele Lieder gleichzeitig.
+- *Vermerken:* Bestand, Protokoll, Playlists und Status folgen je etwa 10 fertige Lieder und nie gleichzeitig, der Überblick `Bestand.md` etwa alle 100 Lieder und am Ende. „Übernommen“ ist nur, was wirklich geschrieben ist. Fehlt nach einem Abbruch der Vermerk, bleibt das Lied in der Liste, und erneutes „Übernehmen“ holt ihn nach.
+- *Gleicher Zielname:* Solche Lieder laufen nacheinander, das erste gewinnt, das zweite bleibt offen.
+- *Zurücknehmen* umfasst den ganzen Lauf, solange die App offen ist. Alte Cover liegen dafür im Zwischenspeicher des Browsers (`musik-alt-…`), nicht im Arbeitsspeicher.
+- *Neu laden:* Beim Speichern lädt sich die App nicht neu (`gemeinsam.js`), beim Schließen warnt der Browser. Das iPhone zeigt diese Warnung nicht.
 
 **Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
 Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.
@@ -195,4 +204,4 @@ Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst
 
 **Internet:** MusicBrainz und Cover Art Archive werden nur auf Knopfdruck gefragt, gesendet werden nur Titel und Interpret.
 
-Test: `tests/musik-werkstatt-c216-test.js` (braucht ffmpeg).
+Tests: `tests/musik-werkstatt-c216-test.js` und `tests/musik-tempo-c226-test.js` (brauchen ffmpeg). Mit `MESSEN=1` misst der zweite nur die Dauer.

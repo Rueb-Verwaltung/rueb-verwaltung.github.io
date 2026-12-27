@@ -37,12 +37,15 @@
       .then(function (t) { return t ? versionen(new DOMParser().parseFromString(t, "text/html")) : null; }).catch(function () { return null; }), null);
   }
   function musikDa() { return !!(window.RB_MUSIK && window.RB_MUSIK.stand().i >= 0); }
+  // Lieder werden gerade gespeichert (C226): Neu laden würde das abbrechen
+  function speichertLieder() { return !!(window.RB_WERKSTATT && window.RB_WERKSTATT.speichert && window.RB_WERKSTATT.speichert()); }
+  function speichertMeldung() { meldung("Es werden noch Lieder gespeichert. Bitte warten oder unter Musik auf „Anhalten“ tippen, dann neu laden.", false); }
   function leiste() {
     if (document.getElementById("rb-update")) return;
     var d = document.createElement("div");
     d.id = "rb-update";
     d.setAttribute("role", "status");
-    d.innerHTML = '<span>Neue Version – wird nach ' + (musikDa() ? "der Musik" : "dem Speichern") + ' geladen</span><button type="button">Jetzt</button>';
+    d.innerHTML = '<span>Neue Version – wird nach ' + (musikDa() && !speichertLieder() ? "der Musik" : "dem Speichern") + ' geladen</span><button type="button">Jetzt</button>';
     d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)";
     var b = d.querySelector("button");
     b.style.cssText = "margin-left:auto;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#111;color:#fff;font:600 15px system-ui,sans-serif";
@@ -50,6 +53,7 @@
     document.body.appendChild(d);
   }
   function aktualisieren() {
+    if (speichertLieder()) return speichertMeldung();
     var weiter = function () { location.reload(); };   // Playlist, Titel und Stelle merkt sich musik.js beim Verlassen der Seite
     if (!("serviceWorker" in navigator)) return weiter();
     hoechstens(6000, navigator.serviceWorker.getRegistrations().then(function (regs) {
@@ -61,7 +65,7 @@
   function ruhig() {
     var a = document.activeElement;
     // Auch pausierte Musik zählt (Telefonat, Mikrofon): Neu laden würde den Ton unterbrechen, auf dem iPhone bis zum nächsten Tipp
-    return !musikDa() && !(window.RB_MANTEL && window.RB_MANTEL.offen()) && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
+    return !speichertLieder() && !musikDa() && !(window.RB_MANTEL && window.RB_MANTEL.offen()) && !document.querySelector("dialog[open]") && !(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !a.closest(".nav"));
   }
   var wartet = false;
   function neuLadenWennRuhig() {
@@ -95,6 +99,7 @@
   }
   var KEINE_VERBINDUNG = "Nicht geladen: keine Verbindung zum Server. Bitte später noch einmal versuchen.";
   function manuell() {   // Ergebnis false = nicht neu geladen
+    if (speichertLieder()) { speichertMeldung(); return Promise.resolve(false); }
     return serverVersionen().then(function (fern) {
       if (!fern) { meldung(KEINE_VERBINDUNG, false); return false; }
       try { sessionStorage.setItem("rb-neu-geladen", JSON.stringify(eigene)); sessionStorage.setItem("rb-auto-neu", String(Date.now())); } catch (e) {}

@@ -60,6 +60,9 @@
       .mw-unten { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 12px; background: var(--grund); border-top: 1px solid var(--linie); }
       .mw-unten[hidden] { display: none; }
       .mw-unten > span { flex: 1; min-width: 120px; color: var(--text-2); font-size: 14px; }
+      .mw-unten > .mw-meldung { flex: 1 1 100%; margin: 0; max-height: 35vh; overflow: auto; overflow-wrap: anywhere; color: var(--text); } .mw-meldung[role="alert"] { color: light-dark(#b3261e, #ff8a80); }
+      .mw-unten.laeuft > :not(.mw-lauf) { display: none; } .mw-lauf { flex: 1 1 100%; min-width: 0; } .mw-lauf > div:first-child { display: flex; align-items: center; gap: 8px; min-height: 44px; } .mw-lauf [role="status"] { flex: 1; min-width: 0; font-weight: 600; } .mw-lauf small { display: block; font-size: 13px; color: var(--text-2); }
+      .mw-balken { height: 6px; margin: 8px 0 6px; border-radius: 3px; background: var(--flaeche-2); overflow: hidden; } .mw-balken i { display: block; height: 100%; width: 0; min-width: 6px; border-radius: 3px; background: var(--akzent); transition: width .3s; } .mw-balken.offen i { width: 30%; animation: mw-hin 1.4s ease-in-out infinite alternate; } @keyframes mw-hin { to { transform: translateX(233%); } } @media (prefers-reduced-motion: reduce) { .mw-balken i { transition: none; animation: none !important; } }
       .mw-lied { display: flex; align-items: center; gap: 10px; padding: 4px 12px; min-height: 52px; }
       .mu-liste .mw-lied > button { display: block; flex: 1; width: auto; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
       .mw-lied > label.haken { flex: 1; min-width: 0; margin: 0; min-height: 48px; cursor: pointer; } .mw-lied > label.haken > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -79,7 +82,14 @@
       .mw-mini { flex: none; width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: var(--flaeche-2); }`;
     document.head.appendChild(st);
   }
-  const meldung = (fl, t, art = "status") => { fl.querySelector(".mw-meldung")?.remove(); if (t) { fl.insertAdjacentHTML("afterbegin", `<p class="mu-info mw-meldung" role="${art}">${escH(t)}</p>`); fl.closest(".mu-flaeche")?.scrollTo(0, 0); } };
+  // Die Fußleiste, die gerade zu sehen ist; neu = notfalls eine anlegen (leere Vorschlagsliste)
+  const fuss = (fl, neu) => { let u = [...fl.querySelectorAll(".mw-unten")].find((x) => !x.hidden); if (!u && neu) { fl.insertAdjacentHTML("beforeend", `<div class="mw-unten mw-extra"></div>`); u = fl.lastElementChild; } return u; };
+  /* Meldungen stehen in der Fußleiste, wo auch der Knopf ist (C226). Oben eingesetzt waren sie nach dem Tippen unten nicht zu sehen,
+     und Hochscrollen riss die Stelle in der Liste weg. Nur Ansichten ohne Fußleiste melden weiter oben. */
+  const meldung = (fl, t, art = "status", unten = false) => {
+    fl.querySelectorAll(".mw-meldung").forEach((x) => x.remove()); if (!t) return; const u = fuss(fl, unten);
+    (u || fl).insertAdjacentHTML("afterbegin", `<p class="mu-info mw-meldung" role="${art}">${escH(t)}</p>`); if (!u) fl.firstElementChild.scrollIntoView({ block: "center" });
+  };
   const alle = () => { const pl = B().playlistNamen(); return Object.entries(B().lieder()).map(([id, l]) => ({ id, ...l, playlists: (pl[id] || []).join(", ") })); }, abspielbar = (l) => l.map((x) => B().alsTitel(x.id)).filter(Boolean);
   const anzeige = (x) => x.titel || ohneEndung(x.name);
 
@@ -203,22 +213,26 @@
   }
 
   /* ---------- Werkstatt: Liste ---------- */
-  const W = { art: "unfertig", text: "", wahl: new Set(), nach: "name", ab: false, meldung: "", abgeglichen: 0 };
+  const W = { art: "unfertig", text: "", wahl: new Set(), nach: "name", ab: false, meldung: null, abgeglichen: 0 };   // meldung: { text, art }, gezeigt beim nächsten Aufbau der Liste
   function doppelte(l) { const z = new Map(); for (const x of l) { const k = kern(x.titel || ausDateiname(x.name).titel) + "|" + kern(x.interpret || ausDateiname(x.name).interpret); if (k.length > 3) (z.get(k) || z.set(k, []).get(k)).push(x.id); } return new Set([...z.values()].filter((v) => v.length > 1).flat()); }
   const ARTEN = { unfertig: "Unfertig", vorschlag: "Vorschläge", alle: "Alle", doppelt: "Doppelt" };
   async function werkstatt(fl, nav, noch) {
+    if (LAUF) {   // zwischendurch weggegangen und zurück: Stand zeigen, danach die Liste
+      fl.innerHTML = `<p class="mu-info">Es werden noch Lieder gespeichert. Die Liste kommt danach.</p><div class="mw-unten"></div>`; const l = LAUF; l.zeigen(fl); l.ende.then(() => setTimeout(() => { if (noch()) nav.neu(); })); return;
+    }
     // Beim Öffnen einmal abgleichen, danach höchstens alle 10 Minuten
-    if (Date.now() - W.abgeglichen > 6e5) { const e = await einlesen(fl, noch); W.abgeglichen = Date.now(); if (!noch()) return; if (e.pech) W.meldung = `${e.pech} Lieder ließen sich nicht lesen. Beim nächsten Einlesen wird es erneut versucht.`; }
+    if (Date.now() - W.abgeglichen > 6e5) { const e = await einlesen(fl, noch); W.abgeglichen = Date.now(); if (!noch()) return; if (e.pech) W.meldung = { text: `${e.pech} Lieder ließen sich nicht lesen. Beim nächsten Einlesen wird es erneut versucht.`, art: "status" }; }
     const breit = matchMedia("(min-width: 900px)").matches, sp = ["stand", "name", "titel", "interpret", "album", "albuminterpret", "jahr", "track", "genre", "playlists", "kommentar", "bild", "text", "ordner"];
     const kopfname = (f) => ({ stand: "Stand", name: "Dateiname", ordner: "Pfad", playlists: "Playlists", text: "Liedtext" }[f] || B().NAMEN[f]);
     fl.innerHTML = `<div class="mw-reihe" role="group" aria-label="Auswahl der Lieder"></div><label>Filter<input type="search" value="${escH(W.text)}"></label><div data-erg style="margin-top:12px"></div>
       <div class="mw-unten"><span data-zahl></span><button type="button" class="mw-knopf" data-t="keine">Auswahl aufheben</button><button type="button" class="mw-knopf" data-t="aktionen">Aktionen</button><button type="button" class="mw-knopf mw-haupt" data-t="tags">Tags bearbeiten</button></div>
       <div class="mw-reihe"><button type="button" data-t="neu">Neu einlesen</button><button type="button" data-t="zurueck">Letzte Änderung zurücknehmen</button><button type="button" data-t="csv">Liste als CSV</button><button type="button" data-t="m3u">Liste als M3U</button></div>`;
     let gezeigt = [];
-    const zeig = () => {
+    const zeig = () => { if (LAUF) return; fl.querySelector(".mw-extra")?.remove(); bauen(); if (W.meldung) { meldung(fl, W.meldung.text, W.meldung.art, true); W.meldung = null; } };
+    const bauen = () => {
       const l = alle(), dopp = doppelte(l), v = B().vorschlaege(), offen = l.filter((x) => !x.nurLesen && B().fehlt(x).length), n = { unfertig: offen.length, vorschlag: v.length, alle: l.length, doppelt: dopp.size };
       fl.firstElementChild.innerHTML = Object.entries(ARTEN).map(([a, t]) => `<button type="button" data-art="${a}" aria-pressed="${W.art === a}">${t} (${n[a]})</button>`).join("");
-      const erg = fl.querySelector("[data-erg]"); fl.querySelector(".mw-unten").hidden = W.art === "vorschlag"; if (W.meldung) { meldung(fl, W.meldung); W.meldung = ""; }
+      const erg = fl.querySelector("[data-erg]"); fl.querySelector(".mw-unten").hidden = W.art === "vorschlag";
       if (W.art === "vorschlag") { fl.querySelector('[data-t="zurueck"]').disabled = !B().kannZurueck(); return vorschlagsliste(erg, v, fl, nav, zeig); }
       const w = glatt(W.text).split(/\s+/).filter(Boolean);
       gezeigt = (W.art === "alle" ? l : W.art === "doppelt" ? l.filter((x) => dopp.has(x.id)) : offen).filter((x) => { const h = glatt([x.name, x.ordner, x.playlists, ...FELDER.map((f) => x[f])].join(" ")); return w.every((y) => h.includes(y)); });
@@ -246,7 +260,7 @@
       if (d.t === "tags") nav.tiefer({ name: ids.length === 1 ? "Tags bearbeiten" : `${ids.length} Lieder bearbeiten`, bau: gesichert((f, n, no) => formular(f, n, ids, no)) });
       if (d.t === "aktionen") nav.tiefer({ name: `Aktionen (${ids.length})`, breit: true, bau: gesichert((f, n, no) => aktionen(f, n, ids, no)) });
       if (d.t === "neu") { W.abgeglichen = 0; nav.neu(); }
-      if (d.t === "zurueck") { if (!confirm("Die zuletzt gespeicherten Änderungen zurücknehmen?")) return; b.disabled = true; await ausfuehren(fl, (fort) => B().zuruecknehmen(fort), "zurückgenommen"); zeig(); }
+      if (d.t === "zurueck") { if (!confirm("Die zuletzt gespeicherten Änderungen zurücknehmen?")) return; b.disabled = true; W.meldung = await ausfuehren(fl, (fort, halt) => B().zuruecknehmen(fort, { halt }), "zurückgenommen", B().kannZurueck()); zeig(); }
       if (d.t === "csv" || d.t === "m3u") ausgabe(d.t, W.wahl.size ? gezeigt.filter((x) => W.wahl.has(x.id)) : gezeigt);
     };
     zeig();
@@ -256,12 +270,39 @@
     const t = art === "csv" ? "\uFEFF" + [["Dateiname", "Ordner", ...FELDER.map((f) => B().NAMEN[f]), "Cover", "Liedtext", "Playlists"], ...l.map((x) => [x.name, x.ordner, ...FELDER.map((f) => x[f]), x.bild ? "ja" : "nein", x.text ? "ja" : "nein", x.playlists])].map((r) => r.map(z).join(";")).join("\r\n") : "#EXTM3U\n" + l.map((x) => `#EXTINF:-1,${[x.interpret, anzeige(x)].filter(Boolean).join(" - ")}\n${x.ordner}/${x.name}`).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: art === "csv" ? "text/csv" : "audio/x-mpegurl" })); a.download = art === "csv" ? "Musikliste.csv" : "Musikliste.m3u8"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
   }
-  // Führt einen Speichervorgang aus und meldet ehrlich, was nicht ging
-  async function ausfuehren(fl, tat, wort = "gespeichert") {
-    fl.inert = true; meldung(fl, "Wird gespeichert … Bitte die App offen lassen."); const wach = navigator.wakeLock?.request("screen").catch(() => null);   // Bildschirm bleibt an
-    try { const e = await tat((n, g) => { const m = fl.querySelector(".mw-meldung"); if (m) m.textContent = `Wird gespeichert: ${n} von ${g}. Bitte die App offen lassen.`; });
-      const t = `${e.gut} ${e.gut === 1 ? "Lied" : "Lieder"} ${wort}.${e.schlecht.length ? " Nicht ganz geklappt: " + e.schlecht.slice(0, 5).map((s) => `${s.lied} (${s.grund})`).join("; ") + (e.schlecht.length > 5 ? ` und ${e.schlecht.length - 5} weitere` : "") : ""}`; meldung(fl, t, e.schlecht.length ? "alert" : "status"); return { ...e, text: t }; }
-    catch (e) { meldung(fl, e.message, "alert"); return null; } finally { fl.inert = false; wach?.then((s) => s?.release()); }
+  /* Führt einen Speichervorgang aus und meldet ehrlich, was nicht ging (C226). Der Stand steht in der Fußleiste, dort wo getippt wurde; alles andere ist gesperrt.
+     tat(fort, halt) wie bei RB_BESTAND.stapel; anzahl = Lieder (0: ohne Zähler). → { …Ergebnis, text, art }, auch wenn es ganz scheitert ({ fehler: true }) */
+  let LAUF = null;
+  const dauer = (s) => { const m = Math.round(s / 60); return s < 60 ? "noch unter 1 Minute" : m < 60 ? `noch etwa ${m} ${m === 1 ? "Minute" : "Minuten"}` : `noch etwa ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
+  // Alles außer der Fußleiste sperren: „inert“ lässt sich innen nicht wieder aufheben, deshalb die Nachbarn auf dem Weg nach oben
+  function sperren(fl, u) { const zu = []; for (let e = u; e !== fl && e.parentElement; e = e.parentElement) for (const x of e.parentElement.children) if (x !== e && !x.inert) { x.inert = true; zu.push(x); } return () => zu.forEach((x) => { x.inert = false; }); }
+  async function ausfuehren(fl, tat, wort = "gespeichert", anzahl = 1) {
+    if (LAUF) { const r = { fehler: true, gut: 0, schlecht: [], text: "Es werden noch andere Lieder gespeichert. Bitte warten Sie, bis das fertig ist.", art: "alert" }; meldung(fl, r.text, r.art, true); return r; }
+    const halt = { an: false }, seit = Date.now(); let s = null, offen = () => {}, el = null, wach = null, fertig;
+    const malen = () => {
+      if (!el) return; const g = anzahl, sek = (Date.now() - seit) / 1000, pause = Math.ceil(((s?.pauseBis || 0) - Date.now()) / 1000), setze = (x, t) => { if (x.textContent !== t) x.textContent = t; }, zeit = s && s.arbeit > 0 && s.n >= 3 && sek >= 5 ? sek / s.arbeit * (1 - s.arbeit) : 0;
+      setze(el.querySelector("[role=status]"), g ? `${s?.gut || 0} von ${g} ${wort}` : "Wird gespeichert …");
+      setze(el.querySelector("small"), [halt.an ? "Hält an, laufende Lieder werden noch fertig" : pause > 1 ? `OneDrive bittet um eine Pause, weiter in ${pause} Sekunden` : !s ? "Wird vorbereitet" : s.n >= g ? "Wird abgeschlossen" : zeit ? dauer(zeit) : "Läuft", s?.pech ? `${s.pech} nicht geklappt` : "", "Bitte die App offen lassen"].filter(Boolean).join(" · "));
+      const b = el.querySelector(".mw-balken"); b.classList.toggle("offen", !s?.n); if (s?.n) { b.firstChild.style.width = `${Math.round(s.arbeit * 100)}%`; b.setAttribute("aria-valuenow", Math.round(s.arbeit * 100)); }
+    };
+    const zeigen = (wo) => {
+      offen(); meldung(wo, ""); const u = fuss(wo, true); offen = sperren(wo, u); u.classList.add("laeuft");
+      u.insertAdjacentHTML("beforeend", `<div class="mw-lauf"><div><span role="status"></span>${anzahl > 1 ? `<button type="button" class="mw-knopf" data-halt disabled>Anhalten</button>` : ""}</div><div class="mw-balken offen" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100"><i></i></div><small></small></div>`); el = u.lastElementChild;
+      // Erst nach einem Augenblick bedienbar: Der Knopf liegt dort, wo eben „Übernehmen“ war, ein Doppeltipp hielte sonst gleich wieder an
+      const h = el.querySelector("[data-halt]"); if (h) { setTimeout(() => { h.disabled = halt.an; }, 700); h.addEventListener("click", (e) => { e.stopPropagation(); halt.an = true; h.disabled = true; h.textContent = "Hält an …"; malen(); halt.wecken?.(); }); if (halt.an) h.textContent = "Hält an …"; } malen();
+    };
+    const wachBleiben = () => { if (!document.hidden) wach = navigator.wakeLock?.request("screen").catch(() => null); };   // Bildschirm bleibt an, auch nach einem Wechsel der App
+    const warnen = (e) => { e.preventDefault(); e.returnValue = ""; };
+    LAUF = { zeigen, ende: new Promise((f) => { fertig = f; }) }; addEventListener("beforeunload", warnen); document.addEventListener("visibilitychange", wachBleiben); const uhr = setInterval(malen, 1000); let r;
+    try {
+      zeigen(fl); wachBleiben(); const e = await tat((n, g, mehr = {}) => { s = { n, gut: n, arbeit: g ? n / g : 0, ...mehr }; malen(); }, halt);
+      const x = e.schlecht, t = [`${e.gut} ${e.gut === 1 ? "Lied" : "Lieder"} ${wort}.`, e.rest ? `Angehalten, ${e.rest} ${e.rest === 1 ? "Lied steht" : "Lieder stehen"} noch aus.` : "", e.nichtFest ? `Bei ${e.nichtFest} davon fehlt noch der Vermerk (${e.grund}). Sie bleiben in der Liste; bitte später noch einmal ausführen.` : "", x.length ? "Nicht ganz geklappt: " + x.slice(0, 5).map((y) => `${y.lied} (${y.grund})`).join("; ") + (x.length > 5 ? ` und ${x.length - 5} weitere` : "") : ""].filter(Boolean).join(" ");
+      r = { ...e, text: t, art: x.length || e.nichtFest ? "alert" : "status" };
+    } catch (e) { r = { fehler: true, gut: 0, schlecht: [], text: e.message, art: "alert" }; }
+    clearInterval(uhr); removeEventListener("beforeunload", warnen); document.removeEventListener("visibilitychange", wachBleiben); wach?.then((w) => w?.release());
+    offen(); el?.parentElement?.classList.remove("laeuft"); el?.remove(); LAUF = null; fertig();
+    if (fl.isConnected) meldung(fl, r.text, r.art, true); else W.meldung = r;   // inzwischen weggegangen: beim nächsten Öffnen der Liste
+    return r;
   }
 
   /* ---------- Cover ---------- */
@@ -341,19 +382,27 @@
           if (eins && angefasst.has("titel") && !felder.titel.trim()) return meldung(fl, "Der Titel darf nicht leer sein.", "alert");
           plNeu(); const dazu = [...plWahl].filter(([n, w]) => w && plStand.get(n) !== true).map(([n]) => n), raus = [...plWahl].filter(([n, w]) => !w && plStand.get(n) !== false).map(([n]) => n), mitPl = dazu.length + raus.length > 0;
           const nurPl = mitPl && !angefasst.size && bild === undefined && !jeLied && !ordnerId && !umGewaehlt;   // dann bleibt die Musikdatei unberührt
-          const r = await ausfuehren(fl, async (fort) => {
-            const e = nurPl ? { gut: ids.length, schlecht: [] } : await B().stapel(liste, fort); if (!mitPl) return e;
-            try { await B().playlistsSetzen(ids, dazu, raus); return e; } catch (x) { return { gut: nurPl ? 0 : e.gut, schlecht: [...e.schlecht, { lied: "Playlists", grund: x.message }] }; }
-          }); if (r && noch()) { W.meldung = r.text; if (!r.schlecht.length) { ids.forEach((i) => W.wahl.delete(i)); nav.zurueck(); } }
+          const r = await ausfuehren(fl, async (fort, halt) => {
+            const e = nurPl ? { gut: ids.length, schlecht: [] } : await B().stapel(liste, fort, { halt }); if (!mitPl) return e;
+            try { await B().playlistsSetzen(e.rest ? e.fertig.map((i) => liste[i][0]) : ids, dazu, raus); return e; } catch (x) { return { gut: nurPl ? 0 : e.gut, schlecht: [...e.schlecht, { lied: "Playlists", grund: x.message }] }; }
+          }, "gespeichert", nurPl ? 0 : liste.length); if (noch() && !r.fehler && !r.schlecht.length && !r.rest && !r.nichtFest) { W.meldung = r; ids.forEach((i) => W.wahl.delete(i)); nav.zurueck(); }
         }
       } catch (f) { b.disabled = false; meldung(fl, f.message, "alert"); }
     };
   }
 
   /* ---------- Internet: MusicBrainz und Cover Art Archive ---------- */
+  const FRISTEN = { cover: 45e3 };   // üblich sind dort bis zu 15 Sekunden
   async function netzCover(rel) {
-    let c; try { c = await fetch(`https://coverartarchive.org/release/${rel}/front-500`, { credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw new Error("Cover Art Archive ist nicht erreichbar."); }
-    if (!c.ok) throw new Error(c.status === 404 ? "Dort gibt es kein Bild." : `Cover Art Archive antwortet nicht (${c.status}).`); return c.blob();
+    for (let v = 0; ; v++) {
+      const s = new AbortController(), uhr = setTimeout(() => s.abort(), FRISTEN.cover); let warten;
+      try {
+        const c = await fetch(`https://coverartarchive.org/release/${rel}/front-500`, { credentials: "omit", referrerPolicy: "no-referrer", signal: s.signal }); if (c.ok) return await c.blob();
+        if (![429, 503].includes(c.status) || v >= 2) throw Object.assign(new Error(c.status === 404 ? "Dort gibt es kein Bild." : `Cover Art Archive antwortet nicht (${c.status}).`), { klar: true });
+        const n = parseFloat(c.headers.get("retry-after")); warten = Math.min(30, n >= 0 ? n : 2 * 2 ** v) * 1000;
+      } catch (e) { throw e.klar ? e : new Error(s.signal.aborted ? "Cover Art Archive antwortet nicht." : "Cover Art Archive ist nicht erreichbar."); } finally { clearTimeout(uhr); }
+      await new Promise((f) => setTimeout(f, warten));
+    }
   }
   async function netz(box, titel, interpret, nehmen) {
     box.innerHTML = `<div class="mw-kasten"><h3>Suche bei MusicBrainz</h3><div class="mw-felder"><label>Titel<input type="text" data-q="t" value="${escH(titel)}"></label><label>Interpret<input type="text" data-q="i" value="${escH(interpret.replace(/ (?:feat|ft)\. .*/i, ""))}"></label></div><div class="mw-reihe"><button type="button" class="mw-haupt" data-los>Suchen</button></div><p class="mu-info">Nur Titel und Interpret werden an musicbrainz.org geschickt.</p><div data-treffer></div></div>`;
@@ -400,7 +449,7 @@
     };
     const zahl = () => { const n = vor.querySelectorAll("[data-nr]:checked").length; fl.querySelector("[data-zahl]").textContent = `${n} von ${l.length} Liedern werden geändert`; los.disabled = !n; };
     wahl.addEventListener("change", () => { opt.innerHTML = AKTIONEN[wahl.value][1]; rechnen(); }); opt.addEventListener("input", rechnen); vor.addEventListener("change", zahl);
-    los.addEventListener("click", async () => { const g = [...vor.querySelectorAll("[data-nr]:checked")].map((c) => plan[c.dataset.nr]).map(([x, a]) => [x.id, a]); const r = await ausfuehren(fl, (fort) => B().stapel(g, fort, { quelle: AKTIONEN[wahl.value][0] })); if (r && noch()) { W.meldung = r.text; if (!r.schlecht.length) { W.wahl.clear(); nav.zurueck(); } } });
+    los.addEventListener("click", async () => { const g = [...vor.querySelectorAll("[data-nr]:checked")].map((c) => plan[c.dataset.nr]).map(([x, a]) => [x.id, a]); const r = await ausfuehren(fl, (fort, halt) => B().stapel(g, fort, { quelle: AKTIONEN[wahl.value][0], halt }), "gespeichert", g.length); if (noch() && !r.fehler && !r.schlecht.length && !r.nichtFest) { W.meldung = r; if (r.rest) r.fertig.forEach((i) => W.wahl.delete(g[i][0])); else W.wahl.clear(); nav.zurueck(); } });
     opt.innerHTML = AKTIONEN[wahl.value][1]; rechnen();
   }
 
@@ -418,7 +467,7 @@
     });
     const zeile = (x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...x.u, ...(x.ohneZiel ? [["Hinweis", "", x.ohneZiel]] : []), ...(x.v.cover && !x.a.cover && !x.a.coverMb ? [["Cover", "", x.v.cover.datei ? `Bild „${x.v.cover.datei}“ nicht gefunden` : "Bild nicht gefunden"]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n, { bild: x.a.cover, an: !ohneHaken.has(vSchluessel(x.v)) });
     const gruppen = new Map(); z.forEach((x, n) => { const o = l[x.v.id].ordner; (gruppen.get(o) || gruppen.set(o, []).get(o)).push(n); });   // nach dem Ordner, in dem das Lied jetzt liegt
-    erg.innerHTML = `<p class="mu-info">${z.length} ${z.length === 1 ? "Lied" : "Lieder"} aus ${gruppen.size} ${gruppen.size === 1 ? "Ordner" : "Ordnern"}. Auf einen Ordner tippen zeigt die Lieder. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.${z.length > 30 ? " Viele Lieder am besten am Computer im WLAN übernehmen. Gespeichert wird in kleinen Schritten: Nach einem Abbruch einfach wieder „Übernehmen“ tippen." : ""}</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label>
+    erg.innerHTML = `<p class="mu-info">${z.length} ${z.length === 1 ? "Lied" : "Lieder"} aus ${gruppen.size} ${gruppen.size === 1 ? "Ordner" : "Ordnern"}. Auf einen Ordner tippen zeigt die Lieder. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.${z.length > 30 ? " Viele Lieder am besten am Computer im WLAN übernehmen. Sie können jederzeit anhalten. Danach oder nach einem Abbruch einfach wieder „Übernehmen“ tippen." : ""}</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label>
       ${[...gruppen].map(([o, nr], i) => `<div class="mw-gruppe"><input type="checkbox" data-gruppe="${i}" aria-label="Alle aus ${escH(o)}"><details ${z.length <= 30 ? "open" : ""}><summary>${escH(o.replaceAll("/", " › "))} (${nr.length})</summary><ul class="mu-liste">${nr.map((n) => zeile(z[n], n)).join("")}</ul></details></div>`).join("")}
       <div class="mw-unten"><span data-vzahl role="status"></span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
     kleineBilder(erg);
@@ -431,28 +480,20 @@
     erg.querySelector("[data-nein]").addEventListener("click", async () => { const g = gewaehlt(); if (!g.length || !confirm(`${g.length} Vorschläge verwerfen?`)) return; try { await B().vorschlagSetzen(g.map((x) => x.v), "verworfen"); neu(); } catch (e) { meldung(fl, e.message, "alert"); } });
     erg.querySelector("[data-ja]").addEventListener("click", async () => {
       const g = gewaehlt(); if (!g.length) return;
-      const r = await ausfuehren(fl, async (fort) => {
-        // In Schritten: Lieder, Bestand, Protokoll und Status sind nach je 10 Liedern festgehalten, ein Abbruch kostet höchstens den laufenden Schritt
-        const SCHRITT = 10; let gut = 0; const schlecht = [];
-        for (let k = 0; k < g.length; k += SCHRITT) {
-          const teil = g.slice(k, k + SCHRITT), liste = [], kaputt = [], pech = (x, grund) => kaputt.push({ id: x.v.id, lied: l[x.v.id].name, grund });
-          try {
-            for (const x of teil) {
-              if (x.ohneZiel && !x.u.length && !x.pl.length) { pech(x, x.ohneZiel); continue; }   // sonst gäbe es nichts zu tun: bleibt offen
-              try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover || x.a.coverMb ? { bild: await bildFertig(x.a.cover ? new Blob([(await B().bildAusOneDrive(x.a.cover)).daten]) : await netzCover(x.a.coverMb)) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
-            }
-            const s = await B().stapel(liste, (n) => fort(k + n, g.length), { quelle: "Vorschlag", dazu: gut > 0 }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = teil.filter((x) => !fehl.has(x.v.id));
-            gut += s.gut; schlecht.push(...s.schlecht, ...kaputt);
-            for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);
-            if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen");
-            schlecht.push(...fertig.filter((x) => x.ohneZiel).map((x) => ({ lied: l[x.v.id].name, grund: x.ohneZiel })));
-            if (s.abbruch) { schlecht.push(...g.slice(k + SCHRITT).map((x) => ({ lied: l[x.v.id].name, grund: "nicht mehr versucht" }))); break; }
-          } catch (e) { if (!gut) throw e; schlecht.push({ lied: "Ab hier abgebrochen", grund: e.message }); break; }
-        }
-        return { gut, schlecht };
-      }); if (r) { W.meldung = r.text; neu(); }
+      const r = await ausfuehren(fl, async (fort, halt) => {
+        const kaputt = [], name = (x) => l[x.v.id].name, schluessel = (x) => x.a.cover || x.a.coverMb;
+        // Gleiche Cover hintereinander: Jedes wird einmal geladen und muss nicht bis zum Ende aufgehoben werden
+        const hol = new Map(), platz = new Map(); g.forEach((x, i) => { const k = schluessel(x); if (k && !platz.has(k)) { platz.set(k, i); hol.set(k, async () => bildFertig(x.a.cover ? new Blob([(await B().bildAusOneDrive(x.a.cover)).daten]) : await netzCover(x.a.coverMb))); } });
+        const plan = g.map((x, i) => [platz.get(schluessel(x)) ?? i, i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , x]) => x).filter((x) => { const nichts = x.ohneZiel && !x.u.length && !x.pl.length; if (nichts) kaputt.push({ lied: name(x), grund: x.ohneZiel }); return !nichts; });   // sonst gäbe es nichts zu tun: bleibt offen
+        const s = await B().stapel(plan.map((x) => [x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(schluessel(x) ? { bild: hol.get(schluessel(x)) } : {}) }]), (n, _, mehr) => fort(n + kaputt.length, g.length, { ...mehr, pech: mehr.pech + kaputt.length }), { quelle: "Vorschlag", halt,
+          nachSchritt: async (nr) => {   // erst wenn Bestand und Protokoll stehen: Playlists, dann der Status
+            const x = nr.map((i) => plan[i]), pl = new Map(); for (const y of x) for (const n of y.pl) (pl.get(n) || pl.set(n, []).get(n)).push(y.v.id);
+            if (pl.size) await B().playlistsFuellen([...pl]); await B().vorschlagSetzen(x.map((y) => y.v), "übernommen");
+          } });
+        return { ...s, schlecht: [...s.schlecht, ...kaputt, ...s.fertig.map((i) => plan[i]).filter((x) => x.ohneZiel).map((x) => ({ lied: name(x), grund: x.ohneZiel }))] };
+      }, "gespeichert", g.length); if (fl.isConnected) { W.meldung = r; neu(); }
     });
   }
 
-  window.RB_WERKSTATT = { start, regeln: { ausDateiname, saeubern, feat, musterLesen, musterSchreiben, GROSS } };
+  window.RB_WERKSTATT = { start, speichert: () => !!LAUF, FRISTEN, regeln: { ausDateiname, saeubern, feat, musterLesen, musterSchreiben, GROSS } };
 })();

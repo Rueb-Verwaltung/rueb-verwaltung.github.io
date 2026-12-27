@@ -15,6 +15,7 @@
   const AUSNAHME = { "Cover & Remix": { frei: ["albuminterpret"] }, "Games & TV": { frei: ["albuminterpret"], zusatz: ["kommentar"] } };
   const NAMEN = { titel: "Titel", interpret: "Interpret", album: "Album", albuminterpret: "Album-Interpret", jahr: "Jahr", track: "Track", cd: "CD", genre: "Genre", komponist: "Komponist", kommentar: "Kommentar", liedtext: "Liedtext", bild: "Cover" };
   const privat = (n) => /privat/i.test(n || ""), istMp3 = (n) => /\.mp3$/i.test(n), istTon = (n) => /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(n);
+  const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const jetztIso = () => new Date().toISOString();
   const wer = () => { try { return (typeof person === "function" ? person() : "") || ""; } catch { return ""; } };
 
@@ -31,16 +32,42 @@
     })().finally(() => { holt = null; }));
   }
   const pause = (ms) => new Promise((f) => setTimeout(f, ms));
-  async function ruf(adresse, { method = "GET", body, kopf = {} } = {}) {
-    for (let versuch = 0; ; versuch++) {
+  /* Bitte um Pause (429, 503): gilt für alle Anfragen dieses Moduls zugleich, sonst fragte jedes Lied einzeln weiter.
+     Beim Speichern vieler Lieder wird bis zu 5 Minuten gewartet und danach weniger gleichzeitig gearbeitet, sonst höchstens 30 Sekunden. */
+  const FRISTEN = { antwort: 60e3, stille: 45e3, hochladen: 120e3, langsamstes: 40 };   // langsamstes = Byte je Millisekunde beim Hochladen
+  let pauseBis = 0, LAUF = null;   // LAUF: gesetzt, solange stapel() arbeitet
+  const frei = async () => { for (let ms; (ms = pauseBis - Date.now()) > 0;) await pause(Math.min(ms, 1000)); };
+  function bremsen(res, versuch) {
+    const s = parseFloat(res.headers.get("retry-after")), ms = s >= 0 ? s * 1000 : 1000 * 2 ** versuch; res.body?.cancel().catch(() => {});
+    if (ms > (LAUF ? 300e3 : 30e3)) throw Object.assign(new Error(`OneDrive nimmt gerade nichts an. Bitte in etwa ${Math.ceil(ms / 60e3)} Minuten noch einmal versuchen.`), { status: res.status, bremse: true });
+    pauseBis = Math.max(pauseBis, Date.now() + ms); LAUF?.langsamer();
+  }
+  const zuViel = (res) => res.status === 429 || res.status === 503;
+  const ohneNetz = () => Object.assign(new Error("Keine Verbindung"), { offline: true }), ohneAntwort = () => Object.assign(new Error("OneDrive antwortet nicht."), { frist: true });
+  async function ruf(adresse, { method = "GET", body, kopf = {}, frist = FRISTEN.antwort } = {}) {
+    for (let versuch = 0, erneuert = false; ;) {
+      await frei();
       const tok = method === "GET" ? await AUTH.token() : await schreibToken(); if (!tok) throw Object.assign(new Error("Bitte zuerst auf der Startseite anmelden."), { anmelden: true });
-      let res; try { res = await fetch(adresse, { method, body, cache: "no-store", headers: { Authorization: "Bearer " + tok, ...kopf } }); } catch { throw Object.assign(new Error("Keine Verbindung"), { offline: true }); }
-      if (res.status === 404) return null;
-      if (res.status === 401 && method !== "GET" && !versuch) { TOKEN = null; continue; }
-      if ((res.status === 429 || res.status === 503) && versuch < 4) { await pause(Math.min(30, +res.headers.get("retry-after") || 2 ** versuch) * 1000); continue; }
-      if (!res.ok) throw Object.assign(new Error(res.status === 412 ? "Die Datei wurde inzwischen woanders geändert." : res.status === 409 ? "Eine Datei mit diesem Namen gibt es dort schon." : `OneDrive-Fehler (${res.status})`), { status: res.status });
-      return res.status === 204 ? true : res.json();
+      const c = new AbortController(), uhr = setTimeout(() => c.abort(), frist);
+      try {
+        let res; try { res = await fetch(adresse, { method, body, cache: "no-store", signal: c.signal, headers: { Authorization: "Bearer " + tok, ...kopf } }); } catch { throw c.signal.aborted ? ohneAntwort() : ohneNetz(); }
+        if (res.status === 404) return null;
+        if (res.status === 401 && method !== "GET" && !erneuert) { erneuert = true; if (TOKEN?.access === tok) TOKEN = null; continue; }
+        if (zuViel(res) && versuch < 4) { bremsen(res, versuch++); continue; }
+        if (!res.ok) throw Object.assign(new Error(res.status === 412 ? "Die Datei wurde inzwischen woanders geändert." : res.status === 409 ? "Eine Datei mit diesem Namen gibt es dort schon." : `OneDrive-Fehler (${res.status})`), { status: res.status });
+        if (res.status === 204) return true;
+        try { return await res.json(); } catch (e) { throw c.signal.aborted ? ohneAntwort() : e instanceof SyntaxError ? e : ohneNetz(); }
+      } finally { clearTimeout(uhr); }
     }
+  }
+  // Nur für Lesezugriffe: ein kurzes Funkloch soll einen langen Lauf nicht beenden
+  const nochmal = async (f) => { try { return await f(); } catch (e) { if (!(e.offline || e.frist) || navigator.onLine === false) throw e; await pause(1500); return f(); } };
+  // Ganze Datei laden. Abgebrochen wird erst, wenn eine Weile gar nichts mehr kommt; eine langsame Leitung darf dauern
+  async function ganzeDatei(x, max) {
+    const c = new AbortController(); let uhr; const lebt = () => { clearTimeout(uhr); uhr = setTimeout(() => c.abort(), FRISTEN.stille); };
+    const netz = async (adresse, o) => { for (let v = 0; ; v++) { clearTimeout(uhr); await frei(); lebt(); const r = await fetch(adresse, o); if (!zuViel(r)) return r; if (v >= 4) throw new Error(`OneDrive-Fehler (${r.status})`); bremsen(r, v); } };
+    try { return new Uint8Array(await (await RB_LADEN.lesen(await RB_LADEN.datei(x, { signal: c.signal, netz }), { max, fort: lebt })).arrayBuffer()); }
+    catch (e) { throw c.signal.aborted ? ohneAntwort() : e instanceof TypeError ? ohneNetz() : e; } finally { clearTimeout(uhr); }
   }
   const weg = (pfad) => `${GRAPH}/root:/${(window.ORDNER ? ORDNER.pfad(pfad) : pfad).split("/").map(encodeURIComponent).join("/")}`;
   const item = (id) => `${GRAPH}/items/${encodeURIComponent(id)}`;
@@ -127,6 +154,7 @@
   let sucht = null, bilder = {};   // Ordner → Bilddateien, für „Cover aus dem Ordner“
   // Ordner durchgehen, nur neue und geänderte Lieder lesen. fort(fertig, gesamt)
   function abgleichen(fort = () => {}) {
+    if (LAUF) return Promise.resolve({ lieder: 0, gelesen: 0, pech: 0 });   // sonst schriebe der Abgleich einen halb alten Stand zurück
     return (sucht ||= (async () => {
       await laden(); const gefunden = []; bilder = {}; ordnerListe = [];
       const lauf = async (id, pfad) => {
@@ -152,27 +180,44 @@
   const gleich = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
   const ohneV1 = (t) => (t.length > 128 && t[t.length - 128] === 84 && t[t.length - 127] === 65 && t[t.length - 126] === 71 ? t.subarray(0, t.length - 128) : t);
   const dateiname = (s) => s.replace(/[\\/:*?"<>|]/g, (c) => ({ ":": " -", "/": "-", "\\": "-", "|": "-", '"': "'" }[c] || "")).replace(/\s+/g, " ").trim().replace(/\.+$/, "");
-  async function sichern(id, a) {
-    const m = await ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`); if (!m) throw new Error("Das Lied gibt es nicht mehr.");
+  /* Alte Cover für „Zurücknehmen“: Bei Hunderten Liedern wären sie im Arbeitsspeicher zu groß, deshalb liegen sie im Zwischenspeicher
+     des Browsers (jedes Bild einmal) und werden erst beim Zurücknehmen gelesen. Reste früherer Sitzungen verschwinden nach zwei Tagen. */
+  const ALTBILD = "musik-alt-"; let altName = "";
+  try { caches.keys().then((k) => k.forEach((n) => { if (n.startsWith(ALTBILD) && Date.now() - n.slice(ALTBILD.length) > 2 * 864e5) caches.delete(n); })).catch(() => {}); } catch {}
+  const altWeg = (n) => { if (n) try { caches.delete(n).catch(() => {}); } catch {} };
+  async function altesBild(d, name) {
+    let url = "", blob = null;
+    try { url = "/" + ALTBILD + [...new Uint8Array(await crypto.subtle.digest("SHA-1", d))].map((b) => b.toString(16).padStart(2, "0")).join(""); const c = await caches.open(name); if (!await c.match(url)) await c.put(url, new Response(new Blob([d]))); } catch { blob = new Blob([d]); }
+    return async () => { const r = blob || await caches.match(url, { cacheName: name }); if (!r) throw new Error("Das alte Cover liegt nicht mehr auf diesem Gerät. Es steht im OneDrive-Versionsverlauf."); return { daten: new Uint8Array(await r.arrayBuffer()) }; };
+  }
+  // alt = Stand aus dem laufenden Vorgang, platz(Byte) = wartet auf Arbeitsspeicher, altbild = Name des Zwischenspeichers ("" = nicht aufheben)
+  async function sichern(id, a, { alt = D.bestand.daten.lieder[id] || {}, platz, halt, altbild = "" } = {}) {
+    const m = await nochmal(() => ruf(`${item(id)}?$select=id,name,size,eTag,cTag,@microsoft.graph.downloadUrl`)); if (!m) throw new Error("Das Lied gibt es nicht mehr.");
     if (privat(m.name)) throw new Error("Private Dateien werden hier nicht geändert.");
-    const alt = D.bestand.daten.lieder[id] || {}, neu = { ...alt, name: m.name }, vorher = {}; let altBild;
+    const neu = { ...alt, name: m.name }, vorher = {}; let altBild;
     const felder = Object.fromEntries(Object.entries(a.felder || {}).map(([f, w]) => [f, String(w ?? "").replace(/\r\n?/g, "\n").trim()]));
     if (Object.keys(felder).length || a.bild !== undefined) {
       if (!istMp3(m.name)) throw new Error("Tags lassen sich nur bei MP3 ändern.");
-      const d = new Uint8Array(await (await RB_LADEN.lesen(await RB_LADEN.datei(m), { max: 240 * 1048576 })).arrayBuffer());
-      if (d.length !== m.size) throw new Error("Das Lied wurde nicht vollständig geladen. Es wurde nichts geändert.");
-      const war = RB_ID3.lesen(d); altBild = war?.bild ? { daten: war.bild.daten.slice() } : null;
-      for (const f in felder) { vorher[f] = war?.felder[f] || ""; if (vorher[f] === felder[f]) { delete felder[f]; delete vorher[f]; } }
-      if (Object.keys(felder).length || a.bild !== undefined) {
-        const n = RB_ID3.schreiben(d, { felder, bild: a.bild }), ist = RB_ID3.lesen(n);
-        const tonGleich = gleich(ohneV1(d.subarray(RB_ID3.tonAb(d))), ohneV1(n.subarray(RB_ID3.tonAb(n))));
-        if (!tonGleich || Object.entries(felder).some(([f, w]) => (ist?.felder[f] || "") !== w) || (a.bild && !ist?.bild)) throw new Error("Prüfung vor dem Speichern nicht bestanden. Es wurde nichts geändert.");
-        const r = await ruf(`${item(id)}/content`, { method: "PUT", body: new Blob([n]), kopf: { "Content-Type": "audio/mpeg", "If-Match": m.eTag } });
-        if (!r) throw new Error("Das Lied gibt es nicht mehr.");
-        if (r.size !== n.length) throw new Error("OneDrive hat eine andere Größe gemeldet. Bitte das Lied prüfen; die alte Fassung steht im Versionsverlauf.");
-        for (const f of [...RB_ID3.FELDER, "fehler"]) delete neu[f]; const { liedtext: lt, ...rest } = ist?.felder || {}; texte.delete(id); Object.assign(neu, rest, { bild: !!ist?.bild, text: !!lt, ctag: r.cTag, groesse: r.size });
-        if (a.bild !== undefined) { vorher.bild = altBild ? "Cover" : ""; window.RB_COVER?.vergessen?.(id); }
-      }
+      const zurueck = await platz?.(m.size);
+      try {
+        if (halt?.an) throw Object.assign(new Error("angehalten"), { angehalten: true });
+        let d = await nochmal(() => ganzeDatei(m, 240 * 1048576));
+        if (d.length !== m.size) throw new Error("Das Lied wurde nicht vollständig geladen. Es wurde nichts geändert.");
+        let war = RB_ID3.lesen(d);
+        for (const f in felder) { vorher[f] = war?.felder[f] || ""; if (vorher[f] === felder[f]) { delete felder[f]; delete vorher[f]; } }
+        if (Object.keys(felder).length || a.bild !== undefined) {
+          const hatte = !!war?.bild; if (a.bild !== undefined && altbild) altBild = hatte ? await altesBild(war.bild.daten, altbild) : null;
+          let n = RB_ID3.schreiben(d, { felder, bild: a.bild }), ist = RB_ID3.lesen(n);
+          const tonGleich = gleich(ohneV1(d.subarray(RB_ID3.tonAb(d))), ohneV1(n.subarray(RB_ID3.tonAb(n))));
+          if (!tonGleich || Object.entries(felder).some(([f, w]) => (ist?.felder[f] || "") !== w) || (a.bild && !ist?.bild)) throw new Error("Prüfung vor dem Speichern nicht bestanden. Es wurde nichts geändert.");
+          const laenge = n.length, bild = !!ist?.bild, { liedtext: lt, ...rest } = ist?.felder || {}, body = new Blob([n]); d = n = war = ist = null;   // Arbeitsspeicher vor dem langen Hochladen freigeben
+          const r = await ruf(`${item(id)}/content`, { method: "PUT", body, kopf: { "Content-Type": "audio/mpeg", "If-Match": m.eTag }, frist: FRISTEN.hochladen + laenge / FRISTEN.langsamstes });
+          if (!r) throw new Error("Das Lied gibt es nicht mehr.");
+          if (r.size !== laenge) throw new Error("OneDrive hat eine andere Größe gemeldet. Bitte das Lied prüfen; die alte Fassung steht im Versionsverlauf.");
+          for (const f of [...RB_ID3.FELDER, "fehler"]) delete neu[f]; texte.delete(id); Object.assign(neu, rest, { bild, text: !!lt, ctag: r.cTag, groesse: r.size });
+          if (a.bild !== undefined) { vorher.bild = hatte ? "Cover" : ""; window.RB_COVER?.vergessen?.(id); }
+        }
+      } finally { zurueck?.(); }
     }
     const patch = {}; let name = a.name ? dateiname(a.name.replace(/\.mp3$/i, "")) : ""; const endung = (/\.[a-z0-9]+$/i.exec(m.name) || [""])[0];
     if (name && name + endung !== m.name) { patch.name = name + endung; vorher.name = m.name; }
@@ -180,38 +225,112 @@
     let nachher = { ...felder }, warnung = "";
     if (Object.keys(patch).length) try {
       const r = await ruf(item(id), { method: "PATCH", body: JSON.stringify({ ...patch, "@microsoft.graph.conflictBehavior": "fail" }), kopf: { "Content-Type": "application/json" } });
+      if (!r) throw new Error("Das Lied gibt es nicht mehr.");
       neu.name = r.name; if (r.cTag) neu.ctag = r.cTag; if (patch.parentReference) neu.ordner = a.ordner; if (patch.name) nachher.name = r.name; if (patch.parentReference) nachher.ordner = a.ordner;
     } catch (e) { delete vorher.name; delete vorher.ordner; if (!Object.keys(vorher).length) throw e; warnung = `Tags gespeichert, aber nicht umbenannt oder verschoben: ${e.message}`; }
     D.bestand.daten.lieder[id] = neu; if (!Object.keys(vorher).length) return null;
-    return { id, zeit: jetztIso(), wer: wer(), lied: m.name, vorher, nachher, altBild: a.bild !== undefined ? altBild : undefined, altOrdner: vorher.ordner ? ordnerListe.find((o) => o.pfad === vorher.ordner)?.id : undefined, warnung };
+    return { id, zeit: jetztIso(), wer: wer(), lied: m.name, vorher, nachher, neu, altBild, altOrdner: vorher.ordner ? ordnerListe.find((o) => o.pfad === vorher.ordner)?.id : undefined, warnung };
   }
-  // Mehrere Lieder nacheinander; danach Bestand, Protokoll und Gedächtnis in einem Zug. Fehler bei einem Lied halten die anderen nicht auf.
-  let letzte = [];
+
+  /* ---------- Viele Lieder speichern (C226) ----------
+     Mehrere Lieder gleichzeitig, am Handy weniger; platz begrenzt die Summe der Dateien, die zugleich im Arbeitsspeicher liegen (ein größeres Lied läuft allein).
+     bild darf eine Funktion sein, die das Cover holt: Gleiche Funktion = gleiches Cover, wird einmal geladen, im Voraus und höchstens „bilder“ Stück auf Vorrat.
+     Ein Lied beginnt erst, wenn sein Cover da ist und kein früheres Lied derselben Datei oder desselben Zielnamens noch läuft. So hält ein hängendes Cover
+     nur seine Lieder auf, und bei gleichem Zielnamen gewinnt wie früher das erste.
+     Bestand, Protokoll und nachSchritt(nummern) folgen je 10 fertige Lieder, immer nacheinander, während die nächsten Lieder schon laufen.
+       fort(fertig, gesamt, { gut, pech, aktiv, arbeit (0 bis 1), pauseBis })
+       halt = { an } hält an: laufende Lieder werden fertig, der Rest bleibt, wie er ist. halt.wecken setzt der Stapel
+       → { gut, schlecht, abbruch, rest (nicht begonnen, weil angehalten), fertig (Nummern), nichtFest (geschrieben, aber nicht vermerkt), grund } */
+  const geraet = () => (matchMedia("(max-width: 899px), (pointer: coarse)").matches || navigator.deviceMemory < 4 ? { lieder: 2, platz: 40e6, bilder: 3 } : { lieder: 4, platz: 120e6, bilder: 6 });
+  const SCHRITT = 10, STAU = 30;   // STAU: so viele fertige Lieder dürfen höchstens auf das Vermerken warten
+  let letzte = [], nachtrag = [];   // nachtrag: geschrieben, aber wegen einer Störung noch nicht in Bestand und Protokoll; kommt mit dem nächsten Speichern
   const ohneText = (f) => ("liedtext" in f ? { ...f, liedtext: f.liedtext ? "Liedtext" : "" } : f);   // ins Protokoll nur, ob es einen gab; der alte Text steht im OneDrive-Versionsverlauf
-  async function stapel(liste, fort = () => {}, { quelle = "", ausgangRueck = false, dazu = false } = {}) {   // dazu: gehört zum vorigen Stapel, „Zurücknehmen“ gilt für beide
-    await ortKlar(); await laden(); const gut = [], schlecht = []; let n = 0, abbruch = false;
-    for (const [id, a] of liste) {
-      try { const p = await sichern(id, a); if (p) { gut.push(p); if (p.warnung) schlecht.push({ id, lied: p.lied, grund: p.warnung }); } }
-      catch (e) { schlecht.push({ id, lied: D.bestand.daten.lieder[id]?.name || id, grund: e.message }); if (e.offline || e.anmelden) { abbruch = true; schlecht.push(...liste.slice(n + 1).map(([i]) => ({ id: i, lied: D.bestand.daten.lieder[i]?.name || i, grund: "nicht mehr versucht" }))); break; } }
-      fort(++n, liste.length);
-    }
-    if (gut.length) {
-      letzte = ausgangRueck ? [] : dazu ? [...letzte, ...gut] : gut; const meine = Object.fromEntries(gut.map((p) => [p.id, D.bestand.daten.lieder[p.id]]));
-      await speichern("bestand", (d) => { Object.assign(d.lieder, meine); });
-      await speichern("protokoll", (d) => { d.eintraege.push(...gut.map(({ altBild, altOrdner, warnung, ...p }) => ({ ...p, vorher: ohneText(p.vorher), nachher: ohneText(p.nachher), ...(quelle ? { quelle } : {}) }))); d.eintraege = d.eintraege.slice(-5000); });
-      await gedaechtnis();
-    }
-    return { gut: gut.length, schlecht, abbruch };
+  const laedtDatei = (a) => a.bild !== undefined || Object.keys(a.felder || {}).length > 0;
+  // Nummern früherer Lieder, auf die ein Lied warten muss: dieselbe Datei, gleicher Zielname, oder das frühere macht den Namen erst frei
+  function wartetAuf(liste) {
+    const id_ = new Map(), quelle = new Map(), ziel = new Map(), l = D.bestand.daten.lieder;
+    return liste.map(([id, a], i) => {
+      const x = l[id] || { name: id, ordner: "" }, endung = (/\.[a-z0-9]+$/i.exec(x.name) || [""])[0], name = a.name ? dateiname(a.name.replace(/\.mp3$/i, "")) + endung : x.name, k = (o, n) => `${o}/${n}`.toLowerCase(), z = k(a.ordnerId ? a.ordner : x.ordner, name);
+      const vor = [id_.get(id), quelle.get(z), ziel.get(z)].filter((j) => j !== undefined); id_.set(id, i); quelle.set(k(x.ordner, x.name), i); ziel.set(z, i); return vor;
+    });
   }
-  // Letzten Speichervorgang zurücknehmen (solange die App offen ist; ältere Stände: OneDrive › Versionsverlauf)
-  function zuruecknehmen(fort) {
-    return stapel(letzte.map((p) => { const { name, ordner, bild, ...felder } = p.vorher; return [p.id, { felder, ...(p.altBild !== undefined ? { bild: p.altBild } : {}), ...(name ? { name } : {}), ...(ordner && p.altOrdner ? { ordner, ordnerId: p.altOrdner } : {}) }]; }), fort, { quelle: "zurückgenommen", ausgangRueck: true });
+  async function stapel(liste, fort = () => {}, { quelle = "", ausgangRueck = false, halt = {}, nachSchritt } = {}) {
+    if (LAUF) throw new Error("Es wird gerade schon gespeichert. Bitte warten, bis das fertig ist.");
+    let wecker = null, grenze = 1, glatt = 0; const wecken = () => { const w = wecker; wecker = null; w?.(); };
+    LAUF = { langsamer: () => { grenze = Math.max(1, grenze >> 1); glatt = 0; } };
+    try {
+      await sucht?.catch(() => {}); await ortKlar(); await laden();
+      const g = geraet(), gesamt = liste.length, vor = wartetAuf(liste), offen = liste.map((_, i) => i), erledigt = new Set(), stand = new Map(), gut = [], fertig = [], schlecht = [], liegen = [], name = altName, meinName = ausgangRueck ? "" : ALTBILD + Date.now();
+      const last = liste.map(([id, a]) => 0.3 + (laedtDatei(a) ? (D.bestand.daten.lieder[id]?.groesse || 5e6) / 1e6 : 0)), ganz = last.reduce((x, y) => x + y, 0);
+      let aktiv = 0, n = 0, getan = 0, stumm = 0, abbruch = false, grund = ""; grenze = g.lieder; halt.wecken = wecken;
+      const melden = () => fort(n, gesamt, { gut: fertig.length, pech: new Set(schlecht.map((x) => x.nr)).size, aktiv, arbeit: ganz ? getan / ganz : 1, pauseBis });
+      // Arbeitsspeicher der Reihe nach vergeben
+      let belegt = 0; const wartend = [], verteilen = () => { while (wartend.length && (!belegt || belegt + wartend[0][0] <= g.platz)) { const [b, ok] = wartend.shift(); belegt += b; ok(() => { belegt -= b; verteilen(); }); } };
+      const platz = (b) => new Promise((ok) => { wartend.push([b, ok]); verteilen(); });
+      // Cover im Voraus
+      const nochGebraucht = new Map(), vorrat = new Map(); let laedt = 0; for (const [, a] of liste) if (typeof a.bild === "function") nochGebraucht.set(a.bild, (nochGebraucht.get(a.bild) || 0) + 1);
+      const holBild = (f) => { const v = { da: false }; vorrat.set(f, v); laedt++; v.warten = Promise.resolve().then(f).then((w) => { v.wert = w; }, (e) => { v.fehler = e; }).then(() => { v.da = true; laedt--; wecken(); }); return v; };
+      const vorholen = () => { for (const i of offen) { if (vorrat.size >= g.bilder || laedt >= 3) return; const f = liste[i][1].bild; if (typeof f === "function" && !vorrat.has(f)) holBild(f); } };
+      // Vermerken: Bestand, Protokoll, dann Playlists und Status. Klappt es nicht, geht es später an derselben Stelle weiter
+      let schritt = { gut: nachtrag, nr: [], n: 0 }, paket = null, legtAb = null, pakete = 0;
+      for (const p of nachtrag) stand.set(p.id, p.neu); nachtrag = [];
+      const eintragen = async (p) => {
+        p.stufe ||= 0;
+        if (p.stufe < 1) { if (p.gut.length) { await speichern("bestand", (d) => { for (const x of p.gut) d.lieder[x.id] = stand.get(x.id); }); for (const [id, x] of stand) D.bestand.daten.lieder[id] = x; } p.stufe = 1; }
+        if (p.stufe < 2) { if (p.gut.length) await speichern("protokoll", (d) => { const da = new Set(d.eintraege.slice(-200).map((x) => x.id + x.zeit)); d.eintraege.push(...p.gut.filter((x) => !da.has(x.id + x.zeit)).map(({ altBild, altOrdner, warnung, neu, ...x }) => ({ ...x, vorher: ohneText(x.vorher), nachher: ohneText(x.nachher) }))); d.eintraege = d.eintraege.slice(-5000); }); p.stufe = 2; }
+        if (p.nr.length) await nachSchritt?.(p.nr);
+      };
+      const ablegen = (alles) => (legtAb ||= (async () => {
+        while (paket || schritt.n >= SCHRITT || (alles && (schritt.n || schritt.gut.length))) {
+          if (!paket) { paket = schritt; schritt = { gut: [], nr: [], n: 0 }; }
+          for (let v = 0; ; v++) try { await eintragen(paket); break; } catch (e) { if (v || e.anmelden || e.bremse) throw e; await pause(2000); }
+          paket = null; wecken(); if (++pakete % 10 === 0) await gedaechtnis();
+        }
+      })().catch((e) => { abbruch = true; grund = e.message; }).finally(() => { legtAb = null; wecken(); }));
+      const eins = async (i) => {
+        const [id, a] = liste[i]; let bild = a.bild;
+        try {
+          if (typeof bild === "function") { const v = vorrat.get(bild) || holBild(bild); await v.warten; const r = nochGebraucht.get(bild) - 1; nochGebraucht.set(bild, r); if (!r) vorrat.delete(bild); if (v.fehler) throw new Error("Cover: " + v.fehler.message); bild = v.wert; }
+          const p = await sichern(id, { ...a, bild }, { alt: stand.get(id), platz, halt, altbild: meinName });
+          if (p) { if (quelle) p.quelle = quelle; stand.set(id, p.neu); if (!ausgangRueck) { if (!gut.length) { letzte = []; altWeg(name); altName = meinName; } letzte.push(p); } gut.push(p); schritt.gut.push(p); if (p.warnung) schlecht.push({ nr: i, id, lied: p.lied, grund: p.warnung }); }
+          if (!p?.warnung) { fertig.push(i); schritt.nr.push(i); } schritt.n++; stumm = 0;
+          if (++glatt >= 10 && grenze < g.lieder) { grenze++; glatt = 0; }
+        } catch (e) {
+          if (e.angehalten) { liegen.push(i); return; }
+          schlecht.push({ nr: i, id, lied: D.bestand.daten.lieder[id]?.name || id, grund: e.message });
+          if (e.offline || e.anmelden || e.bremse || (e.frist && ++stumm >= 4)) { abbruch = true; grund ||= e.message; }   // einzelne Aussetzer halten die anderen nicht auf
+        }
+        n++; getan += last[i];
+      };
+      for (;;) {
+        if (!abbruch && !halt.an) {
+          vorholen(); const kann = (i) => { const f = liste[i][1].bild; return vor[i].every((j) => erledigt.has(j)) && (typeof f !== "function" || vorrat.get(f)?.da); };
+          while (aktiv < grenze && offen.length && schritt.n < STAU) {
+            let k = offen.findIndex(kann); if (k < 0) { if (aktiv || laedt) break; k = 0; }
+            const [i] = offen.splice(k, 1); aktiv++; eins(i).finally(() => { aktiv--; erledigt.add(i); if (schritt.n >= SCHRITT) ablegen(); wecken(); });
+          }
+        }
+        melden(); if (!aktiv && (abbruch || halt.an || !offen.length)) break;
+        await new Promise((f) => { wecker = f; });
+      }
+      while (legtAb) await legtAb; await ablegen(true); if (gut.length) await gedaechtnis();
+      nachtrag = [...(paket && !(paket.stufe >= 2) ? paket.gut : []), ...schritt.gut];
+      offen.push(...liegen); offen.sort((x, y) => x - y);
+      if (abbruch) schlecht.push(...offen.map((i) => ({ nr: i, id: liste[i][0], lied: D.bestand.daten.lieder[liste[i][0]]?.name || liste[i][0], grund: "nicht mehr versucht" })));
+      if (ausgangRueck) { const weg = new Set(fertig.map((i) => liste[i][0])); letzte = letzte.filter((p) => !weg.has(p.id)); if (!letzte.length) { altWeg(altName); altName = ""; } }
+      return { gut: gut.length, schlecht: schlecht.sort((x, y) => x.nr - y.nr), abbruch, rest: abbruch ? 0 : offen.length, fertig: fertig.sort((x, y) => x - y), nichtFest: (paket?.n || 0) + schritt.n, grund };
+    } finally { LAUF = null; }
+  }
+  // Letzten Speichervorgang ganz zurücknehmen (solange die App offen ist; ältere Stände: OneDrive › Versionsverlauf). Neueste zuerst, jedes Lied einmal auf seinen Stand davor
+  function zuruecknehmen(fort, { halt } = {}) {
+    const je = new Map(); for (const p of [...letzte].reverse()) { const x = je.get(p.id) || { vorher: {} }; Object.assign(x.vorher, p.vorher); if (p.altBild !== undefined) x.altBild = p.altBild; if (p.altOrdner) x.altOrdner = p.altOrdner; je.set(p.id, x); }
+    return stapel([...je].map(([id, p]) => { const { name, ordner, bild, ...felder } = p.vorher; return [id, { felder, ...(p.altBild !== undefined ? { bild: p.altBild } : {}), ...(name ? { name: name.replace(/\.[a-z0-9]+$/i, "") } : {}), ...(ordner && p.altOrdner ? { ordner, ordnerId: p.altOrdner } : {}) }]; }), fort, { quelle: "zurückgenommen", ausgangRueck: true, halt });
   }
 
   /* ---------- Lieblingslieder und Playlists ---------- */
   const liebling = (id) => D.sammlung?.daten.lieblinge.includes(id);
   const lieblingSetzen = (id, an) => speichern("sammlung", (d) => { d.lieblinge = d.lieblinge.filter((x) => x !== id); if (an) d.lieblinge.push(id); });
-  async function playlistNeu(name, ids = []) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await speichern("sammlung", (d) => { d.playlists.push({ id, name, lieder: ids, von: wer(), am: jetztIso() }); }); return id; }
+  async function playlistNeu(name, ids = []) { const id = neueId(); await speichern("sammlung", (d) => { d.playlists.push({ id, name, lieder: ids, von: wer(), am: jetztIso() }); }); return id; }
   // Aus der Liederauswahl: hinein und heraus in einem Speichervorgang, die Reihenfolge der übrigen bleibt
   async function playlistAendern(pid, dazu, raus) {
     let da = false; await speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid && !x.archiviert); da = !!p; if (p) p.lieder = [...p.lieder.filter((i) => !raus.includes(i)), ...dazu.filter((i) => !p.lieder.includes(i))]; });
@@ -224,11 +343,13 @@
   async function playlistsSetzen(ids, dazu = [], raus = []) {
     await speichern("sammlung", (d) => {
       const finde = (n) => d.playlists.find((p) => !p.archiviert && gleicherName(p.name, n));
-      for (const n of dazu) { let p = finde(n); if (!p) d.playlists.push(p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n.trim(), lieder: [], von: wer(), am: jetztIso() }); p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); }
+      for (const n of dazu) { let p = finde(n); if (!p) d.playlists.push(p = { id: neueId(), name: n.trim(), lieder: [], von: wer(), am: jetztIso() }); p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); }
       for (const n of raus) { const p = finde(n); if (p) p.lieder = p.lieder.filter((i) => !ids.includes(i)); }
     });
     if (Object.keys(D.bestand?.daten.lieder || {}).length) await gedaechtnis();
   }
+  // Nach dem Übernehmen: [Playlist-Name, Lieder] gesammelt in einem Speichervorgang. Den Überblick schreibt der Stapel am Ende
+  const playlistsFuellen = (paare) => speichern("sammlung", (d) => { for (const [n, ids] of paare) { let p = d.playlists.find((x) => !x.archiviert && gleicherName(x.name, n)); if (!p) d.playlists.push(p = { id: neueId(), name: n.trim(), lieder: [], von: wer(), am: jetztIso() }); p.lieder.push(...ids.filter((i) => !p.lieder.includes(i))); } });
   const playlistNamen = () => { const z = {}; for (const p of D.sammlung?.daten.playlists || []) if (!p.archiviert) for (const i of p.lieder) (z[i] ||= []).push(p.name); return z; };
   // Nicht löschen, nur ausblenden: Der Eintrag bleibt in der Datei
   const playlistWeg = (pid) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.archiviert = jetztIso(); });
@@ -240,7 +361,7 @@
     return (D.vorschlaege?.daten.vorschlaege || []).map((v, nr) => ({ ...v, nr, id: l[v.id] ? v.id : nachName.get(String(v.lied || "").toLowerCase()) })).filter((v) => (v.status || "offen") === "offen" && v.id);
   }
   const vorschlagSetzen = (liste, status) => speichern("vorschlaege", (d) => { for (const v of liste) { const x = d.vorschlaege[v.nr]; if (x && x.lied === v.lied && (x.status || "offen") === "offen") Object.assign(x, { status, entschieden: jetztIso(), durch: wer() }); } });
-  async function bildAusOneDrive(id) { const d = new Uint8Array(await (await RB_LADEN.lesen(await RB_LADEN.datei({ id }), { max: 15 * 1048576 })).arrayBuffer()); return { daten: d }; }
+  const bildAusOneDrive = async (id) => ({ daten: await ganzeDatei({ id }, 15 * 1048576) });
 
   /* ---------- Überblick für das KI-Gedächtnis ---------- */
   async function gedaechtnis() {
@@ -255,6 +376,6 @@
   function ergaenzen(x) { const l = D.bestand?.daten.lieder[x.id]; if (l && !x.audio?.title && l.titel) x.audio = { ...x.audio, title: l.titel, artist: l.interpret, album: l.album }; return x; }
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
-  window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, zusatzFehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
-    liebling, lieblingSetzen, playlistNeu, playlistAendern, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
+  window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, FRISTEN, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, zusatzFehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
+    liebling, lieblingSetzen, playlistNeu, playlistAendern, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistsFuellen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();

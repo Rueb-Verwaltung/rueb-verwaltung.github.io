@@ -13,7 +13,7 @@ Am Code wird weiter gearbeitet, während die App benutzt wird. Damit dabei keine
 | Neuere Datenversion | Findet eine ältere App eine Datei mit höherer `version`, speichert sie nicht (Hinweis: neu laden). |
 | Datenwächter (`nachholen.js`) | Letzte Prüfung vor jedem Schreiben: Fehlt ein Bereich, wird eine Liste (≥ 3) plötzlich leer, fehlen > 25 Einträge und mehr als die Hälfte oder schrumpft die Datei auf < ⅓, wird **nicht** gespeichert. Der Versuch bleibt auf dem Gerät (`rb.gestoppt`). Gewollte Sammellöschung nur über `DATENWAECHTER.erlauben(…)`. |
 | Offline | Eingaben ohne Netz werden auf dem Gerät gehalten und später zusammengeführt; vor dem Nachtragen eine Sicherung. |
-| Automatisches Update | Neue Version lädt erst, wenn kein Formular offen und kein Feld in Bearbeitung ist. |
+| Automatisches Update | Neue Version lädt erst, wenn kein Formular offen, kein Feld in Bearbeitung ist und keine Lieder gespeichert werden (C226). |
 
 ## Regeln beim Programmieren
 
