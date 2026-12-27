@@ -71,7 +71,16 @@ const { chromium, devices } = require('playwright');
   if (process.env.BILD) await p.screenshot({ path: process.env.BILD + '/c161-drei.png' });
   await p.uncheck('[data-teil="2"]'); await p.click('[data-anders="1"]'); await p.fill('[data-tf="1"]', 'Belege'); await p.waitForTimeout(200);
   pruef('Verschiedene Ordner stehen beim jeweiligen Namen', (await p.$$eval('#a-ziel [data-ziel]', (l) => l.map((x) => x.innerText))).map((x) => /Belege/.test(x)).join() === 'false,true' && !/weitere/.test(await ziel()), await ziel());
+  // Unter „Aufgabe daraus machen“ steht, was an der Aufgabe hängen wird, und folgt den Namen sofort
+  const haengt = () => p.innerText('#a-haengt');
+  await p.uncheck('#a-auf'); const ohneAufgabe = await p.isVisible('#a-haengt'); await p.check('#a-auf');
+  pruef('Hängt an: nur mit Aufgabe, E-Mail und angehakter Anhang', !ohneAufgabe && /^Hängt an: 2026-12-13 Rechnung Strom\.eml, .*\.pdf$/.test(await haengt()), await haengt());
+  await p.click('[data-tn="0"]'); await p.keyboard.press('Home'); await p.keyboard.type('Neu ');
+  pruef('Hängt an: folgt dem geänderten Namen sofort', /^Hängt an: Neu 2026-12-13 Rechnung Strom\.eml, /.test(await haengt()), await haengt());
+  if (process.env.BILD) { await p.locator('#a-haengt').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.BILD + '/c161-haengt.png' }); }
   await p.uncheck('[data-teil="0"]'); await p.uncheck('[data-teil="1"]');
+  pruef('Hängt an: ohne Ablage die eigene Kopie der E-Mail', (await haengt()) === 'Hängt an: 2026-12-13 Rechnung Strom.eml', await haengt());
+  await p.uncheck('#a-auf');
   pruef('Nur archivieren: keine Anzeige', !(await p.isVisible('#a-ziel')) && /^Archivieren$/i.test(await p.innerText('#a-ok')));
   pruef('Kein seitliches Überlaufen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   pruef('Keine JS-Fehler', !errs.length, errs);
