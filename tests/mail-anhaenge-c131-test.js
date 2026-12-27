@@ -27,7 +27,7 @@ const { chromium, devices } = require('playwright');
       else if (/\/attachments\/A\d/.test(pfad)) calls.push('GET ' + pfad);
       if (u.includes('mailFolders/inbox/messages')) return json({ value: inbox });
       if (u.includes('mailFolders/')) return json({ value: [] });
-      if (/\/createReply(All)?$/.test(pfad)) { entwurfNr++; return json({ id: 'E' + entwurfNr, subject: 'AW: Angebot Dach', internetMessageId: '<e@test>' }, 201); }
+      if (/\/createReply(All)?$/.test(pfad)) { entwurfNr++; return json({ id: 'E' + entwurfNr, subject: 'AW: Angebot Dach', internetMessageId: '<e@test>', body: { contentType: 'html', content: '<html><body><div id="divRplyFwdMsg">Von: Handwerker</div></body></html>' } }, 201); }
       if (/\/attachments\/createUploadSession$/.test(pfad)) return json({ uploadUrl: 'https://upload.test/sitzung' }, 201);
       if (/\/messages\/E\d\/attachments$/.test(pfad) && m === 'POST') return json({ id: 'neu' }, 201);
       if (/\/(send|reply|replyAll)$/.test(pfad)) return r.fulfill({ status: 202, body: '' });
@@ -73,6 +73,8 @@ const { chromium, devices } = require('playwright');
   const iA1 = calls.findIndex((c) => /POST \/messages\/E1\/attachments .*Angebot\.pdf.*QUJD/.test(c));
   const iA2 = calls.findIndex((c) => /POST \/messages\/E1\/attachments\/createUploadSession .*Plan gross\.pdf/.test(c));
   const iS = calls.findIndex((c) => /POST \/messages\/E1\/send/.test(c));
+  const iT = calls.findIndex((c) => /PATCH \/messages\/E1 .*"body"/.test(c));
+  pruef('Antworttext vor dem Senden eingesetzt (C228)', iT > iE && iT < iS, calls);
   pruef('Antwort-Entwurf angelegt, kleiner Anhang direkt, großer per Upload-Sitzung, dann gesendet', iE >= 0 && iA1 > iE && iA2 > iE && iS > Math.max(iA1, iA2), calls);
   pruef('Großer Anhang in Stücken ohne Anmelde-Kopf hochgeladen', uploads.length === 2 && uploads.every((x) => /auth=false/.test(x)) && /bytes 0-3276799\/5000000/.test(uploads[0]) && /bytes 3276800-4999999\/5000000/.test(uploads[1]), uploads);
   pruef('Nicht über das einfache „reply“ gesendet', !calls.some((c) => /\/M1\/reply /.test(c)));

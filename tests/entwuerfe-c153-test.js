@@ -45,7 +45,7 @@ const { chromium, devices } = require('playwright');
   await ctx.addInitScript(() => { localStorage.setItem('se.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('se.konto', JSON.stringify({ name: 'Peter', mail: 'p@x.test' })); localStorage.setItem('se.postOrdner', '"entwuerfe"'); });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-entwurf]'); await p.waitForTimeout(500);
-  const auf = async (id) => { await p.click(`[data-entwurf="${id}"]`); await p.waitForSelector('#e-text'); await p.waitForTimeout(500); };
+  const auf = async (id) => { await p.click(`[data-entwurf="${id}"]`); await p.waitForSelector('#e-text', { state: 'attached' }); await p.waitForTimeout(500); };   // formatierte Entwürfe zeigen zuerst das Original (C228)
   const sichtbar = () => p.$$eval('[data-entwurf]', (l) => l.filter((x) => x.offsetParent).map((x) => x.dataset.entwurf).join());
   const patches = () => calls.filter((c) => c.startsWith('PATCH'));
   pruef('Liste nennt die Anhänge, ohne eingebettete Bilder', /Schreiben\.txt/.test(await p.innerText('[data-entwurf="D1"]')) && !/logo/.test(await p.innerText('[data-entwurf="D1"]')));
