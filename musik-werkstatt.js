@@ -71,6 +71,7 @@
       .mw-tab th button { border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; padding: 10px 8px; white-space: nowrap; }
       .mw-tab td { padding: 6px 8px; border-top: 1px solid var(--linie); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mw-tab tr[data-id] { cursor: pointer; } .mw-tab th { text-align: left; position: sticky; top: 0; background: var(--flaeche-2); }
+      .mw-gruppe { position: relative; margin-bottom: 10px; } .mw-gruppe > input { position: absolute; left: 12px; top: 13px; z-index: 1; } .mw-gruppe summary { min-height: 48px; box-sizing: border-box; padding: 12px 14px 12px 46px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); cursor: pointer; overflow-wrap: anywhere; } .mw-gruppe details[open] summary { margin-bottom: 8px; }
       .mw-alt { color: var(--text-2); text-decoration: line-through; }
       .mw-bilder { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; } .mw-bilder button { flex: none; width: 92px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); padding: 4px; font-size: 13px; color: var(--text); overflow: hidden; }
       .mw-bilder img, .mw-bild { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; background: var(--flaeche-2); display: block; }
@@ -257,10 +258,10 @@
   }
   // Führt einen Speichervorgang aus und meldet ehrlich, was nicht ging
   async function ausfuehren(fl, tat, wort = "gespeichert") {
-    fl.inert = true; meldung(fl, "Wird gespeichert … Bitte die App offen lassen.");
+    fl.inert = true; meldung(fl, "Wird gespeichert … Bitte die App offen lassen."); const wach = navigator.wakeLock?.request("screen").catch(() => null);   // Bildschirm bleibt an
     try { const e = await tat((n, g) => { const m = fl.querySelector(".mw-meldung"); if (m) m.textContent = `Wird gespeichert: ${n} von ${g}. Bitte die App offen lassen.`; });
       const t = `${e.gut} ${e.gut === 1 ? "Lied" : "Lieder"} ${wort}.${e.schlecht.length ? " Nicht ganz geklappt: " + e.schlecht.slice(0, 5).map((s) => `${s.lied} (${s.grund})`).join("; ") + (e.schlecht.length > 5 ? ` und ${e.schlecht.length - 5} weitere` : "") : ""}`; meldung(fl, t, e.schlecht.length ? "alert" : "status"); return { ...e, text: t }; }
-    catch (e) { meldung(fl, e.message, "alert"); return null; } finally { fl.inert = false; }
+    catch (e) { meldung(fl, e.message, "alert"); return null; } finally { fl.inert = false; wach?.then((s) => s?.release()); }
   }
 
   /* ---------- Cover ---------- */
@@ -416,27 +417,39 @@
       return { v: x, a, u: unterschied({ ...l[x.id] }, a), ohneZiel: ziel && !o ? `Ordner „${ziel}“ nicht gefunden` : "", pl: (Array.isArray(x.playlists) ? x.playlists : []).filter((n) => typeof n === "string" && n.trim()) };
     });
     const zeile = (x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...x.u, ...(x.ohneZiel ? [["Hinweis", "", x.ohneZiel]] : []), ...(x.v.cover && !x.a.cover && !x.a.coverMb ? [["Cover", "", x.v.cover.datei ? `Bild „${x.v.cover.datei}“ nicht gefunden` : "Bild nicht gefunden"]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n, { bild: x.a.cover, an: !ohneHaken.has(vSchluessel(x.v)) });
-    erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label><ul class="mu-liste">${z.map(zeile).join("")}</ul>
+    const gruppen = new Map(); z.forEach((x, n) => { const o = l[x.v.id].ordner; (gruppen.get(o) || gruppen.set(o, []).get(o)).push(n); });   // nach dem Ordner, in dem das Lied jetzt liegt
+    erg.innerHTML = `<p class="mu-info">${z.length} ${z.length === 1 ? "Lied" : "Lieder"} aus ${gruppen.size} ${gruppen.size === 1 ? "Ordner" : "Ordnern"}. Auf einen Ordner tippen zeigt die Lieder. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.${z.length > 30 ? " Viele Lieder am besten am Computer im WLAN übernehmen. Gespeichert wird in kleinen Schritten: Nach einem Abbruch einfach wieder „Übernehmen“ tippen." : ""}</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label>
+      ${[...gruppen].map(([o, nr], i) => `<div class="mw-gruppe"><input type="checkbox" data-gruppe="${i}" aria-label="Alle aus ${escH(o)}"><details ${z.length <= 30 ? "open" : ""}><summary>${escH(o.replaceAll("/", " › "))} (${nr.length})</summary><ul class="mu-liste">${nr.map((n) => zeile(z[n], n)).join("")}</ul></details></div>`).join("")}
       <div class="mw-unten"><span data-vzahl role="status"></span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
     kleineBilder(erg);
-    const haken = [...erg.querySelectorAll("[data-nr]")], alleHaken = erg.querySelector("[data-valle]"), gewaehlt = () => haken.filter((c) => c.checked).map((c) => z[c.dataset.nr]);
-    const zahl = () => { const n = gewaehlt().length; alleHaken.checked = n === z.length; alleHaken.indeterminate = n > 0 && n < z.length; erg.querySelector("[data-vzahl]").textContent = `${n} von ${z.length} Vorschlägen ausgewählt`; erg.querySelectorAll("[data-ja], [data-nein]").forEach((b) => { b.disabled = !n; }); };
+    const haken = [...erg.querySelectorAll("[data-nr]")].sort((a, b) => a.dataset.nr - b.dataset.nr), gHaken = [...erg.querySelectorAll("[data-gruppe]")], inGruppe = (g) => [...g.parentElement.querySelectorAll("[data-nr]")], alleHaken = erg.querySelector("[data-valle]"), gewaehlt = () => haken.filter((c) => c.checked).map((c) => z[c.dataset.nr]);
+    const zahl = () => { const n = gewaehlt().length; alleHaken.checked = n === z.length; alleHaken.indeterminate = n > 0 && n < z.length; gHaken.forEach((g) => { const k = inGruppe(g), m = k.filter((c) => c.checked).length; g.checked = m === k.length; g.indeterminate = m > 0 && m < k.length; }); erg.querySelector("[data-vzahl]").textContent = `${n} von ${z.length} Vorschlägen ausgewählt`; erg.querySelectorAll("[data-ja], [data-nein]").forEach((b) => { b.disabled = !n; }); };
     const merken = (c) => ohneHaken[c.checked ? "delete" : "add"](vSchluessel(z[c.dataset.nr].v));
     alleHaken.addEventListener("change", () => { haken.forEach((c) => { c.checked = alleHaken.checked; merken(c); }); zahl(); });
+    gHaken.forEach((g) => g.addEventListener("change", () => { inGruppe(g).forEach((c) => { c.checked = g.checked; merken(c); }); zahl(); }));
     haken.forEach((c) => c.addEventListener("change", () => { merken(c); zahl(); })); zahl();
     erg.querySelector("[data-nein]").addEventListener("click", async () => { const g = gewaehlt(); if (!g.length || !confirm(`${g.length} Vorschläge verwerfen?`)) return; try { await B().vorschlagSetzen(g.map((x) => x.v), "verworfen"); neu(); } catch (e) { meldung(fl, e.message, "alert"); } });
     erg.querySelector("[data-ja]").addEventListener("click", async () => {
       const g = gewaehlt(); if (!g.length) return;
       const r = await ausfuehren(fl, async (fort) => {
-        const liste = [], kaputt = [], pech = (x, grund) => kaputt.push({ id: x.v.id, lied: l[x.v.id].name, grund });
-        for (const x of g) {
-          if (x.ohneZiel && !x.u.length && !x.pl.length) { pech(x, x.ohneZiel); continue; }   // sonst gäbe es nichts zu tun: bleibt offen
-          try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover || x.a.coverMb ? { bild: await bildFertig(x.a.cover ? new Blob([(await B().bildAusOneDrive(x.a.cover)).daten]) : await netzCover(x.a.coverMb)) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
+        // In Schritten: Lieder, Bestand, Protokoll und Status sind nach je 10 Liedern festgehalten, ein Abbruch kostet höchstens den laufenden Schritt
+        const SCHRITT = 10; let gut = 0; const schlecht = [];
+        for (let k = 0; k < g.length; k += SCHRITT) {
+          const teil = g.slice(k, k + SCHRITT), liste = [], kaputt = [], pech = (x, grund) => kaputt.push({ id: x.v.id, lied: l[x.v.id].name, grund });
+          try {
+            for (const x of teil) {
+              if (x.ohneZiel && !x.u.length && !x.pl.length) { pech(x, x.ohneZiel); continue; }   // sonst gäbe es nichts zu tun: bleibt offen
+              try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover || x.a.coverMb ? { bild: await bildFertig(x.a.cover ? new Blob([(await B().bildAusOneDrive(x.a.cover)).daten]) : await netzCover(x.a.coverMb)) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
+            }
+            const s = await B().stapel(liste, (n) => fort(k + n, g.length), { quelle: "Vorschlag", dazu: gut > 0 }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = teil.filter((x) => !fehl.has(x.v.id));
+            gut += s.gut; schlecht.push(...s.schlecht, ...kaputt);
+            for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);
+            if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen");
+            schlecht.push(...fertig.filter((x) => x.ohneZiel).map((x) => ({ lied: l[x.v.id].name, grund: x.ohneZiel })));
+            if (s.abbruch) { schlecht.push(...g.slice(k + SCHRITT).map((x) => ({ lied: l[x.v.id].name, grund: "nicht mehr versucht" }))); break; }
+          } catch (e) { if (!gut) throw e; schlecht.push({ lied: "Ab hier abgebrochen", grund: e.message }); break; }
         }
-        const s = await B().stapel(liste, fort, { quelle: "Vorschlag" }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = g.filter((x) => !fehl.has(x.v.id));
-        for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);
-        if (fertig.length) await B().vorschlagSetzen(fertig.map((x) => x.v), "übernommen");
-        return { gut: s.gut, schlecht: [...s.schlecht, ...kaputt, ...fertig.filter((x) => x.ohneZiel).map((x) => ({ lied: l[x.v.id].name, grund: x.ohneZiel }))] };
+        return { gut, schlecht };
       }); if (r) { W.meldung = r.text; neu(); }
     });
   }

@@ -178,13 +178,13 @@ Medien › Musik spielt die eigenen Lieder aus dem OneDrive (`Musik` und `To Do/
 
 Die App schreibt dazu `KI-Gedächtnis/Musik/Bestand.md` als lesbaren Überblick.
 
-**Regeln:** Fertig (grüner Haken) ist ein Lied mit Titel, Interpret, Cover, Kommentar, Album und Album-Interpret; fehlt davon etwas, steht es rot dabei. Jahr, Genre, Track und Komponist sind nur ein orangener Hinweis. In „Cover & Remix“ und „Games & TV“ ist der Album-Interpret nicht nötig, in „Games & TV“ ist auch der Kommentar nur ein Hinweis (`PFLICHT`, `ZUSATZ`, `AUSNAHME` in `musik-bestand.js`). Dateiname = Titel, Gäste als „ft.“ beim Interpreten, Kommentar „Original“ oder „Download“.
+**Regeln:** Fertig (grüner Haken) ist ein Lied mit Titel, Interpret, Cover, Kommentar, Album und Album-Interpret; fehlt davon etwas, steht es rot dabei. Jahr, Genre, Track und Komponist sind nur ein orangener Hinweis. Liegt ein Lied im Ordner oder in der Playlist „Cover & Remix“ oder „Games & TV“, ist der Album-Interpret nicht nötig, in „Games & TV“ ist auch der Kommentar nur ein Hinweis (`PFLICHT`, `ZUSATZ`, `AUSNAHME` in `musik-bestand.js`). Dateiname = Titel, Gäste als „ft.“ beim Interpreten, Kommentar „Original“ oder „Download“.
 
 **Vorschlag:** `{ id | lied, felder, playlists, name, cover, ziel, von, am, grund, status }`. `lied` ist der Dateiname, `playlists` sind Namen wie `["Sport"]`, `name` der neue Name ohne Endung, `cover` ist `{ datei }` (Bild im selben Ordner),
 `{ id }` oder `{ mb }` (Kennung einer Veröffentlichung bei MusicBrainz; die App lädt das Bild erst beim „Übernehmen“ vom Cover Art Archive), `status` ist `offen`, `übernommen` oder `verworfen`. Geschrieben wird erst nach „Übernehmen“ in der App.
 `ziel` ist freiwillig (C225): ein vorhandener Ordner mit vollem Pfad wie `Musik/Fertig/Alphabetisch/A-C`, unter `Musik` oder `To Do/Musik`. Die App legt keinen Ordner an: Gibt es ihn nicht, steht „Ordner … nicht gefunden“ in der Liste, das Lied bleibt liegen und die übrigen
 Änderungen gelten (gibt es keine, bleibt der Vorschlag offen). Liegt im Ziel schon eine Datei mit dem Namen, wird nichts überschrieben: Tags werden gespeichert, das Lied bleibt am alten Ort und der Vorschlag offen.
-Die Liste zeigt das vorgeschlagene Cover als kleines Bild. „Alle“ nimmt für einen Probelauf alle Haken auf einmal weg.
+Die Liste ist nach dem heutigen Ordner der Lieder gruppiert, jeder Ordner hat einen eigenen Haken. Gespeichert wird in Schritten von 10 Liedern samt Protokoll und Status, ein Abbruch kostet höchstens den laufenden Schritt. Sie zeigt das vorgeschlagene Cover als kleines Bild. „Alle“ nimmt für einen Probelauf alle Haken auf einmal weg.
 
 **Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
 Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.
