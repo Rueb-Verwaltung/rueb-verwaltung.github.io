@@ -347,6 +347,10 @@
   }
 
   /* ---------- Internet: MusicBrainz und Cover Art Archive ---------- */
+  async function netzCover(rel) {
+    let c; try { c = await fetch(`https://coverartarchive.org/release/${rel}/front-500`, { credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw new Error("Cover Art Archive ist nicht erreichbar."); }
+    if (!c.ok) throw new Error(c.status === 404 ? "Dort gibt es kein Bild." : `Cover Art Archive antwortet nicht (${c.status}).`); return c.blob();
+  }
   async function netz(box, titel, interpret, nehmen) {
     box.innerHTML = `<div class="mw-kasten"><h3>Suche bei MusicBrainz</h3><div class="mw-felder"><label>Titel<input type="text" data-q="t" value="${escH(titel)}"></label><label>Interpret<input type="text" data-q="i" value="${escH(interpret.replace(/ (?:feat|ft)\. .*/i, ""))}"></label></div><div class="mw-reihe"><button type="button" class="mw-haupt" data-los>Suchen</button></div><p class="mu-info">Nur Titel und Interpret werden an musicbrainz.org geschickt.</p><div data-treffer></div></div>`;
     const erg = box.querySelector("[data-treffer]"), wert = (q) => box.querySelector(`[data-q="${q}"]`).value.trim().replace(/["\\]/g, " ");
@@ -359,7 +363,7 @@
         erg.innerHTML = tr.length ? `<ul class="mu-liste">${tr.map((x, i) => `<li><button type="button" data-n="${i}"><span class="t">${escH(x.titel)}<small style="display:block">${escH([x.interpret, x.album, x.jahr].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")}</ul>` : `<p class="mu-info">Nichts gefunden. Schreibweise prüfen oder den Interpreten leer lassen.</p>`;
         erg.querySelectorAll("[data-n]").forEach((b) => b.addEventListener("click", async (ev) => {
           ev.stopPropagation(); const { rel, art, ...v } = tr[b.dataset.n]; nehmen(v, null); erg.innerHTML = `<p class="mu-info">Angaben übernommen. Cover wird gesucht …</p>`;
-          try { const c = rel && await fetch(`https://coverartarchive.org/release/${rel}/front-500`, { credentials: "omit", referrerPolicy: "no-referrer" }); if (!c?.ok) throw 0; nehmen({}, await bildFertig(await c.blob())); erg.innerHTML = `<p class="mu-info">Angaben und Cover übernommen. Bitte prüfen und speichern.</p>`; }
+          try { if (!rel) throw 0; nehmen({}, await bildFertig(await netzCover(rel))); erg.innerHTML = `<p class="mu-info">Angaben und Cover übernommen. Bitte prüfen und speichern.</p>`; }
           catch { erg.innerHTML = `<p class="mu-info">Angaben übernommen. Zu diesem Album gibt es dort kein Cover.</p>`; }
         }));
       } catch (f) { erg.innerHTML = `<p class="mu-info" role="alert">${escH(f instanceof TypeError ? "MusicBrainz ist nicht erreichbar." : f.message)}</p>`; }
@@ -379,7 +383,7 @@
     nummern: ["Tracks durchnummerieren", `<label>Beginnen mit<input type="text" inputmode="numeric" data-o="ab" value="1"></label>`, (x, o, i, n) => ({ felder: { track: `${(parseInt(o.ab, 10) || 1) + i}/${n + (parseInt(o.ab, 10) || 1) - 1}` } })],
     leeren: ["Feld leeren", `<label>Feld<select data-o="feld">${FELDER.filter((f) => f !== "titel").map((f) => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`).join("")}</select></label>`, (x, o) => ({ felder: { [o.feld]: "" } })],
   };
-  const unterschied = (x, a) => [...Object.entries(a.felder || {}).filter(([f, w]) => (x[f] || "") !== w).map(([f, w]) => [B().NAMEN[f], x[f] || "", w]), ...(a.name && B().dateiname(a.name) !== ohneEndung(x.name) ? [["Dateiname", ohneEndung(x.name), B().dateiname(a.name)]] : []), ...(a.ordner && a.ordner !== x.ordner ? [["Ordner", x.ordner, a.ordner]] : []), ...(a.cover ? [["Cover", x.bild ? "vorhanden" : "", "neu"]] : [])];
+  const unterschied = (x, a) => [...Object.entries(a.felder || {}).filter(([f, w]) => (x[f] || "") !== w).map(([f, w]) => [B().NAMEN[f], x[f] || "", w]), ...(a.name && B().dateiname(a.name) !== ohneEndung(x.name) ? [["Dateiname", ohneEndung(x.name), B().dateiname(a.name)]] : []), ...(a.ordner && a.ordner !== x.ordner ? [["Ordner", x.ordner, a.ordner]] : []), ...(a.cover || a.coverMb ? [["Cover", x.bild ? "vorhanden" : "", a.cover ? "neu" : "neu aus dem Internet (Cover Art Archive)"]] : [])];
   const zeileNeu = (x, u, nr, { bild = "", an = true } = {}) => `<li class="mw-lied"><input type="checkbox" data-nr="${nr}" ${an ? "checked" : ""} aria-label="${escH(x.name)} übernehmen">${bild ? `<img class="mw-mini" alt="" data-klein="${escH(bild)}">` : ""}<span class="t" style="flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 0">${escH(x.name)}<small>${u.map(([n, a, w]) => `${escH(n)}: ${a ? `<span class="mw-alt">${escH(a)}</span> → ` : ""}<b>${escH(w || "(leer)")}</b>`).join("<br>")}</small></span></li>`;
   function aktionen(fl, nav, ids, noch) {
     const l = nachIds(ids).filter((x) => !x.nurLesen);
@@ -400,15 +404,15 @@
   const ohneHaken = new Set(), vSchluessel = (v) => `${v.nr}|${v.lied || v.id}`;   // weggenommene Haken bleiben beim Neuaufbau der Liste weg, solange die App offen ist
   function vorschlagsliste(erg, v, fl, nav, neu) {
     if (!v.length) { erg.innerHTML = `<p class="mu-info">Keine offenen Vorschläge. Claude legt sie auf Wunsch an, zum Beispiel: „Schlag Tags für die unfertigen Lieder vor.“</p>`; return; }
-    // Cover: { id } oder { datei: "bild.jpg" } aus dem Ordner des Liedes. ziel: vorhandener Ordner, angelegt wird keiner
+    // Cover: { id }, { datei: "bild.jpg" } aus dem Ordner des Liedes oder { mb } = MusicBrainz-Veröffentlichung, geladen erst beim Übernehmen. ziel: vorhandener Ordner, angelegt wird keiner
     const l = B().lieder(), coverId = (x) => x.cover?.id || B().bilder(l[x.id].ordner).find((b) => b.name.toLowerCase() === String(x.cover?.datei || "").toLowerCase())?.id;
     const pfad = (p) => String(p || "").normalize("NFC").split("/").map((t) => t.trim()).filter(Boolean).join("/"), ordner = new Map(B().ordner().map((o) => [pfad(o.pfad).toLowerCase(), o]));
     const z = v.map((x) => {
       const ziel = pfad(x.ziel), o = ordner.get(ziel.toLowerCase());
-      const a = { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x), ...(o ? { ordnerId: o.id, ordner: o.pfad } : {}) };
+      const a = { felder: Object.fromEntries(Object.entries(x.felder || {}).filter(([f]) => FELDER.includes(f))), name: x.name, cover: coverId(x), ...(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x.cover?.mb) ? { coverMb: x.cover.mb } : {}), ...(o ? { ordnerId: o.id, ordner: o.pfad } : {}) };
       return { v: x, a, u: unterschied({ ...l[x.id] }, a), ohneZiel: ziel && !o ? `Ordner „${ziel}“ nicht gefunden` : "", pl: (Array.isArray(x.playlists) ? x.playlists : []).filter((n) => typeof n === "string" && n.trim()) };
     });
-    const zeile = (x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...x.u, ...(x.ohneZiel ? [["Hinweis", "", x.ohneZiel]] : []), ...(x.v.cover && !x.a.cover ? [["Cover", "", `Bild „${x.v.cover.datei}“ nicht gefunden`]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n, { bild: x.a.cover, an: !ohneHaken.has(vSchluessel(x.v)) });
+    const zeile = (x, n) => zeileNeu({ id: x.v.id, ...l[x.v.id] }, [...x.u, ...(x.ohneZiel ? [["Hinweis", "", x.ohneZiel]] : []), ...(x.v.cover && !x.a.cover && !x.a.coverMb ? [["Cover", "", x.v.cover.datei ? `Bild „${x.v.cover.datei}“ nicht gefunden` : "Bild nicht gefunden"]] : []), ...(x.pl.length ? [["Playlists", "", x.pl.join(", ")]] : []), ...(x.v.grund ? [["Hinweis", "", x.v.grund]] : [])], n, { bild: x.a.cover, an: !ohneHaken.has(vSchluessel(x.v)) });
     erg.innerHTML = `<p class="mu-info">Bitte prüfen. Geändert wird erst nach „Übernehmen“. Haken weg = bleibt offen.</p><label class="haken"><input type="checkbox" data-valle>Alle (${z.length})</label><ul class="mu-liste">${z.map(zeile).join("")}</ul>
       <div class="mw-unten"><span data-vzahl role="status"></span><button type="button" class="mw-knopf" data-nein>Verwerfen</button><button type="button" class="mw-knopf mw-haupt" data-ja>Übernehmen</button></div>`;
     kleineBilder(erg);
@@ -424,7 +428,7 @@
         const liste = [], kaputt = [], pech = (x, grund) => kaputt.push({ id: x.v.id, lied: l[x.v.id].name, grund });
         for (const x of g) {
           if (x.ohneZiel && !x.u.length && !x.pl.length) { pech(x, x.ohneZiel); continue; }   // sonst gäbe es nichts zu tun: bleibt offen
-          try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover ? { bild: await bildFertig(new Blob([(await B().bildAusOneDrive(x.a.cover)).daten])) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
+          try { liste.push([x.v.id, { felder: x.a.felder, ...(x.a.name ? { name: x.a.name } : {}), ...(x.a.ordnerId ? { ordnerId: x.a.ordnerId, ordner: x.a.ordner } : {}), ...(x.a.cover || x.a.coverMb ? { bild: await bildFertig(x.a.cover ? new Blob([(await B().bildAusOneDrive(x.a.cover)).daten]) : await netzCover(x.a.coverMb)) } : {}) }]); } catch (e) { pech(x, "Cover: " + e.message); }
         }
         const s = await B().stapel(liste, fort, { quelle: "Vorschlag" }), fehl = new Set([...s.schlecht, ...kaputt].map((y) => y.id)), fertig = g.filter((x) => !fehl.has(x.v.id));
         for (const n of new Set(fertig.flatMap((x) => x.pl))) await B().playlistsSetzen(fertig.filter((x) => x.pl.includes(n)).map((x) => x.v.id), [n]);

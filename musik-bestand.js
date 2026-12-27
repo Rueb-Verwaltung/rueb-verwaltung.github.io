@@ -230,7 +230,7 @@
   const playlistWeg = (pid) => speichern("sammlung", (d) => { const p = d.playlists.find((x) => x.id === pid); if (p) p.archiviert = jetztIso(); });
 
   /* ---------- Vorschläge von Claude ----------
-     { id | lied (Dateiname), felder: {…}, playlists: ["Sport"], name, cover: { datei } (Bild im selben Ordner) oder { id }, von, am, grund, status: "offen" | "übernommen" | "verworfen" } */
+     { id | lied (Dateiname), felder: {…}, playlists: ["Sport"], name, cover: { datei } (Bild im selben Ordner) oder { id } oder { mb }, von, am, grund, status: "offen" | "übernommen" | "verworfen" } */
   function vorschlaege() {
     const l = D.bestand?.daten.lieder || {}, nachName = new Map(Object.entries(l).map(([id, x]) => [x.name.toLowerCase(), id]));
     return (D.vorschlaege?.daten.vorschlaege || []).map((v, nr) => ({ ...v, nr, id: l[v.id] ? v.id : nachName.get(String(v.lied || "").toLowerCase()) })).filter((v) => (v.status || "offen") === "offen" && v.id);

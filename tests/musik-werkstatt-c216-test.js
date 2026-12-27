@@ -166,6 +166,16 @@ const hash = (b) => crypto.createHash('sha1').update(b).digest('hex'), U = (b) =
     pruef('Offene bleiben in der Liste', await p.locator('[data-nr]').count() === 3 && daten('vorschlaege').vorschlaege.length === n0 + 8, await text());
     await ctx.route('**/items/Z4', (r) => (r.request().method() === 'PATCH' ? r.abort() : r.fallback())); await klick('[data-ja]', 1800); await ctx.unroute('**/items/Z4'); t = await p.innerText('.mw-meldung');
     pruef('Verbindung bricht ab: nicht versuchte Lieder bleiben offen', stand(4) === 'offen' && stand(5) === 'offen' && t.includes('Beispiel Fuenf.mp3 (nicht mehr versucht)'), [t, V(5)]); }
+  // Cover aus dem Internet: { mb } wird erst beim Übernehmen geladen, ohne Bild bleibt der Vorschlag offen
+  { const roh = lied('', '', false), M = '11111111-2222-3333-4444-555555555555', F = M.replace('5555555', '6666666'); neu('Y1', 'Netz Eins.mp3', 'BE', roh); neu('Y2', 'Netz Zwei.mp3', 'BE', roh); neu('Y3', 'Netz Drei.mp3', 'BE', roh);
+    const vj = pfadZu(`${APP}/Musik/vorschlaege.json`), alt = JSON.parse(vj.inhalt); alt.vorschlaege.forEach((x) => { x.status = 'verworfen'; }); [M, F, '../boese'].forEach((mb, i) => alt.vorschlaege.push({ id: 'Y' + (i + 1), lied: D.get('Y' + (i + 1)).name, felder: { titel: 'Netz ' + i }, cover: { mb }, status: 'offen' })); vj.inhalt = Buffer.from(JSON.stringify(alt)); vj.v = ++z;
+    await ctx.route(new RegExp(F), (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } })); fremd.length = 0;
+    await p.goto('http://localhost:8780/?netz#musik'); await p.waitForTimeout(900); await klick('[data-w="werkstatt"]', 1500); await klick('[data-art="vorschlag"]', 600); const t = await text();
+    pruef('Cover aus dem Internet angekündigt, vor dem Übernehmen nichts geladen', t.includes('neu aus dem Internet (Cover Art Archive)') && t.includes('Bild nicht gefunden') && fremd.length === 0, [t, fremd]); await klick('[data-ja]', 2500);
+    const st = (i) => daten('vorschlaege').vorschlaege.find((x) => x.id === i).status, tg = (i) => ID3.lesen(U(D.get(i).inhalt)), m = await p.innerText('.mw-meldung');
+    pruef('Cover aus dem Internet geschrieben', st('Y1') === 'übernommen' && tg('Y1').felder.titel === 'Netz 0' && hash(tg('Y1').bild.daten) === hash(jpg) && fremd.join() === `https://coverartarchive.org/release/${M}/front-500`, [st('Y1'), fremd]);
+    pruef('Kein Bild im Internet: Lied unverändert, Vorschlag offen, Meldung', st('Y2') === 'offen' && !tg('Y2')?.felder.titel && m.includes('Dort gibt es kein Bild'), [st('Y2'), m]);
+    pruef('Ungültige Kennung wird nie abgerufen', st('Y3') === 'übernommen' && !tg('Y3').bild && !fremd.some((u) => u.includes('boese')), fremd); }
   pruef('PRIVAT nie abgerufen oder geschrieben', !geholt.includes('L4') && !schreib.some((s) => s[1].includes('L4'))); pruef('Nichts gelöscht', !schreib.some((s) => s[0] === 'DELETE')); pruef('Keine Fehler', errs.length === 0, errs);
   await b.close(); console.log(ok ? 'MUSIK-WERKSTATT: BESTANDEN' : 'MUSIK-WERKSTATT: FEHLER'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('ABBRUCH', e.message.slice(0, 800)); process.exit(1); });
