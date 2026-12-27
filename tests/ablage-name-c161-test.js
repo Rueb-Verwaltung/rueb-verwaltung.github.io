@@ -46,6 +46,7 @@ const { chromium, devices } = require('playwright');
         setTimeout(() => { const r = [[{ transcript: window.__sag || '' }]]; r[0].isFinal = true; this.onresult && this.onresult({ results: r }); this.onend && this.onend(); }, 600); }
       abort() {} stop() {} };
     for (const n of ['webkitSpeechRecognition', 'SpeechRecognition']) Object.defineProperty(window, n, { configurable: true, writable: true, value: SRmock }); });
+  const eingang = []; ctx.on('request', (r) => { if (r.method() === 'PUT' && /Kalender App\/Eingang\//.test(decodeURIComponent(r.url()))) eingang.push(JSON.parse(r.postData())); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForTimeout(2500);
   const ziel = () => p.innerText('#a-ziel'), namen = () => p.$$eval('#a-ziel [data-ziel] b', (l) => l.map((x) => x.textContent));
@@ -82,7 +83,13 @@ const { chromium, devices } = require('playwright');
   pruef('Hängt an: ohne Ablage die eigene Kopie der E-Mail', (await haengt()) === 'Hängt an: 2026-12-13 Rechnung Strom.eml', await haengt());
   await p.uncheck('#a-auf');
   pruef('Nur archivieren: keine Anzeige', !(await p.isVisible('#a-ziel')) && /^Archivieren$/i.test(await p.innerText('#a-ok')));
+  // Aufgabe mit Name und eigener Notiz: eigener Text oben, Herkunft der E-Mail darunter
+  await p.check('#a-auf'); await p.fill('#a-titel', 'Strom prüfen'); await p.fill('#a-notiz', 'Zählerstand vergleichen\nZweite Zeile');
+  if (process.env.BILD) { await p.locator('#a-notiz').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.BILD + '/c161-notiz.png' }); }
   pruef('Kein seitliches Überlaufen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.click('#a-ok'); await p.waitForTimeout(1500);
+  const auf = eingang.at(-1)?.eintraege?.[0];
+  pruef('Name und Notiz kommen getrennt in der Aufgabe an, die E-Mail hängt an', auf?.titel === 'Strom prüfen' && /^Zählerstand vergleichen\nZweite Zeile\n\nE-Mail von Stadtwerke vom /.test(auf.notiz) && auf.bezug?.art === 'mail', auf);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'C161: BESTANDEN' : 'C161: FEHLER'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
