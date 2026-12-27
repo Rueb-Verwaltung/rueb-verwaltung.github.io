@@ -30,9 +30,11 @@
     for (var pfad in fern) { if (eigene[pfad] !== fern[pfad]) return true; n++; }
     return false;
   }
+  // Hängt ein Schritt (Funkloch, Service Worker auf dem Handy), geht es nach ms trotzdem weiter
+  function hoechstens(ms, p, sonst) { return Promise.race([p, new Promise(function (f) { setTimeout(function () { f(sonst); }, ms); })]); }
   function serverVersionen() {
-    return fetch(seite + "?pruefen=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; })
-      .then(function (t) { return t ? versionen(new DOMParser().parseFromString(t, "text/html")) : null; }).catch(function () { return null; });
+    return hoechstens(10000, fetch(seite + "?pruefen=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) { return t ? versionen(new DOMParser().parseFromString(t, "text/html")) : null; }).catch(function () { return null; }), null);
   }
   function musikDa() { return !!(window.RB_MUSIK && window.RB_MUSIK.stand().i >= 0); }
   function leiste() {
@@ -50,11 +52,10 @@
   function aktualisieren() {
     var weiter = function () { location.reload(); };   // Playlist, Titel und Stelle merkt sich musik.js beim Verlassen der Seite
     if (!("serviceWorker" in navigator)) return weiter();
-    navigator.serviceWorker.getRegistrations().then(function (regs) {
+    hoechstens(6000, navigator.serviceWorker.getRegistrations().then(function (regs) {
       return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
     }).then(function () { return caches && caches.keys ? caches.keys() : []; })
-      .then(function (k) { return Promise.all(k.filter(function (x) { return x !== "scan-geteilt"; }).map(function (x) { return caches.delete(x); })); })
-      .then(weiter, weiter);
+      .then(function (k) { return Promise.all(k.filter(function (x) { return x !== "scan-geteilt"; }).map(function (x) { return caches.delete(x); })); })).then(weiter, weiter);
   }
   // „Ruhig“: kein Blatt offen, kein Eingabefeld aktiv – dann stört ein Neuladen nichts
   function ruhig() {
@@ -79,8 +80,11 @@
   pruefen();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) pruefen(); });
   setInterval(function () { if (!document.hidden) pruefen(); }, 10 * 60 * 1000);
+  var ergebnis = "";
   /* Neu laden per Knopf mit Rückmeldung (C143): vorher Verbindung prüfen, danach Version mit dem Server vergleichen */
   function meldung(text, gut) {
+    ergebnis = text + " Geprüft um " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr.";
+    var i = document.getElementById("m-update-info"); if (i) i.textContent = ergebnis;   // bleibt unter dem Knopf stehen
     var alt = document.getElementById("rb-neu-meldung"); if (alt) alt.remove();
     var d = document.createElement("div");
     d.id = "rb-neu-meldung"; d.setAttribute("role", "status"); d.textContent = (gut ? "✓ " : "") + text;
@@ -107,7 +111,7 @@
       else meldung(vorher === JSON.stringify(eigene) ? "Neu geladen. Sie haben die neueste Version." : "Hat geklappt: Neue Version geladen.", true);
     });
   })();
-  window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren, manuell: manuell };
+  window.RB_UPDATE = { pruefen: pruefen, aktualisieren: aktualisieren, manuell: manuell, ergebnis: function () { return ergebnis; } };
 
   /* ---------- 4. Tastatur: untere Leiste rückt mit hoch (C122) ----------
      iPhone und Android verkleinern beim Tippen nur den sichtbaren Ausschnitt; eine fest unten sitzende Leiste läge

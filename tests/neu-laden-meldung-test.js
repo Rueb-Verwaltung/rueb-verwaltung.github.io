@@ -22,6 +22,12 @@ const { chromium } = require('playwright');
   pruefung = 'weg'; t = await klick(); pruef('Ohne Verbindung: nicht neu geladen, Knopf wieder frei', t.includes('keine Verbindung') && await p.isEnabled('#m-update'), t);
   pruefung = 'neu'; t = await klick(); pruef('Alte Version kommt zurück: ehrlicher Hinweis', t.includes('noch nicht angekommen'), t);
   seite = 'neu'; t = await klick(); pruef('Neue Version: „Hat geklappt“', t.includes('Hat geklappt'), t);
+  pruef('Ergebnis bleibt unter dem Knopf stehen', /Geprüft um \d\d:\d\d Uhr/.test(await p.innerText('#m-update-info')), await p.innerText('#m-update-info'));
+  // Hängende Schritte: früher blieb es bei „Wird geladen …“, ohne Meldung
+  pruefung = seite = 'echt'; await p.goto('http://localhost:8780/sw.js'); await los(); await p.evaluate(() => { window.fetch = () => new Promise(() => {}); }); await p.click('#m-update');
+  pruef('Prüfung hängt: nach höchstens 10 Sekunden Meldung, Knopf wieder frei', await p.waitForSelector('#rb-neu-meldung', { timeout: 13000 }).then(() => p.isEnabled('#m-update'), () => false));
+  await p.goto('http://localhost:8780/sw.js'); await los(); await p.evaluate(() => { ServiceWorkerContainer.prototype.getRegistrations = () => new Promise(() => {}); }); await p.click('#m-update');
+  pruef('Aufräumen hängt: lädt trotzdem neu und meldet es', await p.waitForSelector('#rb-neu-meldung', { timeout: 12000 }).then(() => p.innerText('#rb-neu-meldung').then((x) => x.includes('neueste Version')), () => false));
   pruef('Keine Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'NEU LADEN: BESTANDEN' : 'NEU LADEN: FEHLER'); process.exit(ok ? 0 : 1);
 })();

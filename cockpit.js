@@ -587,7 +587,7 @@ function mehrRender() {
       <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
     <div class="mehr-karte"><h2>App-Version</h2><p>Updates kommen automatisch. Hier laden Sie die neueste Version sofort. Ihre Daten bleiben erhalten.</p>
-      <div class="mehr-knoepfe"><button type="button" id="m-update">Neueste Version laden</button></div></div>
+      <div class="mehr-knoepfe"><button type="button" id="m-update">Neueste Version laden</button></div><p id="m-update-info" role="status" style="margin:10px 0 0">${esc(window.RB_UPDATE?.ergebnis?.() || "")}</p></div>
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
