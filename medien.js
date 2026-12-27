@@ -1,5 +1,6 @@
 /* Medien (C118): Fotos, Videos und Musik aus OneDrive oder vom Gerät öffnen.
-   Zwei Teile: die Ansicht „Medien“ (#medien) und ein gemeinsamer Betrachter für alle Module:
+   Aufbau wie im Kalender (C229): unten die Leiste Erinnerungen (erinnerungen.js), Musik (musik.js), Dateien (hier, #dateien).
+   „#medien“ ist der Einstieg und öffnet den ersten Bereich. Dazu ein gemeinsamer Betrachter für alle Module:
      RB_MEDIEN.zeigen(liste, i, { mehr })   Fotos/Videos groß, blättern, weiterschauen
      RB_MEDIEN.abspielen(liste, i)          beliebige Mischung; Ton geht an den Musikplayer (musik.js)
    Dazu gilt für Musik und Videos gemeinsam: Es spielt immer nur einer, und geht ein Mikrofon an, pausiert er (C202).
@@ -16,7 +17,12 @@
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
   // Einstiege: gezeigt wird nur, was es gibt; je Zeile gilt der erste gefundene Ort
   const QUELLEN = [["Videos", ["Videos"]], ["Filme", ["Filme"]], ["Serien", ["Serien"]]];
-  const BEREICHE = [["#erinnerungen", "Erinnerungen", "Fotos und Videos der Familie"], ["#musik", "Musik", "CDs und eigene Produktionen"]];   // eigene Ansichten, Einstieg über „Medien“ (C182)
+  // Bereiche der Leiste unten (C229): Adresse, Name, Symbol, Öffner
+  const BEREICHE = [
+    ["#erinnerungen", "Erinnerungen", "M4 5.5h16v13H4zM4 15.5l4.5-4.500 4 4 2.500-2.500 5 5M15.500 9h.01", () => window.RB_ERI?.oeffnen()],
+    ["#musik", "Musik", "M9 17.500V6l10-2v11.500M9 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z", () => window.RB_MUSIK?.oeffnen()],
+    ["#dateien", "Dateien", "M3.500 6.500h6l2 2.500h9v10h-17z", () => oeffnen()],
+  ];
   const SEITEN = 10;
   const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -135,14 +141,14 @@
   /* ---------- Zurück-Geste und Zurück-Taste in Ordneransichten (Medien, Musik, Erinnerungen) ----------
      Jede Ordnerebene ist ein Eintrag im Verlauf. Zurück (Wischen vom Rand auf iPhone und Android, Taste, ←)
      geht eine Ebene höher und schließt zuletzt die Ansicht. ansicht: { tiefe(), auf(n), zu() } */
-  const ANSICHTEN = ["#medien", "#musik", "#erinnerungen", "#chat"], gestapelt = [];   // offene Ansichten, unterste zuerst
+  const ANSICHTEN = ["#dateien", "#musik", "#erinnerungen", "#chat"], gestapelt = [], wege = new Map();   // offene Ansichten, unterste zuerst
   function verlauf(hash, ansicht) {
-    let geschoben = !history.state?.rbEbene, wartet = 0;   // false: direkt mit dieser Adresse gestartet
+    let geschoben = !history.state?.rbEbene, wartet = 0, danach = null;   // false: direkt mit dieser Adresse gestartet
     if (location.hash !== hash) { history.pushState(null, "", hash); geschoben = true; }
     gestapelt.push(hash);
-    const ende = () => { gestapelt.splice(gestapelt.indexOf(hash), 1); removeEventListener("popstate", zurueckGekommen); ansicht.zu(); };
+    const ende = () => { gestapelt.splice(gestapelt.indexOf(hash), 1); wege.delete(hash); removeEventListener("popstate", zurueckGekommen); ansicht.zu(); };
     function zurueckGekommen() {
-      wartet = 0;
+      wartet = 0; if (danach) { const f = danach; danach = null; return f(); }
       if (location.hash !== hash) {
         const i = gestapelt.indexOf(location.hash), darueber = ANSICHTEN.includes(location.hash) && (i < 0 || i > gestapelt.indexOf(hash));
         if (!darueber) ende();
@@ -151,7 +157,21 @@
       const t = history.state?.rbTiefe || 1; if (t < ansicht.tiefe()) ansicht.auf(t);
     }
     addEventListener("popstate", zurueckGekommen);
-    return {
+    const weg = {
+      // Anderer Bereich der Leiste (C229): tritt an die Stelle dieser Ansicht, Zurück führt also nicht durch alle besuchten Bereiche
+      wechseln(neu) {
+        if (Date.now() - wartet < 600) return;
+        if (neu === hash) { if (ansicht.tiefe() > 1) weg.zuTiefe(1); return; }
+        // Liegt der Bereich schon darunter (Musik über die kleine Leiste geöffnet): dorthin zurück
+        if (gestapelt.includes(neu)) {
+          addEventListener("popstate", () => setTimeout(() => { const o = gestapelt[gestapelt.length - 1]; if (o && o !== neu) wege.get(o)?.wechseln(neu); }), { once: true });
+          return weg.zuTiefe(0);
+        }
+        const tausch = () => { history.replaceState(history.state?.rbEbene ? history.state : null, "", neu); ende(); BEREICHE.find(([h]) => h === neu)[3](); };
+        const t = ansicht.tiefe(); if (t < 2) return tausch();
+        danach = tausch; wartet = Date.now(); history.go(1 - t);
+        if (window.RB_MANTEL?.offen()) setTimeout(() => { if (danach === tausch) { danach = null; wartet = 0; tausch(); } }, 500);
+      },
       tiefer: () => history.pushState({ rbTiefe: ansicht.tiefe() }, ""),
       // n = Zieltiefe, 0 = Ansicht schließen
       zuTiefe(n) {
@@ -165,6 +185,29 @@
         }, 500);
       },
     };
+    wege.set(hash, weg); return weg;
+  }
+
+  /* ---------- Leiste unten wie im Kalender (C229): Maße und Farben entsprechen .nav und .kopf der Module ---------- */
+  function leiste(box, hash) {
+    if (!document.getElementById("med-nav-stil")) {
+      const st = document.createElement("style"); st.id = "med-nav-stil";
+      st.textContent = `
+      .med-nav { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--flaeche); border-top: 1px solid var(--linie); padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); }
+      .med-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 0 4px; box-sizing: border-box; border-radius: 12px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+      .med-nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .med-nav a[aria-current] { color: var(--akzent); } .med-nav a[aria-current] svg { stroke-width: 2.1; }
+      .med-nav a:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+      .med-oben { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 7px) 16px 6px; }
+      .med-oben h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .med-oben button { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; font-size: 18px; cursor: pointer; }
+      @media (max-height: 480px) { .med-nav a { flex-direction: row; gap: 8px; min-height: 44px; padding: 0; } }`;
+      document.head.appendChild(st);
+    }
+    const n = document.createElement("nav"); n.className = "med-nav"; n.setAttribute("aria-label", "Bereiche");
+    n.innerHTML = BEREICHE.map(([h, t, d]) => `<a href="${h}"${h === hash ? ` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${t}</span></a>`).join("");
+    n.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); wege.get(hash)?.wechseln(a.getAttribute("href")); });
+    box.appendChild(n);
   }
 
   /* ---------- Gemerkte Stelle je Video ---------- */
@@ -183,14 +226,11 @@
     st.textContent = `
       .med { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--grund); color: var(--text); }
       .med button { font: inherit; color: var(--text); cursor: pointer; }
-      .med-kopf { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--linie); }
-      .med-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .med-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
-      .med-flaeche { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+      .med-flaeche { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); }
       .med-innen { max-width: 960px; margin: 0 auto; }
-      .med-fuss { border-top: 1px solid var(--linie); background: var(--flaeche); padding-bottom: env(safe-area-inset-bottom); }
-      .med-fuss > .med-geraet { display: block; width: calc(100% - 24px); max-width: 720px; min-height: 48px; margin: 10px auto; border: 1px solid var(--linie); border-radius: 12px; background: var(--grund); font-weight: 600; }
-      .med-fuss > .med-tv { display: block; width: calc(100% - 24px); max-width: 720px; min-height: 48px; margin: 10px auto; border: 1px solid var(--linie); border-radius: 12px; background: var(--grund); font-weight: 600; }
+      .med-fuss { border-top: 1px solid var(--linie); background: var(--flaeche); }
+      .med-werkzeug { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 16px; }
+      .med-werkzeug button { flex: 1 1 auto; min-height: 48px; padding: 0 10px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche-2); font-weight: 600; }
       .med-gross .fern { width: min(100% - 32px, 520px); text-align: center; }
       .med-gross .fern p { margin: 0 0 18px; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
       .med-gross .fern input { width: 100%; height: 44px; margin: 0; accent-color: #fff; }
@@ -649,12 +689,12 @@
 
   function oeffnen() {
     stil(); if (document.querySelector(".med")) return;
-    const box = document.createElement("div"); box.className = "med"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Medien");
-    box.innerHTML = `<div class="med-kopf"><button type="button" data-zu aria-label="Zurück">←</button><h2>Medien</h2></div><div class="med-flaeche"><div class="med-innen"></div></div>
-      <div class="med-fuss" data-mu-leiste><button type="button" class="med-geraet">Datei vom Gerät öffnen</button>${window.RB_FERNSEHER ? `<button type="button" class="med-tv">Fernseher</button>` : ""}</div>`;
-    document.body.appendChild(box);
-    const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Medien" }], ladung = 0;
-    const weg = verlauf("#medien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
+    const box = document.createElement("div"); box.className = "med"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Dateien");
+    box.innerHTML = `<div class="med-oben"><button type="button" data-zu aria-label="Zurück">←</button><h2>Dateien</h2></div><div class="med-flaeche"><div class="med-innen"></div></div>
+      <div class="med-fuss" data-mu-leiste><div class="med-werkzeug"><button type="button" class="med-geraet">Datei vom Gerät öffnen</button>${window.RB_FERNSEHER ? `<button type="button" class="med-tv">Fernseher</button>` : ""}</div></div>`;
+    leiste(box, "#dateien"); document.body.appendChild(box);
+    const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Dateien" }], ladung = 0;
+    const weg = verlauf("#dateien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
     const zurueck = () => weg.zuTiefe(stapel.length - 1);
     const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu, .eri")) zurueck(); };
     addEventListener("keydown", taste);
@@ -665,8 +705,7 @@
 
     async function laden() {
       const hier = stapel[stapel.length - 1], n = ++ladung; box.querySelector("h2").textContent = hier.name;
-      const bereiche = hier.id ? "" : `<ul class="med-liste">${BEREICHE.map(([h, t, z]) => `<li><button type="button" data-bereich="${h}"><span class="t ordner">${t}</span><small>${z} ›</small></button></li>`).join("")}</ul>`;
-      const malen = (html) => { fl.innerHTML = bereiche + html; fl.querySelectorAll("[data-bereich]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.bereich; })); };
+      const malen = (html) => { fl.innerHTML = html; };
       malen(`<p class="med-info">Wird aus OneDrive geladen …</p>`);
       let d;
       try { d = hier.id ? await inhalt(hier.id) : { ordner: await quellen(), sicht: [], ton: [] }; }
@@ -684,8 +723,11 @@
     }
     laden(); window.RB_MUSIK?.zeigen();
   }
-  const ausAdresse = () => { if (location.hash === "#medien") oeffnen(); };
+  const ausAdresse = () => {
+    if (location.hash === "#dateien") oeffnen();
+    else if (location.hash === "#medien" && window.RB_ERI) { history.replaceState(history.state, "", BEREICHE[0][0]); BEREICHE[0][3](); }
+  };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
+  window.RB_MEDIEN = { oeffnen, verlauf, leiste, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
 })();

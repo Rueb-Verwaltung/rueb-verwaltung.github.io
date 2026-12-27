@@ -38,7 +38,8 @@ const { chromium } = require('playwright');
   });
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(1500);
   pruef('Erinnerungen und Musik ohne eigene Kachel (C182)', (await p.locator('a.modul[href="#erinnerungen"], a.modul[href="#musik"]').count()) === 0);
-  await p.click('a.modul[href="#medien"]'); await p.click('[data-bereich="#erinnerungen"]'); await p.waitForTimeout(800);
+  await p.click('a.modul[href="#medien"]');   // Medien beginnt mit den Erinnerungen (C229)
+  await p.waitForTimeout(800);
   const t1 = (await p.innerText('.eri')).replace(/\s+/g, ' ');
   pruef('Ordner als Kacheln, nach Jahr sortiert', /1995.*2018 Hochzeit/.test(t1), t1);
   pruef('Andere Dateien ausgeblendet', !t1.includes('liesmich'), t1);

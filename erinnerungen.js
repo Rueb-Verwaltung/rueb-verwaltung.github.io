@@ -44,12 +44,11 @@
     const st = document.createElement("style"); st.id = "eri-stil";
     st.textContent = `
       .eri { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--grund); color: var(--text); }
-      .eri-kopf { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--linie); }
-      .eri-kopf h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .eri-kopf button { min-width: 44px; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; cursor: pointer; }
-      .eri-pfad { display: flex; gap: 4px; overflow-x: auto; padding: 6px 12px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+      .eri-fuss { flex: none; background: var(--flaeche); } .eri-fuss .mu-leiste { border-top: 1px solid var(--linie); border-bottom: 0; }
+      .eri-pfad { display: flex; gap: 4px; overflow-x: auto; padding: 6px 16px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
       .eri-pfad button { border: 0; background: none; color: var(--akzent); font: inherit; padding: 4px 2px; cursor: pointer; }
-      .eri-flaeche { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px max(16px, env(safe-area-inset-bottom)); }
+      .eri-flaeche { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 10px 16px 16px; }
+      .eri-pfad:not(:has(button)), .eri-mehr[hidden] { display: none !important; }   /* oberste Ebene: Der Titel steht schon im Kopf */
       .eri-info { color: var(--text-2); font-size: 14px; line-height: 1.5; max-width: 560px; }
       .eri-ordner { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
       .eri-ordner button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 12px; text-align: left;
@@ -70,18 +69,18 @@
     stil();
     if (document.querySelector(".eri")) return;
     const box = document.createElement("div"); box.className = "eri"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Erinnerungen");
-    box.innerHTML = `<div class="eri-kopf"><button type="button" data-zu aria-label="Schließen">←</button><h2>Erinnerungen</h2><button type="button" data-neu aria-label="Neu laden">↻</button></div>
-      <nav class="eri-pfad" aria-label="Ordnerpfad"></nav><div class="eri-flaeche"><p class="eri-info">Wird aus OneDrive geladen …</p></div>`;
-    document.body.appendChild(box);
+    box.innerHTML = `<div class="med-oben"><button type="button" data-zu aria-label="Schließen">←</button><h2>Erinnerungen</h2><button type="button" data-neu aria-label="Neu laden">↻</button></div>
+      <nav class="eri-pfad" aria-label="Ordnerpfad"></nav><div class="eri-flaeche"><p class="eri-info">Wird aus OneDrive geladen …</p></div><div class="eri-fuss" data-mu-leiste></div>`;
+    window.RB_MEDIEN.leiste(box, "#erinnerungen"); document.body.appendChild(box);
     const pfadEl = box.querySelector(".eri-pfad"), fl = box.querySelector(".eri-flaeche");
     let stapel = [{ id: null, name: ORDNER }];   // Ordnerpfad
     let medien = [], weiter = null;
 
     // Zurück-Geste (iPhone, Android): eine Ordnerebene höher, zuletzt zu; ← und Escape schließen ganz
-    const weg = window.RB_MEDIEN.verlauf("#erinnerungen", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); } });
+    const weg = window.RB_MEDIEN.verlauf("#erinnerungen", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
     const zu = () => weg.zuTiefe(0);
     const taste = (e) => {
-      if (e.key === "Escape" && !window.RB_MEDIEN.offen()) zu();
+      if (e.key === "Escape" && !window.RB_MEDIEN.offen() && !document.querySelector(".mu")) zu();
     };
     addEventListener("keydown", taste);
     box.querySelector("[data-zu]").addEventListener("click", zu);
@@ -139,7 +138,7 @@
     // Großansicht: gemeinsamer Betrachter (medien.js); die Liste wächst beim Nachladen mit
     const zeige = (i) => window.RB_MEDIEN.zeigen(medien, i, { mehr: () => weiter && mehrLaden() });
 
-    laden();
+    laden(); window.RB_MUSIK?.zeigen();
     return box;
   }
 

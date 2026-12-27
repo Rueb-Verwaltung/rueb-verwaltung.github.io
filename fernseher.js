@@ -174,7 +174,7 @@
   // QR-Bild mit der Handykamera gescannt. Nie von selbst verbinden: Der Link könnte von jemand anderem stammen
   function ausAdresse() {
     const m = /^#fernseher(?:\/([\w-]+))?$/.exec(location.hash); if (!m) return;
-    history.replaceState(null, "", "#medien"); window.RB_MEDIEN?.oeffnen(); oeffnen(K.codeRein(m[1]));
+    history.replaceState(null, "", "#dateien"); window.RB_MEDIEN?.oeffnen(); oeffnen(K.codeRein(m[1]));
   }
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", (e) => { if (!e.persisted) trennen(true); });
