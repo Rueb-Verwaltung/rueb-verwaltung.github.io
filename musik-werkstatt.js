@@ -96,9 +96,9 @@
   /* ---------- Startseite der Musik ---------- */
   async function start(fl, nav) {
     stil(); const box = document.createElement("div"); box.className = "mw"; fl.prepend(box);
-    box.innerHTML = `<div class="mw-reihe"><button type="button" data-w="suche">Suchen</button><button type="button" data-w="lieblinge">♥ Lieblingslieder</button><button type="button" data-w="listen">Playlists</button><button type="button" data-w="interpreten">Interpreten</button><button type="button" data-w="werkstatt">Lieder bearbeiten</button></div>${playlists().length ? `<div class="mw-reihe" role="group" aria-label="Playlists">${playlists().map((p) => `<button type="button" data-p="${escH(p.id)}">▶ ${escH(p.name)}</button>`).join("")}</div>` : ""}`;
+    box.innerHTML = `<div class="mw-reihe"><button type="button" data-w="suche">Suchen</button><button type="button" data-w="lieblinge">♥ Lieblingslieder</button><button type="button" data-w="listen">Playlists</button><button type="button" data-w="interpreten">Interpreten</button><button type="button" data-w="werkstatt">Lieder bearbeiten</button><button type="button" data-w="wuensche">Musikwünsche</button></div>${playlists().length ? `<div class="mw-reihe" role="group" aria-label="Playlists">${playlists().map((p) => `<button type="button" data-p="${escH(p.id)}">▶ ${escH(p.name)}</button>`).join("")}</div>` : ""}`;
     box.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => playlistOeffnen(nav, b.dataset.p)));
-    const ziel = { suche: ["Suchen", suche], lieblinge: ["Lieblingslieder", lieblinge], listen: ["Playlists", listen], interpreten: ["Interpreten", interpreten], werkstatt: ["Lieder bearbeiten", werkstatt, true] };
+    const ziel = { suche: ["Suchen", suche], lieblinge: ["Lieblingslieder", lieblinge], listen: ["Playlists", listen], interpreten: ["Interpreten", interpreten], werkstatt: ["Lieder bearbeiten", werkstatt, true], wuensche: ["Musikwünsche", wuensche] };
     box.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => { const [name, bau, breit] = ziel[b.dataset.w]; nav.tiefer({ name, bau: gesichert(bau), breit }); }));
   }
   // Jede Ebene braucht den Bestand; fehlt er noch, wird er hier einmal eingelesen
@@ -210,6 +210,48 @@
     const l = [...z].sort((a, b) => nachText(a[0], b[0]));
     fl.innerHTML = `<ul class="mu-liste">${l.map(([n, x], i) => `<li><button type="button" data-i="${i}"><b>${escH(n)}</b><small>${x.length} ›</small></button></li>`).join("")}</ul>`;
     fl.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { const [n, x] = l[b.dataset.i]; nav.tiefer({ name: n, bau: gesichert((f, na, noch) => { const li = nachIds(x.map((y) => y.id)).sort((a, c) => nachText(a.album, c.album) || nachText(a.track, c.track) || nachText(anzeige(a), anzeige(c))); liederliste(kopfAbspielen(f, li, na), li, na, { noch }); }) }); } };
+  }
+
+  /* ---------- Musikwünsche (C236): Eingabe und Liste, gespeichert wird nur in der Excel ---------- */
+  // Liegt das Lied schon in der Musik? Gleicher Titel (ohne Fassung in Klammern) und, wenn beide bekannt sind, derselbe Interpret
+  function imBestand(lied, interpret) {
+    const t = kern(lied) || glatt(lied).trim(), i = kern(interpret); if (!t) return [];
+    return alle().filter((x) => { const d = ausDateiname(x.name), xt = x.titel || d.titel || "", xi = kern(x.interpret || d.interpret); return (kern(xt) || glatt(xt).trim()) === t && (!i || !xi || xi.includes(i) || i.includes(xi)); });
+  }
+  const entwurf = { lied: "", interpret: "" };   // Angefangenes bleibt, bis es eingetragen oder die App geschlossen ist
+  async function wuensche(fl, nav, noch) {
+    const namen = [...new Set(alle().map((x) => x.interpret).filter(Boolean))].sort(nachText); let stand = null, laeuft = false;
+    fl.innerHTML = `<form class="mw-kasten"><div class="mw-felder" style="margin-bottom:0"><label>Lied<input type="text" data-wl maxlength="200" autocomplete="off" enterkeyhint="next" value="${escH(entwurf.lied)}"></label><label>Interpret<input type="text" data-wi maxlength="200" autocomplete="off" enterkeyhint="done" list="mw-winterpreten" value="${escH(entwurf.interpret)}"></label></div>
+      <datalist id="mw-winterpreten">${namen.map((n) => `<option value="${escH(n)}"></option>`).join("")}</datalist><div data-hinweis role="status"></div><div class="mw-reihe" style="margin:12px 0 0"><button class="mw-haupt" data-ein>In die Excel eintragen</button></div></form><div data-liste><p class="mu-info">Wird aus der Excel gelesen …</p></div>`;
+    const f = fl.querySelector("form"), wl = f.querySelector("[data-wl]"), wi = f.querySelector("[data-wi]"), ein = f.querySelector("[data-ein]"), hin = f.querySelector("[data-hinweis]"), li = fl.querySelector("[data-liste]");
+    const name = (x) => [x.lied, x.interpret].filter(Boolean).join(" – "), sag = (t, art = "status") => { hin.innerHTML = t ? `<p class="mu-info mw-meldung" role="${art}" style="margin:12px 0 0">${escH(t)}</p>` : ""; };
+    let gewarnt = ""; const knopf = () => { ein.textContent = gewarnt ? "Trotzdem eintragen" : "In die Excel eintragen"; };
+    const sperre = (an) => { laeuft = an; fl.querySelectorAll("button, input").forEach((x) => { x.disabled = an; }); };
+    const zeig = () => {
+      const l = stand.liste.map((x, n) => ({ ...x, n })).reverse();   // neueste oben
+      li.innerHTML = `<h3>${l.length === 1 ? "1 Wunsch" : `${l.length} Wünsche`}</h3>${l.length ? `<ul class="mu-liste">${l.map((x) => `<li class="mw-lied"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${escH(x.lied || "(ohne Titel)")}<small>${escH(x.interpret)}${x.lied && imBestand(x.lied, x.interpret).length ? ` <span class="mw-ok">✓ liegt schon in der Musik</span>` : ""}</small></span><button type="button" class="mw-herz" data-wweg="${x.n}" aria-label="${escH(name(x))} entfernen">✕</button></li>`).join("")}</ul>` : `<p class="mu-info">Noch keine Wünsche.</p>`}
+        <div class="mw-reihe"><button type="button" data-wneu>Neu laden</button>${/^https:\/\//.test(stand.webUrl) ? `<a class="mw-knopf" style="display:inline-flex;align-items:center;text-decoration:none" href="${escH(stand.webUrl)}" target="_blank" rel="noopener">In Excel öffnen</a>` : ""}</div>`;
+    };
+    const fehler = (e) => (e.offline ? "Keine Verbindung. Es wurde nichts eingetragen, Ihre Eingabe bleibt stehen." : e.message);
+    const lies = async () => { try { const s = await B().wuensche(); if (!noch()) return; stand = s; zeig(); } catch (e) { if (noch()) li.innerHTML = `<p class="mu-info" role="alert">${escH(e.offline ? "Keine Verbindung – die Wunschliste gibt es nur online." : e.message)}</p><div class="mw-reihe"><button type="button" data-wneu>Neu laden</button></div>`; } };
+    f.addEventListener("input", () => { entwurf.lied = wl.value; entwurf.interpret = wi.value; gewarnt = ""; knopf(); sag(""); });
+    wl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !wi.value.trim()) { e.preventDefault(); wi.focus(); } });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); if (laeuft) return; const x = { lied: wl.value.trim(), interpret: wi.value.trim() }; if (!x.lied) { sag("Bitte ein Lied eingeben.", "alert"); return wl.focus(); }
+      const da = imBestand(x.lied, x.interpret), schl = JSON.stringify(x);
+      if (da.length && gewarnt !== schl) { gewarnt = schl; knopf(); return sag(`Liegt schon in der Musik: ${da.slice(0, 3).map((y) => [anzeige(y), y.interpret].filter(Boolean).join(" – ")).join("; ")}${da.length > 3 ? ` und ${da.length - 3} weitere` : ""}.`, "alert"); }
+      sperre(true); sag("Wird in die Excel eingetragen …");
+      try {
+        const s = await B().wunschDazu(x.lied, x.interpret); entwurf.lied = entwurf.interpret = ""; if (!noch()) return;
+        stand = s; sperre(false); zeig(); wl.value = wi.value = ""; gewarnt = ""; knopf(); sag(s.schon ? `„${name(x)}“ steht schon auf der Liste.` : `„${name(x)}“ steht jetzt in der Excel.`); wl.focus();
+      } catch (g) { if (!noch()) return; sperre(false); sag(fehler(g), "alert"); }
+    });
+    li.addEventListener("click", async (e) => {
+      if (laeuft) return; if (e.target.closest("[data-wneu]")) { li.innerHTML = `<p class="mu-info">Wird aus der Excel gelesen …</p>`; return lies(); }
+      const b = e.target.closest("[data-wweg]"); if (!b) return; const x = stand.liste[b.dataset.wweg]; if (!confirm(`„${name(x)}“ aus der Excel entfernen?`)) return;
+      sperre(true); try { const s = await B().wunschWeg(x); if (!noch()) return; stand = s; sperre(false); zeig(); sag(`„${name(x)}“ ist entfernt.`); } catch (g) { if (!noch()) return; sperre(false); sag(g.offline ? "Keine Verbindung. Bitte die Liste später neu laden und prüfen." : g.message, "alert"); }
+    });
+    await lies();
   }
 
   /* ---------- Werkstatt: Liste ---------- */

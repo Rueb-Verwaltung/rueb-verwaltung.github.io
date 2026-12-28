@@ -44,15 +44,15 @@
   }
   const zuViel = (res) => res.status === 429 || res.status === 503;
   const ohneNetz = () => Object.assign(new Error("Keine Verbindung"), { offline: true }), ohneAntwort = () => Object.assign(new Error("OneDrive antwortet nicht."), { frist: true });
-  async function ruf(adresse, { method = "GET", body, kopf = {}, frist = FRISTEN.antwort } = {}) {
+  async function ruf(adresse, { method = "GET", body, kopf = {}, frist = FRISTEN.antwort, schreib = method !== "GET" } = {}) {
     for (let versuch = 0, erneuert = false; ;) {
       await frei();
-      const tok = method === "GET" ? await AUTH.token() : await schreibToken(); if (!tok) throw Object.assign(new Error("Bitte zuerst auf der Startseite anmelden."), { anmelden: true });
+      const tok = schreib ? await schreibToken() : await AUTH.token(); if (!tok) throw Object.assign(new Error("Bitte zuerst auf der Startseite anmelden."), { anmelden: true });
       const c = new AbortController(), uhr = setTimeout(() => c.abort(), frist);
       try {
         let res; try { res = await fetch(adresse, { method, body, cache: "no-store", signal: c.signal, headers: { Authorization: "Bearer " + tok, ...kopf } }); } catch { throw c.signal.aborted ? ohneAntwort() : ohneNetz(); }
         if (res.status === 404) return null;
-        if (res.status === 401 && method !== "GET" && !erneuert) { erneuert = true; if (TOKEN?.access === tok) TOKEN = null; continue; }
+        if (res.status === 401 && schreib && !erneuert) { erneuert = true; if (TOKEN?.access === tok) TOKEN = null; continue; }
         if (zuViel(res) && versuch < 4) { bremsen(res, versuch++); continue; }
         if (!res.ok) throw Object.assign(new Error(res.status === 412 ? "Die Datei wurde inzwischen woanders geändert." : res.status === 409 ? "Eine Datei mit diesem Namen gibt es dort schon." : `OneDrive-Fehler (${res.status})`), { status: res.status });
         if (res.status === 204) return true;
@@ -376,6 +376,46 @@
   function ergaenzen(x) { const l = D.bestand?.daten.lieder[x.id]; if (l && !x.audio?.title && l.titel) x.audio = { ...x.audio, title: l.titel, artist: l.interpret, album: l.album }; return x; }
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
-  window.RB_BESTAND = { laden, abgleichen, stapel, zuruecknehmen, FRISTEN, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, zusatzFehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
+  /* ---------- Musikwünsche (C236) ----------
+     Die Excel „Musik/Musikwünsche.xlsx“ ist die einzige Liste, die App hält keine eigene Kopie. Gelesen und geschrieben wird zeilenweise in
+     der Tabelle „Musikwuensche“ über die Excel-Schnittstelle, Formatierung und fremde Spalten bleiben. Auch Lesen verlangt dort das Schreibrecht. */
+  const WUNSCH = { datei: "Musik/Musikwünsche.xlsx", tabelle: "Musikwuensche" };
+  const wunschText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  // Excel macht sonst aus „1999“ eine Zahl, aus „24/7“ ein Datum und aus „=…“ eine Formel. Der Apostroph steht danach nicht in der Zelle
+  const alsText = (s) => (/^[=+\-@']|\d|^(?:true|false|wahr|falsch)$/i.test(s) ? "'" + s : s);
+  async function wunschRuf(adresse, o = {}) {
+    try { return await ruf(adresse, { schreib: true, ...o, ...(o.body ? { body: JSON.stringify(o.body), kopf: { "Content-Type": "application/json" } } : {}) }); }
+    catch (e) { if ([409, 412, 423].includes(e.status)) e.message = "Die Excel „Musikwünsche“ ist gerade gesperrt. Bitte in Excel schließen und noch einmal versuchen."; throw e; }
+  }
+  async function wunschLesen() {
+    await window.ORDNER?.klaeren?.(await AUTH.token());
+    const m = await wunschRuf(`${weg(WUNSCH.datei)}?$select=id,webUrl`); if (!m) throw new Error("Die Excel „Musikwünsche.xlsx“ wurde im Ordner „Musik“ nicht gefunden.");
+    const tab = `${item(m.id)}/workbook/tables/${WUNSCH.tabelle}`, b = await wunschRuf(`${tab}/range?$select=values`), kopf = (b?.values?.[0] || []).map((x) => wunschText(x).toLowerCase()), l = kopf.indexOf("lied"), i = kopf.indexOf("interpret");
+    if (l < 0 || i < 0) throw new Error("In der Excel „Musikwünsche“ fehlt die Tabelle mit den Spalten Lied und Interpret.");
+    const zeilen = b.values.slice(1).map((z, nr) => ({ nr, lied: wunschText(z[l]), interpret: wunschText(z[i]), leer: z.every((x) => !wunschText(x)) }));
+    return { tab, webUrl: m.webUrl || "", zeilen, zeile: (lied, interpret) => kopf.map((_, n) => (n === l ? alsText(lied) : n === i ? alsText(interpret) : "")) };
+  }
+  const wunschGleich = (a, b) => a.lied.toLowerCase() === b.lied.toLowerCase() && a.interpret.toLowerCase() === b.interpret.toLowerCase();
+  const wunschStand = (w) => ({ webUrl: w.webUrl, liste: w.zeilen.filter((z) => z.lied || z.interpret).map(({ lied, interpret }) => ({ lied, interpret })) });
+  let wunschReihe = Promise.resolve();
+  const nacheinander = (f) => (wunschReihe = wunschReihe.catch(() => {}).then(f));
+  const wuensche = () => nacheinander(async () => wunschStand(await wunschLesen()));
+  // Trägt ein und liest nach: „eingetragen“ ist nur, was danach wirklich in der Excel steht. → { webUrl, liste, schon }
+  const wunschDazu = (lied, interpret) => nacheinander(async () => {
+    const neu = { lied: wunschText(lied), interpret: wunschText(interpret) }; if (!neu.lied) throw new Error("Bitte ein Lied eingeben.");
+    const w = await wunschLesen(); if (w.zeilen.some((z) => wunschGleich(z, neu))) return { ...wunschStand(w), schon: true };
+    const leer = w.zeilen.find((z) => z.leer), body = { values: [w.zeile(neu.lied, neu.interpret)] };   // eine neue Excel-Tabelle hat immer eine leere Zeile
+    if (!await wunschRuf(leer ? `${w.tab}/rows/${leer.nr}` : `${w.tab}/rows`, { method: leer ? "PATCH" : "POST", body })) throw new Error("Die Excel hat die Zeile nicht angenommen. Bitte noch einmal versuchen.");
+    const danach = await wunschLesen(); if (!danach.zeilen.some((z) => wunschGleich(z, neu))) throw new Error("Das Lied steht noch nicht in der Excel. Bitte die Liste neu laden und prüfen.");
+    return { ...wunschStand(danach), schon: false };
+  });
+  const wunschWeg = (x) => nacheinander(async () => {
+    const w = await wunschLesen(), z = w.zeilen.find((y) => wunschGleich(y, x)); if (!z) return wunschStand(w);   // inzwischen schon entfernt
+    if (w.zeilen.length > 1) await wunschRuf(`${w.tab}/rows/${z.nr}`, { method: "DELETE" });
+    else await wunschRuf(`${w.tab}/rows/${z.nr}`, { method: "PATCH", body: { values: [w.zeile("", "")] } });   // die letzte Zeile einer Tabelle lässt sich nicht löschen
+    return wunschStand(await wunschLesen());
+  });
+
+  window.RB_BESTAND = { wuensche, wunschDazu, wunschWeg, laden, abgleichen, stapel, zuruecknehmen, FRISTEN, kannZurueck: () => letzte.length, lieder: () => D.bestand?.daten.lieder || {}, stand: () => D.bestand?.daten.stand || "", sammlung: () => D.sammlung?.daten || LEER.sammlung(), fehlt, zusatzFehlt, NAMEN, bilder: (ordner) => bilder[ordner] || [], ordner: () => ordnerListe.slice(),
     liebling, lieblingSetzen, playlistNeu, playlistAendern, playlistDazu, playlistRaus, playlistWeg, playlistsSetzen, playlistsFuellen, playlistNamen, liedtext, vorschlaege, vorschlagSetzen, bildAusOneDrive, ergaenzen, alsTitel, dateiname };
 })();
