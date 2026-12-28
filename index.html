@@ -260,6 +260,7 @@
     .start-hilfe .segment { display: flex; gap: 8px; }
     .start-hilfe .segment button, .mehr-karte .segment button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--linie); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 600; }
     .mehr-karte .segment { display: flex; gap: 8px; }
+    .start-hilfe .geraet-wahl, .mehr-karte .geraet-wahl { display: grid; grid-template-columns: 1fr 1fr; }   /* C220 */
     .mehr-karte .segment button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
     .sh-wo { margin: 8px 0 12px; }
     .sh-warn { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #e5b84b 22%, transparent); }
@@ -410,7 +411,7 @@
   <script src="anmeldung-teilen.js?v=4"></script>
   <script src="ordner.js?v=3"></script>
   <script src="/laden.js?v=1"></script>
-  <script src="push.js?v=3"></script>
+  <script src="push.js?v=4"></script>
   <script src="excel-register.js?v=3"></script>
   <script src="excel-inhalt.js?v=2"></script>
   <script src="tv/kopplung.js?v=1"></script>
@@ -425,11 +426,11 @@
   <script src="mantel.js?v=2"></script>
   <script src="kalender/tagesdaten.js?v=1"></script>
   <script src="familie/tagesdaten.js?v=1"></script>
-  <script src="cockpit.js?v=52"></script>
+  <script src="cockpit.js?v=53"></script>
   <script src="familie/nachholen.js?v=2"></script>
   <script src="chat.js?v=8"></script>
   <script src="gemeinsam.js?v=21" defer></script>
-  <script src="sprachbefehl.js?v=24" defer></script>
+  <script src="sprachbefehl.js?v=25" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

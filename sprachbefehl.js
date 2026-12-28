@@ -407,7 +407,7 @@
   function pushDienst() {
     if (window.RB_PUSH) return Promise.resolve(window.RB_PUSH);
     return new Promise(function (ja, nein) {
-      var s = document.createElement("script"); s.src = "/push.js?v=3";
+      var s = document.createElement("script"); s.src = "/push.js?v=4";
       s.onload = function () { if (window.RB_PUSH) ja(window.RB_PUSH); else nein(new Error("Push-Dienst nicht geladen")); }; s.onerror = function () { nein(new Error("Push-Dienst nicht geladen")); };
       document.head.appendChild(s);
     });

@@ -597,8 +597,8 @@ function favWahlRender() {
 }
 function mehrRender() {
   const konto = LS.get("konto", null), an = !!LS.get("token", null), f = favoriten();
-  $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Dieses Gerät</h2><p>Wer nutzt dieses Handy? Steuert Begrüßung und Ansicht.</p>
-      <div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}" aria-pressed="${person() === n}">${n}</button>`).join("")}</div>
+  $("#mehr").innerHTML = `<div class="mehr-karte"><h2>Dieses Gerät</h2><p>Wer nutzt dieses Gerät? Steuert Begrüßung und Ansicht.</p>
+      ${geraetWahlHtml()}
       <div class="mehr-knoepfe" style="margin-top:10px"><button type="button" id="m-start">Starthilfe zeigen</button></div></div>
     <div class="mehr-karte"><h2>App-Version</h2><p>Updates kommen automatisch. Hier laden Sie die neueste Version sofort. Ihre Daten bleiben erhalten.</p>
       <div class="mehr-knoepfe"><button type="button" id="m-update">Neueste Version laden</button></div><p id="m-update-info" role="status" style="margin:10px 0 0">${esc(window.RB_UPDATE?.ergebnis?.() || "")}</p></div>
@@ -621,7 +621,7 @@ function mehrRender() {
   }));
   $("#m-ab")?.addEventListener("click", () => { if (confirm("In allen Modulen auf diesem Gerät abmelden?")) ueberallAbmelden(); });
   $("#m-an").addEventListener("click", () => AUTH.anmelden());
-  $("#mehr").querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
+  geraetWahlBinden($("#mehr"));
   $("#m-start").addEventListener("click", () => { LS.del("starthilfeFertig"); location.hash = "#heute"; starthilfeRender(); });
   $("#m-update").addEventListener("click", async (e) => {
     const k = e.target; k.disabled = true; k.textContent = "Wird geladen …";
@@ -699,7 +699,7 @@ async function pushKarte() {
     $("#m-push-aus").addEventListener("click", async () => { await RB_PUSH.abbestellen(await AUTH.token()).catch(() => {}); pushKarte(); });
     return;
   }
-  box.innerHTML = `${kopf}<p>${wer ? `Nachrichten für ${esc(wer)} (Aufgaben, Kommentare, Erinnerungen) auf dieses Gerät schicken.` : "Erst oben wählen, wer dieses Handy nutzt."}</p>${wer ? `<div class="mehr-knoepfe"><button type="button" id="m-push-an">Einschalten</button></div>` : ""}`;
+  box.innerHTML = `${kopf}<p>${wer ? `Nachrichten für ${esc(wer)} (Aufgaben, Kommentare, Erinnerungen) auf dieses Gerät schicken.` : "Erst oben wählen, wer dieses Gerät nutzt."}</p>${wer ? `<div class="mehr-knoepfe"><button type="button" id="m-push-an">Einschalten</button></div>` : ""}`;
   $("#m-push-an")?.addEventListener("click", async (ev) => {
     ev.target.disabled = true;
     let t = "Push ist an.";
@@ -723,8 +723,19 @@ addEventListener("hashchange", ansicht);
 /* ---------- Person auf diesem Gerät und Starthilfe ---------- */
 const PERSONEN = ["Peter", "Jana"];
 const person = () => LS.get("person", "");
-function personSetzen(n) {
+/* Gerätetyp (C220): „handy“ oder „laptop“, bestimmt nur die Auswahl und den Namen beim Push-Dienst. Ein Laptop ist keine
+   eigene Person: rb.person bleibt Peter oder Jana. Ohne eigene Wahl wird der Typ erkannt. */
+const GERAETE = [["handy", "Handy"], ["laptop", "Laptop"]];
+const geraet = () => { const g = LS.get("geraet", ""); return g === "handy" || g === "laptop" ? g : istIos() || /android/i.test(navigator.userAgent) ? "handy" : "laptop"; };
+const geraetWahlHtml = () => `<div class="segment geraet-wahl" role="group" aria-label="Wer nutzt dieses Gerät?">${PERSONEN.flatMap((n) => GERAETE.map(([g, t]) =>
+  `<button type="button" data-person="${n}" data-geraet="${g}" aria-pressed="${person() === n && geraet() === g}">${n} · ${t}</button>`)).join("")}</div>`;
+const geraetWahlBinden = (box) => box.querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person, b.dataset.geraet)));
+function personSetzen(n, g) {   // g fehlt (Chat): Gerätetyp bleibt
   LS.set("person", n);
+  if (g && g !== LS.get("geraet", "")) {
+    LS.set("geraet", g);
+    if (window.RB_PUSH?.person()) RB_PUSH.schalterSichern(() => AUTH.token()).catch((e) => console.warn("Push-Gerät", e));   // Name des Geräts beim Push-Dienst nachziehen
+  }
   document.body.classList.toggle("nutzer-jana", n === "Jana");
   starthilfeRender();
   if (location.hash === "#mehr") mehrRender();
@@ -751,11 +762,11 @@ function starthilfeRender() {
     ${schritt(an, "Einmal anmelden", istIos() && !inst
       ? `<p>Erst nach Schritt 1: die App über das neue Symbol auf dem Home-Bildschirm öffnen und dort anmelden (Safari und App merken sich die Anmeldung getrennt).</p>`
       : `<p>Mit dem gemeinsamen Familienkonto. Danach sind alle Module angemeldet.</p><button type="button" class="knopf" id="sh-an">Mit Microsoft anmelden</button>`)}
-    ${schritt(!!wer, "Wer nutzt dieses Handy?", `<div class="segment">${PERSONEN.map((n) => `<button type="button" data-person="${n}">${n}</button>`).join("")}</div>`)}
+    ${schritt(!!wer, "Wer nutzt dieses Gerät?", geraetWahlHtml())}
     ${mitPush ? schritt(pushAn, "Mitteilungen erlauben", !inst && istIos()
       ? `<p>Geht auf dem iPhone erst in der App vom Home-Bildschirm (Schritt 1).</p>`
       : !an || !wer ? `<p>Nach Anmeldung und Auswahl oben.</p>`
-      : `<p>Damit Erinnerungen und Zurufe für ${esc(wer)} auf dieses Handy kommen. Danach „Erlauben“ tippen.</p><button type="button" class="knopf" id="sh-push">Mitteilungen einschalten</button><p class="sh-push-info" role="status"></p>`) : ""}
+      : `<p>Damit Erinnerungen und Zurufe für ${esc(wer)} auf dieses Gerät kommen. Danach „Erlauben“ tippen.</p><button type="button" class="knopf" id="sh-push">Mitteilungen einschalten</button><p class="sh-push-info" role="status"></p>`) : ""}
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
@@ -773,7 +784,7 @@ function starthilfeRender() {
     try { const tok = await AUTH.token(); if (!tok) throw new Error("Bitte zuerst anmelden."); await RB_PUSH.abonnieren(wer, tok); starthilfeRender(); pushKarte(); }
     catch (e) { ev.target.disabled = false; const i = $(".sh-push-info", box); if (i) i.textContent = e.message; }
   });
-  box.querySelectorAll("[data-person]").forEach((b) => b.addEventListener("click", () => personSetzen(b.dataset.person)));
+  geraetWahlBinden(box);
   $("#sh-fertig", box).addEventListener("click", () => { LS.set("starthilfeFertig", true); starthilfeRender(); });
 }
 document.body.classList.toggle("nutzer-jana", person() === "Jana");
