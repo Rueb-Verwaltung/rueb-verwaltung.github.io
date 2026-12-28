@@ -376,7 +376,7 @@
   function ergaenzen(x) { const l = D.bestand?.daten.lieder[x.id]; if (l && !x.audio?.title && l.titel) x.audio = { ...x.audio, title: l.titel, artist: l.interpret, album: l.album }; return x; }
   const alsTitel = (id) => { const l = D.bestand?.daten.lieder[id]; return l ? ergaenzen({ id, name: l.name, size: l.groesse, file: {} }) : null; };
 
-  /* ---------- Musikwünsche (C236) ----------
+  /* ---------- Musikwünsche (C238) ----------
      Die Excel „Musik/Musikwünsche.xlsx“ ist die einzige Liste, die App hält keine eigene Kopie. Gelesen und geschrieben wird zeilenweise in
      der Tabelle „Musikwuensche“ über die Excel-Schnittstelle, Formatierung und fremde Spalten bleiben. Auch Lesen verlangt dort das Schreibrecht. */
   const WUNSCH = { datei: "Musik/Musikwünsche.xlsx", tabelle: "Musikwuensche" };

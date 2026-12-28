@@ -26,7 +26,7 @@ const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(
   await Promise.all([
     (async () => {
       const h = await neu({ T1: L(1), T2: L(2), T3: L(3), T4: L(4), T5: L(5), T6: { ...L(6), name: '06 PRIVAT.mp3' } }), { p, od, bis } = h; await start(h, 'T1');
-      pruef('Musik: genau die nächsten 2 Lieder', await voll(h, '02,03') && !holte(od, 'T4'), await vor(p)); await p.waitForTimeout(500); pruef('Musik: das vierte bleibt liegen', !holte(od, 'T4') && !od.anfragen.some((x) => x.id === 'T6'));
+      pruef('Musik: das laufende und genau die nächsten 2 Lieder', await voll(h, '01,02,03') && !holte(od, 'T4'), await vor(p)); await p.waitForTimeout(500); pruef('Musik: das vierte bleibt liegen', !holte(od, 'T4') && !od.anfragen.some((x) => x.id === 'T6'));
       pruef('Musik: nacheinander, ohne Anmeldung, ohne Range', od.anfragen.filter((x) => x.wofuer === 'empty').every((x) => !x.auth && !x.range) && od.anfragen.findIndex((x) => x.id === 'T2') < od.anfragen.findIndex((x) => x.id === 'T3'));
       od.netzWeg = od.offline = true; const vorher = od.anfragen.length;
       await p.evaluate(() => { __ton.currentTime = __ton.duration - 0.6; }); pruef('Funkloch: nächstes Lied spielt aus dem Vorrat', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && __ton.src.startsWith('blob:') && __ton.currentTime > 0.5));
@@ -41,7 +41,7 @@ const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(
     })(),
     (async () => {
       const h = await neu({ T1: L(1), T2: L(2, { groesse: 30e6 }), T3: L(3), T4: { ...L(4), inhalt: Buffer.concat([lang, Buffer.alloc(21 * 1024 * 1024)]), groesse: 0 }, T5: L(5) }), { p, od, bis } = h; await start(h, 'T1');
-      pruef('Über 20 MB: übersprungen', await voll(h, '03') && !holte(od, 'T2'), await vor(p)); await p.click('.mu-spieler [data-mu="vor"]'); pruef('Über 20 MB: spielt trotzdem', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && !__ton.src.startsWith('blob:')));
+      pruef('Über 20 MB: übersprungen', await voll(h, '01,03') && !holte(od, 'T2'), await vor(p)); await p.click('.mu-spieler [data-mu="vor"]'); pruef('Über 20 MB: spielt trotzdem', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && !__ton.src.startsWith('blob:')));
       await p.waitForTimeout(1500); pruef('Größe unbekannt: beim Laden abgebrochen', holte(od, 'T4') === 1 && await vor(p) === '03', [holte(od, 'T4'), await vor(p)]); await h.ende('Größe');
     })(),
     (async () => {
@@ -53,7 +53,7 @@ const lang = Buffer.concat([H.tag(3, [H.rahmen(3, 'APIC', H.apic(rot))]), H.ton(
     (async () => {
       const h = await neu({ T1: L(1), T2: L(2), T3: L(3) }), { p, bis } = h;
       await p.addInitScript(() => { const n = URL.createObjectURL.bind(URL); URL.createObjectURL = (x) => n(x.size > 200000 ? new Blob(['kaputt']) : x); });
-      await start(h, 'T1'); await voll(h, '02,03'); await p.click('.mu-spieler [data-mu="vor"]');
+      await start(h, 'T1'); await voll(h, '01,02,03'); await p.click('.mu-spieler [data-mu="vor"]');
       pruef('Vorgeladenes unbrauchbar: dasselbe Lied spielt direkt', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && !__ton.src.startsWith('blob:') && __ton.currentTime > 0.3)); await h.ende('Unbrauchbar');
     })(),
     (async () => {

@@ -212,7 +212,7 @@
     fl.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { const [n, x] = l[b.dataset.i]; nav.tiefer({ name: n, bau: gesichert((f, na, noch) => { const li = nachIds(x.map((y) => y.id)).sort((a, c) => nachText(a.album, c.album) || nachText(a.track, c.track) || nachText(anzeige(a), anzeige(c))); liederliste(kopfAbspielen(f, li, na), li, na, { noch }); }) }); } };
   }
 
-  /* ---------- Musikwünsche (C236): Eingabe und Liste, gespeichert wird nur in der Excel ---------- */
+  /* ---------- Musikwünsche (C238): Eingabe und Liste, gespeichert wird nur in der Excel ---------- */
   // Liegt das Lied schon in der Musik? Gleicher Titel (ohne Fassung in Klammern) und, wenn beide bekannt sind, derselbe Interpret
   function imBestand(lied, interpret) {
     const t = kern(lied) || glatt(lied).trim(), i = kern(interpret); if (!t) return [];

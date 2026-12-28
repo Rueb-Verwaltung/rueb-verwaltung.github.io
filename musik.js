@@ -49,7 +49,7 @@
   /* ---------- Spieler ---------- */
   const ton = new Audio(); ton.preload = "auto";
   // stelle = zuletzt gehört, ab = nach dem Laden anzusteuern, quelle = womit ton gerade geladen ist, halt = beim Laden angehalten
-  const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0, stelle: 0, ab: 0, quelle: null, laedt: false, halt: false, erneuert: 0, cover: null, abruf: null };
+  const S = { reihe: [], i: -1, zufall: false, meldung: "", vorab: null, fehler: 0, lauf: 0, stelle: 0, ab: 0, quelle: null, laedt: false, halt: false, erneuert: 0, cover: null, abruf: null, uhr: 0, versuche: 0, ab5: 0 };
   const FRISCH = 45 * 60e3;   // alte Abruf-Links von OneDrive laufen nach etwa einer Stunde ab
   const jetzt = () => S.reihe[S.i] || null;
   // Safari meldet Telefon und andere Apps als „interrupted“; überall sonst kommt schlicht eine Pause
@@ -60,9 +60,35 @@
   // Adresse zum Abspielen (C208): über den Service Worker, sonst die alte von OneDrive; "" = nur noch aus dem Arbeitsspeicher
   const adresse = async (x) => x.url || (!ohneStrom.has(x) && await LADEN.strom(x)) || (await api(`/items/${encodeURIComponent(x.id)}`))["@microsoft.graph.downloadUrl"] || "";
 
+  /* Weiterspielen bei gesperrtem Bildschirm (C236). Android friert die App ein und nimmt den Player vom Sperrbildschirm, sobald nichts mehr
+     spielt. Darum überbrückt eine lautlose Tonspur die Zeit, in der ein Titel lädt oder das Netz fehlt, und nach einem Abbruch versucht es
+     der Player von selbst weiter: gleicher Titel, gleiche Stelle. Nimmt sich eine andere App den Ton, ist das eine gewöhnliche Pause. */
+  const PAUSEN = [2, 4, 8, 15, 30, 60, 60, 60, 60, 60, 60, 60], stille = document.createElement("audio"); stille.loop = true; let stilleSoll = false;
+  function stilleAn() {
+    if (stilleSoll || unterbrochen()) return; stilleSoll = true;
+    if (!stille.src) {   // 10 Sekunden Ruhe, 8 Bit, 8 kHz
+      const n = 80000, d = new DataView(new ArrayBuffer(44 + n)), w = (o, t) => [...t].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+      w(0, "RIFF"); d.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, "data"); d.setUint32(40, n, true);
+      new Uint8Array(d.buffer, 44).fill(128); stille.src = URL.createObjectURL(new Blob([d], { type: "audio/wav" }));
+    }
+    stille.play().catch(() => { stilleSoll = false; });
+  }
+  function stilleAus() { stilleSoll = false; stille.pause(); }
+  stille.addEventListener("pause", () => { if (stilleSoll && stille.paused) anhalten(); });   // nicht von uns: andere App oder Telefon
+  const nichtMehr = () => { clearTimeout(S.uhr); S.uhr = 0; };
+  // Gleich noch einmal versuchen; false = oft genug probiert
+  function nochmal() {
+    if (S.halt || S.versuche >= PAUSEN.length) return false;
+    nichtMehr(); S.uhr = setTimeout(jetztNochmal, PAUSEN[S.versuche++] * 1000); S.meldung = "Keine Verbindung – es geht von selbst weiter."; stilleAn(); return true;
+  }
+  function jetztNochmal() { if (!S.uhr) return; const x = jetzt(); nichtMehr(); if (!x) return; ohneStrom.delete(x); spiele(S.i, S.ab || S.stelle, true); }
+  addEventListener("online", jetztNochmal);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) merkeReihe(); else jetztNochmal(); });
+
   /* Vorladen (C203): die Tondaten der nächsten 2 Titel, damit es auch bei Funkloch weitergeht. Nur im Arbeitsspeicher.
      Erst wenn der laufende Titel genug Vorsprung hat, und immer nur einer nach dem anderen. Klappt es nicht,
-     bleibt es still und der Titel spielt wie sonst direkt von OneDrive (S.vorab holt dafür weiter die Adresse). */
+     bleibt es still und der Titel spielt wie sonst direkt von OneDrive (S.vorab holt dafür weiter die Adresse).
+     Dazu der laufende Titel selbst (C236): Reißt die Leitung ab, geht es ohne Lücke aus dem Speicher weiter. */
   const VORAUS = 2, MAX = 20 * 1024 * 1024, vorrat = new Map(), pech = new WeakMap();   // Titel → { url, a }; url leer = lädt noch
   const TYP = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" };
   const naechste = () => S.reihe.slice(S.i + 1, S.i + 1 + VORAUS);
@@ -76,7 +102,7 @@
   }
   async function vorladen() {
     if (S.laedt || !S.quelle?.lief || [...vorrat.values()].some((v) => !v.url) || !genugVorsprung()) return;
-    const x = naechste().find((y) => !vorrat.has(y) && !y.url && !privat(y) && !(y.size > MAX) && !(Date.now() - pech.get(y) < 5 * 60e3)); if (!x) return;
+    const n = naechste(), x = [n[0], ...(S.quelle.blob ? [] : [jetzt()]), n[1]].find((y) => y && !vorrat.has(y) && !y.url && !privat(y) && !(y.size > MAX) && !(Date.now() - pech.get(y) < 5 * 60e3)); if (!x) return;
     const v = { url: "", a: new AbortController() }; vorrat.set(x, v);
     try {
       const d = await inSpeicher(x, v.a.signal, MAX); if (vorrat.get(x) !== v) return;
@@ -86,13 +112,14 @@
   const inSpeicher = async (x, signal, max) => LADEN.lesen(await LADEN.datei(x, { signal }), { max, typ: TYP[x.name.split(".").pop().toLowerCase()] });
 
   // ab > 0: angefangenen Titel mit neuer Adresse an dieser Stelle fortsetzen
-  async function spiele(i, ab = 0) {
+  async function spiele(i, ab = 0, erneut = false) {
     if (i < 0 || i >= S.reihe.length) return;
+    nichtMehr(); if (!erneut && i !== S.i) S.versuche = 0;
     const lauf = ++S.lauf; S.i = i; S.meldung = ""; S.stelle = S.ab = ab; S.halt = false; S.laedt = true; const x = jetzt();
     if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
     zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(), blob = !!url, ganz = false;   // ganz = gerade eben vollständig geladen
     try {
-      if (!blob) abbrechen();   // der gewünschte Titel hat die Leitung für sich
+      if (!blob) { stilleAn(); abbrechen(); }   // der gewünschte Titel hat die Leitung für sich
       if (blob) { /* liegt schon da */ }
       else if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
       else { ton.pause(); url = await adresse(x); }
@@ -105,26 +132,27 @@
       S.vorab = null; S.quelle = { x, seit, blob, strom: LADEN.istStrom(url) }; ton.src = url; aufraeumen();
       const los = S.halt ? null : ton.play(); coverHolen(x, x.id && !blob ? (signal) => LADEN.datei(x, { signal }) : url);
       await los; if (lauf !== S.lauf) return;
-      S.fehler = 0; S.quelle.lief = !!los;
+      S.fehler = 0; S.quelle.lief = !!los; merkeReihe();
     } catch (e) {
       if (lauf !== S.lauf) return;
       if (e.name === "AbortError") { /* beim Laden angehalten: ▶ macht weiter */ }
       else if (e.name === "NotAllowedError") S.meldung = "Zum Abspielen auf ▶ tippen.";
       else if (blob && !ganz) { verwerfen(x); pech.set(x, Date.now()); return spiele(i, ab); }   // Vorgeladenes taugt nicht: direkt abspielen
       else if (S.quelle?.x === x && S.quelle.strom && !ohneStrom.has(x) && navigator.onLine !== false) { ohneStrom.add(x); return spiele(i, ab); }   // neuer Weg ging nicht: der bisherige
+      else if ((e.offline || e.status === 429 || e.status >= 500 || (navigator.onLine === false && !blob)) && nochmal()) { /* geht von selbst weiter */ }
       else if (e.offline || e.status || e.message === "Nicht angemeldet") S.meldung = e.offline ? "Keine Verbindung – Musik gibt es nur online." : e.message;
       else if (ab || S.halt) S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen.";   // der Titel lief schon: nie überspringen
       else {
         // Nicht abspielbar: überspringen, nach drei Fehlern in Folge anhalten
         S.laedt = false; S.fehler++; const m = `„${titel(x)}“ lässt sich nicht abspielen.`;
         if (S.fehler < 3 && i + 1 < S.reihe.length) { await spiele(i + 1); if (!S.meldung) S.meldung = m; } else S.meldung = m;
-        return zeigen();
+        if (!S.uhr) stilleAus(); return zeigen();
       }
     }
-    S.laedt = false; zeigen();
+    S.laedt = false; if (!S.uhr) stilleAus(); zeigen();
   }
   function starten(liste, i, gemischt) {
-    S.zufall = !!gemischt; S.fehler = 0; S.vorab = null;
+    S.zufall = !!gemischt; S.fehler = S.versuche = 0; S.vorab = null;
     S.reihe = liste.slice();
     if (gemischt) { mischen(S.reihe); i = 0; }
     return spiele(i);
@@ -136,12 +164,12 @@
     aufraeumen(); zeigen();
   }
   // Pause von innen (Knopf, Mikrofon, Video); auch ein noch ladender Titel startet dann nicht
-  function anhalten() { S.halt = true; ton.pause(); }
+  function anhalten() { S.halt = true; nichtMehr(); stilleAus(); ton.pause(); zeigen(); }
   // Weiter an derselben Stelle. Ist die Adresse alt oder defekt, wird sie neu geholt.
   async function weiter() {
     const x = jetzt(); if (!x) return;
-    const ab = S.ab || S.stelle;
-    if (S.quelle?.x !== x || ton.error || (!x.url && !S.quelle.blob && !S.quelle.strom && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
+    const ab = S.ab || S.stelle; S.versuche = 0;
+    if ((!S.quelle?.blob && vorrat.get(x)?.url) || S.quelle?.x !== x || ton.error || (!x.url && !S.quelle.blob && !S.quelle.strom && Date.now() - S.quelle.seit > FRISCH)) return spiele(S.i, ton.ended ? 0 : ab);
     const lauf = S.lauf; S.halt = false; S.meldung = "";
     try { await ton.play(); if (S.quelle) S.quelle.lief = true; }
     catch (e) {
@@ -155,14 +183,14 @@
   // Während eine neue Adresse geladen wird, gilt der Sprung danach
   function springen(s) { S.stelle = s; if (S.ab || ton.error) S.ab = s; else ton.currentTime = s; }
   function stopp() {
-    S.lauf++; S.abruf?.abort(); ton.pause(); ton.removeAttribute("src"); ton.load();
-    Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); aufraeumen(); zeigen();
+    S.lauf++; S.halt = true; nichtMehr(); stilleAus(); S.abruf?.abort(); ton.pause(); ton.removeAttribute("src"); ton.load();
+    Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); aufraeumen(); merkeReihe(); zeigen();
   }
 
   ton.addEventListener("ended", () => { if (S.i + 1 < S.reihe.length) vor(); else zeigen(); });
   ["play", "pause"].forEach((n) => ton.addEventListener(n, () => zeigen()));
   ton.addEventListener("loadedmetadata", () => { if (S.ab && S.ab < ton.duration) ton.currentTime = S.ab; S.ab = 0; zeigen(); });
-  const merken = () => { if (!S.ab && !S.laedt && !ton.error && S.quelle?.x === jetzt()) S.stelle = ton.currentTime; };
+  const merken = () => { if (!S.ab && !S.laedt && !ton.error && S.quelle?.x === jetzt()) S.stelle = ton.currentTime; if (S.versuche && S.stelle > S.ab5 + 5) S.versuche = 0; };
   ton.addEventListener("seeking", merken);
   ton.addEventListener("timeupdate", () => {
     merken(); fortschritt(); vorladen();
@@ -176,11 +204,21 @@
   // Abbruch mitten im Titel (Adresse abgelaufen, Verbindung weg): neue Adresse, gleiche Stelle. Beim Start meldet spiele() den Fehler.
   ton.addEventListener("error", () => {
     if (S.laedt || !S.quelle?.lief || S.quelle.x !== jetzt()) return;
+    if (ausSpeicher()) return; S.ab5 = S.stelle;
     if (S.quelle.blob) { const x = jetzt(); verwerfen(x); pech.set(x, Date.now()); }
     if (!ton.paused && Date.now() - S.erneuert > 60e3) { S.erneuert = Date.now(); spiele(S.i, S.stelle); return; }
+    if (!ton.paused && nochmal()) return zeigen();
     S.meldung = "Unterbrochen. Zum Weiterhören auf ▶ tippen."; zeigen();
   });
-  ton.addEventListener("waiting", () => { if (!S.quelle?.blob) abbrechen(); });   // laufender Titel stockt: Leitung frei machen
+  // Laufender Titel stockt: aus dem Speicher weiter, wenn er dort liegt; sonst Leitung frei machen und nach 20 Sekunden neu verbinden
+  const ausSpeicher = () => !S.quelle?.blob && !ton.paused && !!vorrat.get(jetzt())?.url && (spiele(S.i, S.ab || ton.currentTime || S.stelle), true);
+  let stockt = 0; const fliesst = () => clearTimeout(stockt);
+  ton.addEventListener("waiting", () => {
+    if (S.laedt || S.quelle?.blob) return; if (ausSpeicher()) return; abbrechen(); fliesst(); const lauf = S.lauf;
+    stockt = setTimeout(() => { if (lauf === S.lauf && !S.laedt && !ton.paused && ton.readyState < 3) { S.ab5 = S.stelle; spiele(S.i, S.stelle, true); } }, 20e3);
+  });
+  ["playing", "pause", "emptied"].forEach((n) => ton.addEventListener(n, fliesst));
+  ton.addEventListener("playing", stilleAus);
   window.RB_MEDIEN?.anmelden({ el: ton, halt: anhalten });
   navigator.audioSession?.addEventListener?.("statechange", () => zeigen());
 
@@ -203,7 +241,9 @@
       angezeigt = neu;
       if (window.MediaMetadata) ms.metadata = x ? new MediaMetadata({ title: titel(x), artist: x.audio?.artist || "", album: x.audio?.album || "Musik", artwork: [c ? { src: c.url, sizes: "512x512", type: c.typ } : { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] }) : null;
     }
-    ms.playbackState = !x ? "none" : laeuft() ? "playing" : "paused";
+    // Titelwechsel, Laden und Warten aufs Netz sind keine Pause: Sonst verschwindet der Player vom Sperrbildschirm (C236)
+    const dran = laeuft() || (!S.halt && !unterbrochen() && (S.laedt || S.uhr || (ton.ended && S.i + 1 < S.reihe.length)));
+    ms.playbackState = !x ? "none" : dran ? "playing" : "paused";
   }
 
   /* Liedtext (C216): in der Großansicht statt des Covers, zum Mitsingen. Steht in der MP3-Datei, geladen erst beim Umschalten.
@@ -453,7 +493,7 @@
     try {
       if (!x?.id) return sessionStorage.removeItem(MERK);
       sessionStorage.setItem(MERK, JSON.stringify({ seit: Date.now(), reihe: l.map(({ id, name, size, audio }) => ({ id, name, size, audio, file: {} })), i: l.indexOf(x),
-        stelle: ton.ended ? 0 : S.ab || S.stelle, zufall: S.zufall, lief: laeuft() || (S.laedt && !S.halt) }));
+        stelle: ton.ended ? 0 : S.ab || S.stelle, zufall: S.zufall, lief: laeuft() || ((S.laedt || !!S.uhr) && !S.halt) }));
     } catch {}
   }
   async function fortsetzen() {
@@ -471,5 +511,5 @@
     if (!e.persisted) return; let m = null; try { m = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
     if (m?.lief && S.i >= 0 && !laeuft() && Date.now() - m.seit < VON_SELBST) weiter(); else zeigen();
   });
-  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: [...vorrat].filter(([, v]) => v.url).map(([x]) => x.name) }) };
+  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: S.reihe.filter((x) => vorrat.get(x)?.url).map((x) => x.name) }) };
 })();

@@ -198,8 +198,8 @@ Die Liste ist nach dem heutigen Ordner der Lieder gruppiert, jeder Ordner hat ei
 **Liedtext:** steht nur in der MP3-Datei (Eintrag `USLT`, wie bei Mp3tag), `bestand.json` merkt sich nur `text: true`. Die App lädt ihn erst beim Umschalten von Cover auf „Liedtext“ oder im Formular.
 Zeilen mit Zeit wie `[01:23.4]` (LRC) laufen mit. Texte trägt der Nutzer selbst ein; sie kommen nicht ins Repo, ins KI-Gedächtnis oder ins Protokoll.
 
-**Musikwünsche (C236):** Medien › Musik › „Musikwünsche“ hat zwei Felder, Lied und Interpret, und schreibt direkt in `Musik/Musikwünsche.xlsx` (Tabelle `Musikwuensche`, Spalten `Lied` und `Interpret`). Die Excel ist die einzige Liste, die App hält keine Kopie.
-Liegt das Lied schon in der Musik, fragt die App vor dem Eintragen nach. Gemeldet wird „steht jetzt in der Excel“ erst nach erneutem Lesen. Test: `tests/musik-wuensche-c236-test.js`.
+**Musikwünsche (C238):** Medien › Musik › „Musikwünsche“ hat zwei Felder, Lied und Interpret, und schreibt direkt in `Musik/Musikwünsche.xlsx` (Tabelle `Musikwuensche`, Spalten `Lied` und `Interpret`). Die Excel ist die einzige Liste, die App hält keine Kopie.
+Liegt das Lied schon in der Musik, fragt die App vor dem Eintragen nach. Gemeldet wird „steht jetzt in der Excel“ erst nach erneutem Lesen. Test: `tests/musik-wuensche-c238-test.js`.
 
 **Playlists:** Unter „Playlists“ eine leere Liste anlegen und über „Lieder auswählen“ aus allen Liedern an- und abwählen, mit Suche (C223). Geschrieben wird gesammelt bei „Speichern“, die Musikdateien bleiben unberührt.
 

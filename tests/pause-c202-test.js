@@ -55,7 +55,10 @@ const H = require('./musik-hilfe.js'); const lied = H.ton(120), clip = fs.readFi
       pruef('Neue App-Fassung lädt nicht neu, solange Musik pausiert', await p.evaluate(() => window.__noch === true) && s && pausiert(s), s);
     }),
     seite('Alte Adresse', async (h) => {
-      const { p, pruef, bis } = h; await musikAn(h); await p.evaluate(() => { __ton.pause(); __spaeter = 3 * 3600e3; }); await p.waitForTimeout(200);
+      const { p, pruef, bis } = h;
+      // Titel nicht im Speicher (z. B. zu groß), sonst spielte er seit C236 auch ohne Netz weiter
+      await p.addInitScript(() => { const f = fetch; window.fetch = (u, ...a) => (/localhost:\d+\/T\d|contentStream/.test(String(u)) ? Promise.reject(new TypeError('CORS')) : f(u, ...a)); });
+      await musikAn(h); await p.evaluate(() => { __ton.pause(); __spaeter = 3 * 3600e3; }); await p.waitForTimeout(200);
       await p.route('https://graph.microsoft.com/**/items/T2', (r) => r.abort()); await p.click('.mu-spieler [data-mu="pause"]'); await p.waitForTimeout(600); let s = await stand(p);
       pruef('ohne Netz: Meldung, Titel und Stelle bleiben', !s.laeuft && s.i === 1 && s.stelle >= 40 && s.stelle < 44 && /Keine Verbindung/.test(await p.innerText('.mu-spieler')), s);
       await p.unroute('https://graph.microsoft.com/**/items/T2'); const n = od.anfragen.length; await weiter(h, 'nach 3 Stunden mit neuer Adresse an derselben Stelle');
