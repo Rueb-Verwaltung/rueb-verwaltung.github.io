@@ -13,7 +13,8 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
       const u = decodeURIComponent(r.request().url()), json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
       if (u.includes('/root:/Erinnerungen')) return json(u.includes('/children') ? { value: [{ id: 'O', name: '2018', folder: { childCount: 1 } }] } : { id: 'E' });
       if (u.includes('/root:/Musik?')) return json({ id: 'M' });
-      if (u.includes('/items/root/children')) return json({ value: [{ id: 'O', name: 'Urlaub', folder: { childCount: 3 } }] });
+      if (u.includes('/root:/Filme?')) return json({ id: 'FI' });
+      if (u.includes('/items/FI/children')) return json({ value: [{ id: 'O', name: 'Urlaub', folder: { childCount: 3 } }] });
       if (u.includes('/items/O/children')) return json({ value: ['1.jpg', '2.jpg', '3.webm'].map((name, i) => ({ id: 'D' + i, name, file: {} })) });
       if (u.includes('/items/M/children')) return json({ value: [] });
       if (u.includes('/thumbnails/')) return json({ url: 'https://dl.test/bild' });
@@ -31,7 +32,7 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     const titel = () => p.innerText('.med h2'); const zurueck = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(350); };
 
     await p.goto('http://localhost:8780/'); await p.waitForTimeout(900);
-    await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#dateien"]'); await p.waitForSelector('[data-ordner="root"]'); await p.click('[data-ordner="root"]'); await p.waitForSelector('[data-ordner="O"]'); await p.click('[data-ordner="O"]');
+    await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#dateien"]'); await p.waitForSelector('[data-ordner="FI"]'); await p.click('[data-ordner="FI"]'); await p.waitForSelector('[data-ordner="O"]'); await p.click('[data-ordner="O"]');
     await p.waitForSelector('[data-sicht="0"]'); await p.click('[data-sicht="0"]'); await p.waitForSelector('.med-gross img');
     await zug([[300, 350]], [[120, 360]]); await p.waitForSelector('.med-gross img'); pruef('nach links wischen = nächstes', await nr() === '2', await nr());
     await zug([[120, 350]], [[300, 340]]); await p.waitForSelector('.med-gross img'); pruef('nach rechts wischen = vorheriges', await nr() === '1');
@@ -49,13 +50,13 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     pruef('Zurück-Geste: Video aus, Ordner bleibt', await p.evaluate(() => __v.paused && !RB_MEDIEN.offen()) && await titel() === 'Urlaub');
     await p.click('[data-sicht="2"]'); await p.waitForSelector('.med-gross video'); await zug([[300, 300]], [[300, 302]]); await zug([[100, 300]], [[300, 300]]); pruef('Wischen über dem Video blättert', await nr() === '2', await nr());
     await p.click('.med-gross [data-zu]'); await p.waitForTimeout(350);
-    await zurueck(); pruef('Zurück-Geste: ein Ordner höher', await titel() === 'Ganzes OneDrive', await titel());
-    await p.click('.med [data-zu]'); await p.waitForTimeout(350); pruef('Pfeil: ein Ordner höher', await titel() === 'Dateien');
+    await zurueck(); pruef('Zurück-Geste: ein Ordner höher', await titel() === 'Filme', await titel());
+    await p.click('.med [data-zu]'); await p.waitForTimeout(350); pruef('Pfeil: ein Ordner höher', await titel() === 'Filme & Serien');
     await zurueck(); pruef('Zurück-Geste: Medien zu, App bleibt auf der Startseite', await p.locator('.med').count() === 0 && new URL(p.url()).pathname === '/' && !/#(medien|dateien|erinnerungen)/.test(p.url()), p.url());
-    await p.click('a.modul[href="#medien"]'); await p.waitForSelector('.eri [data-ordner="O"]'); await p.click('.eri [data-ordner="O"]'); await p.waitForSelector('.eri [data-i="0"]');
+    await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#erinnerungen"]'); await p.waitForSelector('.eri [data-ordner="O"]'); await p.click('.eri [data-ordner="O"]'); await p.waitForSelector('.eri [data-i="0"]');
     await zurueck(); pruef('Erinnerungen: Zurück eine Ebene höher', await p.innerText('.eri h2') === 'Erinnerungen' && await p.locator('.eri [data-ordner="O"]').count() === 1);
     await zurueck(); pruef('Erinnerungen: dann zu', await p.locator('.eri').count() === 0 && await p.locator('.med').count() === 0);
-    await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#musik"]'); await p.waitForSelector('.mu'); await zurueck(); pruef('Musik über die Leiste: Zurück schließt Medien ganz', await p.locator('.mu, .eri, .med').count() === 0 && new URL(p.url()).pathname === '/');
+    await p.click('a.modul[href="#medien"]'); await p.waitForSelector('.mu'); await zurueck(); pruef('Medien beginnt mit Musik (C235): Zurück schließt Medien ganz', await p.locator('.mu, .eri, .med').count() === 0 && new URL(p.url()).pathname === '/');
     pruef('Kein seitliches Überlaufen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); pruef('Keine Fehler', errs.length === 0, errs);
     await ctx.close();
   }));

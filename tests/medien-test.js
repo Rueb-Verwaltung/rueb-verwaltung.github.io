@@ -16,7 +16,8 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     if (u.includes('/root:/To Do/Musik?')) return json({ id: 'MU' });
     if (u.includes('/root:/Erinnerungen?')) return json({ id: 'ER' });
-    if (u.includes('/items/root/children')) return json({ value: [{ id: 'MIX', name: 'Urlaub', folder: { childCount: 8 } }, { id: 'PV', name: 'PRIVAT Versuche', folder: { childCount: 1 } }] });
+    if (u.includes('/root:/Filme?')) return json({ id: 'FI' });
+    if (u.includes('/items/FI/children')) return json({ value: [{ id: 'MIX', name: 'Urlaub', folder: { childCount: 8 } }, { id: 'PV', name: 'PRIVAT Versuche', folder: { childCount: 1 } }] });
     if (u.includes('/items/MIX/children') && !u.includes('seite2')) return json({ value: [d('F1', '1 Strand.heic', { image: {}, thumbnails: th }), d('V2', '2 Musikvideo.webm', { video: { duration: 90000 }, thumbnails: th }), d('X1', 'brief.pdf'), d('PX', 'privat.jpg', { image: {} })], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/drive/items/MIX/children?seite2' });
     if (u.includes('seite2')) return json({ value: [d('V3', '3 Alt.wmv', { video: {} }), d('T1', '4 Lied.wav'), d('T2', '5 Lied.mp3', { audio: { duration: 200000 } })] });
     if (u.includes('/thumbnails/0/c2048x2048')) return json({ url: 'https://dl.test/bild.svg' });
@@ -36,10 +37,10 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   const da = (sel) => p.waitForSelector(sel, { timeout: 5000 }).then(() => true, () => false);
   const bis = (f, a) => p.waitForFunction(f, a, { timeout: 6000 }).then(() => true, () => false);
   await p.goto('http://localhost:8780/'); await p.waitForTimeout(1000);
-  await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#dateien"]'); await da('[data-ordner="root"]');
+  await p.click('a.modul[href="#medien"]'); await p.click('.med-nav a[href="#dateien"]'); await da('[data-ordner="FI"]');
   let t = await p.innerText('.med');
-  pruef('Einstieg: nur vorhandene Quellen, OneDrive und Gerät', /Ganzes OneDrive[\s\S]*Datei vom Gerät[\s\S]*Erinnerungen[\s\S]*Musik[\s\S]*Dateien/.test(t) && !/Filme|Serien/.test(t), t);
-  await p.click('[data-ordner="root"]'); await da('[data-ordner="MIX"]');
+  pruef('Einstieg: nur vorhandene Quellen und Gerät, kein ganzes OneDrive (C235)', /Filme[\s\S]*Datei vom Gerät[\s\S]*Musik[\s\S]*Erinnerungen[\s\S]*Filme & Serien/.test(t) && !/OneDrive/.test(t) && await p.locator('.med [data-ordner]').count() === 1, t);
+  await p.click('[data-ordner="FI"]'); await da('[data-ordner="MIX"]');
   pruef('PRIVAT-Ordner unsichtbar', !/privat/i.test(await p.innerText('.med')));
   await p.click('[data-ordner="MIX"]'); await da('[data-ton]');
   t = await p.$$eval('[data-sicht]', (l) => l.map((x) => x.getAttribute('aria-label')));
@@ -84,6 +85,6 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(250); } await p.waitForTimeout(200);
   pruef('Geschlossen: Musik läuft weiter, Leiste über dem Menü', await p.locator('.med').count() === 0 && await p.locator('#unten .mu-leiste').isVisible() && await p.evaluate(() => RB_MUSIK.laeuft()));
   pruef('PRIVAT nie abgerufen', !geladen.some((u) => /items\/P[VX]/.test(u)));
-  pruef('Nur gelesen, nichts geschrieben', schreib.length === 0, schreib); pruef('Keine Fehler', errs.length === 0, errs);
+  pruef('Nur gelesen, nichts geschrieben', schreib.length === 0, schreib); pruef('OneDrive nie im Ganzen gelistet (C235)', !geladen.some((u) => u.includes('/items/root/'))); pruef('Keine Fehler', errs.length === 0, errs);
   await b.close(); console.log(ok ? 'MEDIEN: BESTANDEN' : 'MEDIEN: FEHLER'); process.exit(ok ? 0 : 1);
 })();

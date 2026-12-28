@@ -1,6 +1,6 @@
 /* Medien (C118): Fotos, Videos und Musik aus OneDrive oder vom Gerät öffnen.
-   Aufbau wie im Kalender (C229): unten die Leiste Erinnerungen (erinnerungen.js), Musik (musik.js), Dateien (hier, #dateien).
-   „#medien“ ist der Einstieg und öffnet den ersten Bereich. Dazu ein gemeinsamer Betrachter für alle Module:
+   Aufbau wie im Kalender (C229): unten die Leiste Musik (musik.js), Erinnerungen (erinnerungen.js), Filme & Serien (hier, Adresse weiter #dateien; C235).
+   „#medien“ ist der Einstieg und öffnet den ersten Bereich, die Musik. Dazu ein gemeinsamer Betrachter für alle Module:
      RB_MEDIEN.zeigen(liste, i, { mehr })   Fotos/Videos groß, blättern, weiterschauen
      RB_MEDIEN.abspielen(liste, i)          beliebige Mischung; Ton geht an den Musikplayer (musik.js)
    Dazu gilt für Musik und Videos gemeinsam: Es spielt immer nur einer, und geht ein Mikrofon an, pausiert er (C202).
@@ -16,12 +16,12 @@
 (function () {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive", STELLEN = "rb.medien.stellen";
   // Einstiege: gezeigt wird nur, was es gibt; je Zeile gilt der erste gefundene Ort
-  const QUELLEN = [["Videos", ["Videos"]], ["Filme", ["Filme"]], ["Serien", ["Serien"]]];
+  const QUELLEN = [["Filme", ["Filme"]], ["Serien", ["Serien"]], ["Videos", ["Videos"]]];
   // Bereiche der Leiste unten (C229): Adresse, Name, Symbol, Öffner
   const BEREICHE = [
-    ["#erinnerungen", "Erinnerungen", "M4 5.5h16v13H4zM4 15.5l4.5-4.500 4 4 2.500-2.500 5 5M15.500 9h.01", () => window.RB_ERI?.oeffnen()],
     ["#musik", "Musik", "M9 17.500V6l10-2v11.500M9 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z", () => window.RB_MUSIK?.oeffnen()],
-    ["#dateien", "Dateien", "M3.500 6.500h6l2 2.500h9v10h-17z", () => oeffnen()],
+    ["#erinnerungen", "Erinnerungen", "M4 5.5h16v13H4zM4 15.5l4.5-4.500 4 4 2.500-2.500 5 5M15.500 9h.01", () => window.RB_ERI?.oeffnen()],
+    ["#dateien", "Filme & Serien", "M3.500 5.500h17v13h-17zM8 5.500v13M16 5.500v13M3.500 9.800H8M3.500 14.200H8M16 9.800h4.500M16 14.200h4.500", () => oeffnen()],
   ];
   const SEITEN = 10;
   const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -205,7 +205,7 @@
       document.head.appendChild(st);
     }
     const n = document.createElement("nav"); n.className = "med-nav"; n.setAttribute("aria-label", "Bereiche");
-    n.innerHTML = BEREICHE.map(([h, t, d]) => `<a href="${h}"${h === hash ? ` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${t}</span></a>`).join("");
+    n.innerHTML = BEREICHE.map(([h, t, d]) => `<a href="${h}"${h === hash ? ` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${escH(t)}</span></a>`).join("");
     n.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); wege.get(hash)?.wechseln(a.getAttribute("href")); });
     box.appendChild(n);
   }
@@ -675,7 +675,7 @@
       for (const o of orte) try { return { id: (await api(`/root:/${pfad(o)}?$select=id`)).id, name }; } catch (e) { if (e.status !== 404) throw e; }
       return null;
     };
-    return [...(await Promise.all(QUELLEN.map(finden))).filter(Boolean), { id: "root", name: "Ganzes OneDrive" }];
+    return (await Promise.all(QUELLEN.map(finden))).filter(Boolean);
   }
 
   function vomGeraet() {
@@ -689,11 +689,11 @@
 
   function oeffnen() {
     stil(); if (document.querySelector(".med")) return;
-    const box = document.createElement("div"); box.className = "med"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Dateien");
-    box.innerHTML = `<div class="med-oben"><button type="button" data-zu aria-label="Zurück">←</button><h2>Dateien</h2></div><div class="med-flaeche"><div class="med-innen"></div></div>
+    const box = document.createElement("div"); box.className = "med"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Filme und Serien");
+    box.innerHTML = `<div class="med-oben"><button type="button" data-zu aria-label="Zurück">←</button><h2>Filme &amp; Serien</h2></div><div class="med-flaeche"><div class="med-innen"></div></div>
       <div class="med-fuss" data-mu-leiste><div class="med-werkzeug"><button type="button" class="med-geraet">Datei vom Gerät öffnen</button>${window.RB_FERNSEHER ? `<button type="button" class="med-tv">Fernseher</button>` : ""}</div></div>`;
     leiste(box, "#dateien"); document.body.appendChild(box);
-    const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Dateien" }], ladung = 0;
+    const fl = box.querySelector(".med-innen"); let stapel = [{ id: null, name: "Filme & Serien" }], ladung = 0;
     const weg = verlauf("#dateien", { tiefe: () => stapel.length, auf: (n) => { stapel = stapel.slice(0, n); laden(); }, zu: () => { box.remove(); removeEventListener("keydown", taste); window.RB_MUSIK?.zeigen(); } });
     const zurueck = () => weg.zuTiefe(stapel.length - 1);
     const taste = (e) => { if (e.key === "Escape" && !B && !document.querySelector(".mu, .eri")) zurueck(); };
@@ -714,7 +714,7 @@
       malen(`${d.ordner.length ? `<ul class="med-liste">${d.ordner.map((o) => zeile(o, "ordner", (o.folder?.childCount ?? "") + " ›")).join("")}</ul>` : ""}
         ${d.sicht.length ? `<div class="med-raster">${d.sicht.map(kachel).join("")}</div>` : ""}
         ${d.ton.length ? `<ul class="med-liste">${d.ton.map((x) => zeile(x, "ton", dauer(x.audio?.duration))).join("")}</ul>` : ""}
-        ${d.ordner.length + d.sicht.length + d.ton.length ? "" : `<p class="med-info">Hier liegen keine Fotos, Videos oder Musik.</p>`}
+        ${d.ordner.length + d.sicht.length + d.ton.length ? "" : `<p class="med-info">${hier.id ? "Hier liegen keine Fotos, Videos oder Musik." : "Noch keine Filme oder Serien gefunden. Legen Sie im OneDrive auf der obersten Ebene die Ordner „Filme“ und „Serien“ an, dann erscheinen sie hier. Am besten als MP4."}</p>`}
         ${d.mehr ? `<p class="med-info">Sehr großer Ordner: Es werden nur die ersten ${SEITEN * 200} Einträge gezeigt.</p>` : ""}`);
       fl.parentElement.scrollTop = 0;
       fl.querySelectorAll("[data-ordner]").forEach((b, i) => b.addEventListener("click", () => { stapel.push(d.ordner[i]); weg.tiefer(); laden(); }));
@@ -725,7 +725,7 @@
   }
   const ausAdresse = () => {
     if (location.hash === "#dateien") oeffnen();
-    else if (location.hash === "#medien" && window.RB_ERI) { history.replaceState(history.state, "", BEREICHE[0][0]); BEREICHE[0][3](); }
+    else if (location.hash === "#medien" && window.RB_MUSIK) { history.replaceState(history.state, "", BEREICHE[0][0]); BEREICHE[0][3](); }
   };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());

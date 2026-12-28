@@ -40,7 +40,8 @@ const server = http.createServer(async (q, r) => {
   if (u.pathname.startsWith("/__graph/")) {
     const p = decodeURIComponent(u.pathname); if (q.method !== "GET" && !p.endsWith("$batch")) schreib.push(q.method + p);
     if (q.headers.authorization !== "Bearer gut") return json({}, 401);
-    if (/items\/root\/children$/.test(p)) return json({ value: [eintrag("F1", "1 Strand.heic", { image: {} }), eintrag("F2", "2 Wald.jpg", { image: {} }), eintrag("V1", "3 Fest.webm", { video: { duration: 90000 }, size: clip.length }), eintrag("V2", "4 Alt.wmv", { video: {}, size: 5 })] });
+    if (/root:\/Filme$/.test(p)) return json({ id: "FI" });
+    if (/items\/FI\/children$/.test(p)) return json({ value: [eintrag("F1", "1 Strand.heic", { image: {} }), eintrag("F2", "2 Wald.jpg", { image: {} }), eintrag("V1", "3 Fest.webm", { video: { duration: 90000 }, size: clip.length }), eintrag("V2", "4 Alt.wmv", { video: {}, size: 5 })] });
     if (/v1\.0.*thumbnails\/0\/\w+\/content$/.test(p)) { r.writeHead(200, { "content-type": "image/svg+xml" }); return r.end(svg); }
     if (/v1\.0.*items\/V1\/contentStream$/.test(p) && stromGeht) return film();
     const i = /items\/([FV]\d)$/.exec(p); if (i) return json({ id: i[1], size: clip.length, "@microsoft.graph.downloadUrl": "https://dl.test/" + i[1] });
@@ -86,7 +87,7 @@ try {
   await P.frage(`document.querySelector(".fs input").value = ${JSON.stringify(code.toLowerCase())}`); await P.tippe(".fs button.haupt");
   const verb = await P.bis(`RB_FERNSEHER.verbunden()`, 40000); pruef("Verbunden (Code klein geschrieben)", verb, await P.frage(`document.querySelector(".fs")?.innerText`)); if (!verb) throw new Error("keine Verbindung");
   pruef("Vermittlung sieht nur Verschlüsseltes", post.length === 2 && !post.some((x) => /candidate:|"sdp|fingerprint:/i.test(x) || x.includes(code.replace("-", "")))); await P.bild("handy-2-verbunden");
-  await P.tippe(".fs [data-zu]"); await warten(400); await P.tippe('[data-ordner="root"]');   // Fenster zu = ein Schritt im Verlauf zurück, das läuft kurz nach
+  await P.tippe(".fs [data-zu]"); await warten(400); await P.tippe('[data-ordner="FI"]');   // Fenster zu = ein Schritt im Verlauf zurück, das läuft kurz nach
 
   await P.tippe('[data-sicht="0"]'); pruef("Foto (HEIC) erscheint auf dem Fernseher", await T.bis(`document.querySelector("#buehne img")?.naturalWidth === 800 && document.querySelector("#tafel").hidden`)); await T.bild("tv-3-foto");
   pruef("Foto bleibt auch am Handy zu sehen", await P.bis(`!!document.querySelector(".med-gross img")`)); await P.bild("handy-3-foto");
