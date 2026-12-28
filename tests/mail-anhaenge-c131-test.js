@@ -85,7 +85,7 @@ const { chromium, devices } = require('playwright');
   await p.click('[data-mail="M1"]'); await p.waitForTimeout(800);
   await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Kurz'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
   await p.click('#dlg2 [data-an="nein"]'); await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="nein"]'); await p.click('#sf-senden'); await p.waitForTimeout(900);
-  pruef('„Nicht mitschicken“: normale Antwort, keine Anhänge kopiert', calls.some((c) => /POST \/messages\/M1\/reply /.test(c)) && !calls.some((c) => /attachments/.test(c)), calls);
+  pruef('„Nicht mitschicken“: normale Antwort, keine Anhänge kopiert', calls.some((c) => /POST \/messages\/M1\/createReply /.test(c)) && gesendet().length === 1 && /\/E\d\/send /.test(gesendet()[0]) && !calls.some((c) => /attachments/.test(c)), calls);
 
   // 3. Mail ohne Anhang: keine Frage
   await p.click('[data-mail="M2"]'); await p.waitForTimeout(800);

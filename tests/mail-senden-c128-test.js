@@ -22,6 +22,7 @@ const { chromium, devices } = require('playwright');
       if (u.includes('mailFolders/sentitems/messages')) return json({ value: [] });
       const mm = /\/messages\/([MD]\d)/.exec(u);
       if (mm && u.includes('/attachments')) return json({ value: [{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'A1', name: 'Zaehler.pdf', contentType: 'application/pdf', isInline: false, size: 2000 }] });
+      if (/\/createReply(All)?$/.test(u)) return json({ id: 'D9', subject: 'AW: x', body: { contentType: 'html', content: '<html><body><div id="divRplyFwdMsg">Von: x</div></body></html>' } }, 201);
       if (mm && /\/(send|reply|replyAll)$/.test(u.replace(/\?.*$/, ''))) return r.fulfill({ status: 202, body: '' });
       if (u.includes('sentitems/messages?$filter')) return json({ value: [{ id: 'S1', webLink: 'https://outlook.test/S1' }] });
       if (/\/messages\/(S1|D1|D2)\/\$value$/.test(u)) return r.fulfill({ status: 200, contentType: 'message/rfc822', body: u.includes('S1') ? 'GESENDET' : 'ENTWURF' });
@@ -60,14 +61,14 @@ const { chromium, devices } = require('playwright');
   await p.click('#p-aktion'); await p.click('#p-antworten'); await p.waitForTimeout(400); await p.fill('#p-text', 'Danke'); await p.click('#pform button[type=submit]'); await p.waitForTimeout(500);
   pruef('Senden öffnet Popup mit beiden Fragen, nichts vorgewählt', await p.isVisible('#dlg2') && (await p.locator('#dlg2 [data-aw]').count()) === 5 && (await p.locator('#dlg2 [data-ab]').count()) === 2 && (await p.locator('#dlg2 [aria-pressed=true]').count()) === 0);
   await p.click('#sf-senden'); await p.waitForTimeout(300);
-  pruef('Ohne Wahl: nicht gesendet, Aufgabe markiert', !calls.some((c) => /reply/.test(c)) && await p.locator('#dlg2 #aw.fehlt').count() === 1, calls);
+  pruef('Ohne Wahl: nicht gesendet, Aufgabe markiert', !calls.some((c) => /reply|\/send/i.test(c)) && await p.locator('#dlg2 #aw.fehlt').count() === 1, calls);
   await p.click('#dlg2 [data-aw="keine"]'); await p.click('#sf-senden'); await p.waitForTimeout(300);
-  pruef('Ohne Ablage-Wahl: nicht gesendet, Ablage markiert', !calls.some((c) => /reply/.test(c)) && await p.locator('#dlg2 #ab.fehlt').count() === 1);
+  pruef('Ohne Ablage-Wahl: nicht gesendet, Ablage markiert', !calls.some((c) => /reply|\/send/i.test(c)) && await p.locator('#dlg2 #ab.fehlt').count() === 1);
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(400);
-  pruef('Abbrechen: nicht gesendet, Antwort bleibt', !calls.some((c) => /reply/.test(c)) && await p.inputValue('#p-text') === 'Danke');
+  pruef('Abbrechen: nicht gesendet, Antwort bleibt', !calls.some((c) => /reply|\/send/i.test(c)) && await p.inputValue('#p-text') === 'Danke');
   await p.click('#pform button[type=submit]'); await p.waitForTimeout(400);
   await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="nein"]'); await p.click('#sf-senden'); await p.waitForTimeout(900);
-  pruef('Antwort mit „Keine“/„Nicht ablegen“: gesendet, keine Aufgabe, keine Datei', calls.some((c) => /\/messages\/M1\/reply /.test(c)) && kalender.length === 0 && dateien.length === 0, { calls, kalender, dateien });
+  pruef('Antwort mit „Keine“/„Nicht ablegen“: gesendet, keine Aufgabe, keine Datei', calls.some((c) => /\/messages\/M1\/createReply /.test(c)) && calls.filter((c) => /\/messages\/D9\/send/.test(c)).length === 1 && kalender.length === 0 && dateien.length === 0, { calls, kalender, dateien });
 
   // 2. Entwürfe
   await p.click('[data-post-ordner="entwuerfe"]'); await p.waitForTimeout(1500);

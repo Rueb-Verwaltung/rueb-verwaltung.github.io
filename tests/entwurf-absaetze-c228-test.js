@@ -6,7 +6,7 @@ const { chromium, devices } = require('playwright');
   const zitat = '<hr tabindex="-1" style="display:inline-block; width:98%"><div id="divRplyFwdMsg" dir="ltr"><b>Von:</b> Amt</div><div>Alte Nachricht</div>';
   const M = { M1: { id: 'M1', subject: 'Zähler', from: { emailAddress: { name: 'Amt', address: 'amt@x.test' } }, receivedDateTime: '2026-12-22T08:00:00Z', hasAttachments: false, categories: [], isRead: true, body: { contentType: 'html', content: '<p>Bitte melden</p>' } } };
   const D = { F1: { id: 'F1', subject: 'Formatiert', toRecipients: [], ccRecipients: [], bccRecipients: [], lastModifiedDateTime: '2026-12-21T09:16:00Z', hasAttachments: false, bodyPreview: 'x', body: { contentType: 'html', content: `<html><body><p>Hallo <b>Eva</b>,</p><p>zweiter Absatz</p><img src="https://boese.test/x.png">${zitat}</body></html>` } } };
-  const calls = []; let modus = 'html', stoerung = false;
+  const calls = []; let modus = 'html', stoerung = false, sende = 'ok', raus = null;
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   await ctx.route('https://boese.test/**', (r) => { calls.push('FREMDBILD'); r.abort(); });
   await ctx.route('https://graph.microsoft.com/**', async (r) => {
@@ -23,6 +23,10 @@ const { chromium, devices } = require('playwright');
       if (u.includes('drafts/messages')) return json({ value: Object.values(D).map(({ body, ...x }) => x) });
       if (u.includes('inbox/messages')) return json({ value: Object.values(M) });
       if (id && kurz.includes('/attachments')) return json({ value: [] });
+      if (id && kurz.endsWith('/send')) {
+        if (sende === 'weg') return r.abort(); if (sende !== 'ok') return json({ error: { message: 'x' } }, sende);
+        raus = D[id]; delete D[id]; return r.fulfill({ status: 202, body: '' });
+      }
       if (id && m === 'PATCH') { if (stoerung) return json({ error: { message: 'gestört' } }, 500); Object.assign(D[id] || M[id], JSON.parse(leib)); return json(D[id] || M[id]); }
       if (id && kurz.endsWith('/move')) { delete D[id]; return json({ id: 'w' }, 201); }
       if (id) return D[id] || M[id] ? json(D[id] || M[id]) : json({}, 404);
@@ -81,6 +85,18 @@ const { chromium, devices } = require('playwright');
   for (const w of ['nachladen', 'text']) { modus = w; delete D.E1; await ordner('Eingang'); await antworten(); const t = await p.evaluate((b) => ENTWURF.zerlegen(b).eigen, D.E1.body); pruef(`Antwort „${w}“: Absätze und Verlauf da`, t.startsWith(text) && /Von:/.test(D.E1.body.content), D.E1); }
   modus = 'html'; stoerung = true; delete D.E1; await antworten(); stoerung = false;
   pruef('Störung: gemeldet, Eingabe bleibt, keine leere Antwort übrig', /nicht gespeichert/.test(await p.innerText('#meldung')) && await p.inputValue('#p-text') === text && !D.E1, [await p.innerText('#meldung'), D.E1]);
+
+  // C231: direkt senden – der Empfänger bekommt dieselben Absätze, gesendet wird genau einmal
+  const direkt = async () => { calls.length = 0; raus = null; await p.click('#pform button[type=submit]'); await p.waitForSelector('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-aw="keine"]'); await p.click('#dlg2 [data-ab="nein"]'); await p.click('#sf-senden'); await p.waitForTimeout(900); };
+  const sendungen = () => calls.filter((c) => /\/send /.test(c)).length, meldung = () => p.innerText('#meldung');
+  sende = 403; await direkt();
+  pruef('Senden abgelehnt: gemeldet, Eingabe bleibt, kein Entwurf übrig', /nicht erlaubt/.test(await meldung()) && await p.inputValue('#p-text') === text && !D.E1 && sendungen() === 1, [await meldung(), calls]);
+  for (const s of ['weg', 503]) { sende = s; await direkt(); pruef(`Senden unklar (${s}): Hinweis, Entwurf bleibt, kein zweiter Versuch`, /Unklar, ob/.test(await meldung()) && !!D.E1 && await p.inputValue('#p-text') === text && sendungen() === 1, [await meldung(), calls]); delete D.E1; }
+  stoerung = true; sende = 'ok'; await direkt(); stoerung = false;
+  pruef('Text nicht einsetzbar: nichts gesendet', sendungen() === 0 && !D.E1, calls);
+  await direkt();
+  const g = raus && await p.evaluate((b) => ENTWURF.zerlegen(b).eigen, raus.body);
+  pruef('Direkt gesendet: einmal, mit Absätzen und Verlauf, nicht über „comment“', g === text && raus.body.content.includes(zitat) && sendungen() === 1 && !calls.some((c) => /"comment"|\/reply /.test(c)), [g, calls]);
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'ABSÄTZE: BESTANDEN' : 'ABSÄTZE: FEHLER'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -39,6 +39,7 @@ async function drive(ctx) {
       const id = (/\/messages\/([A-Z]\d)/.exec(u) || [])[1];
       if (u.includes('/attachments')) return m === 'GET' ? json({ value: id === 'M1' ? [{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'AN1', name: 'Tarif.pdf', contentType: 'application/pdf', isInline: false, size: 2000 }] : [] }) : json({ id: 'x' }, 201);
       if (u.endsWith('/$value')) return r.fulfill({ contentType: 'application/octet-stream', body: 'DATEN' });
+      if (/\/createReply(All)?$/.test(u)) return json({ id: 'E8', subject: 'AW: x', body: { contentType: 'text', content: 'Von: x' } }, 201);
       if (/\/(send|reply|replyAll)$/.test(u.replace(/\?.*$/, ''))) return r.fulfill({ status: 202, body: '' });
       if (m === 'POST' && /\/messages$/.test(u)) return json({ id: 'E9', subject: JSON.parse(q.postData()).subject, internetMessageId: '<e9@x>' }, 201);
       if (id && m === 'GET') return json([...mails, ...entwuerfe, ...gesendete].find((x) => x.id === id) || {});
@@ -229,9 +230,9 @@ const waehle = async (p, feld, id) => { await p.click(`${feld} [data-eg=da]`); a
   await p.click('[data-an=nein]'); await p.click('[data-aw="keine"]'); const ohne = await p.isVisible('#aw-art'); await p.click('[data-aw="14"]');
   pruef('„Keine“ ohne, „2 Wochen“ mit Umschalter', !ohne && await p.isVisible('#aw-art'));
   await waehle(p, '#aw-art'); await p.click('[data-ab=nein]'); await p.click('#sf-senden'); await p.waitForTimeout(300);
-  pruef('Ohne gewählte Aufgabe wird nicht gesendet', !W.calls.some((c) => /reply/.test(c)));
+  pruef('Ohne gewählte Aufgabe wird nicht gesendet', !W.calls.some((c) => /reply|\/send/i.test(c)));
   await p.click('#aw-art [data-eg-id="A1"]'); await bild(p, 'senden-dunkel'); await p.click('#sf-senden'); await p.waitForTimeout(1200); e = dateien()[0]?.eintraege[0];
-  pruef('Antwort gesendet, A1 bekommt die Frist als Datum', W.calls.some((c) => /reply/.test(c)) && e?.id === 'A1' && e.datum === tag(14) && /Gesendet an Stadtwerke Muster/.test(e.text), [e, W.calls]);
+  pruef('Antwort gesendet, A1 bekommt die Frist als Datum', W.calls.some((c) => /E8\/send/.test(c)) && e?.id === 'A1' && e.datum === tag(14) && /Gesendet an Stadtwerke Muster/.test(e.text), [e, W.calls]);
 
   neuerStand(); await buero(p, 'entwuerfe'); await p.click('[data-entwurf="D1"]'); await p.waitForTimeout(700); await p.click('#e-senden'); await p.waitForTimeout(400);
   await p.click('[data-aw="datum"]'); await p.fill('#aw-datum', tag(17)); await waehle(p, '#aw-art', 'A3'); const serie = await p.isVisible('#aw-art .eg-serie');
