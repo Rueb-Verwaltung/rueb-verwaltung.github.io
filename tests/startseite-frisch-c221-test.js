@@ -38,7 +38,7 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
       localStorage.setItem('ka.ich', JSON.stringify(person)); localStorage.setItem('ka.cockpitTag', JSON.stringify(tag));
     }, [person, plus(0)]);
     const p = await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
-    p.start = async (warte = 1300) => { await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await p.waitForTimeout(warte); return p.innerText('#tag'); };
+    p.start = async (warte = 1300) => { await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await p.waitForTimeout(warte); await p.evaluate(() => { const h = document.querySelector('.hinweis'); if (h) h.open = true; }); return p.innerText('#tag'); };   // Liste liegt seit C236 hinter dem Hinweis
     return { ctx, p };
   };
   const KAL = 'Kalender App/kalender-daten.json', KJ = 'Rüb Cockpit/kalender.json', FAM = 'Familie App/familie-daten.json', FJ = 'Rüb Cockpit/familie.json', EIN = 'Kalender App/Eingang';

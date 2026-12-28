@@ -71,8 +71,8 @@ const MONAT = berlin(new Date()).slice(0, 7);
 
   // Jana: Hinweis auf der Startseite, öffnen, antworten
   await J.p.reload();
-  pr('Jana sieht „1 neue Nachricht“', await bis(async () => /Chat: 1 neue Nachricht$/.test(await J.p.innerText('#chat-info').catch(() => ''))), await J.p.innerText('#chat-info'));
-  await J.p.click('#chat-info a'); await J.p.waitForSelector('.chat-n');
+  pr('Jana sieht „1 neu“ in der Kachel (C236)', await bis(async () => /^1 neu$/.test(await J.p.innerText('#chat-info').catch(() => ''))), await J.p.innerText('#chat-info'));
+  await J.p.click('a.modul[href="#chat"]'); await J.p.waitForSelector('.chat-n');
   if (process.env.BILD) await J.p.screenshot({ path: process.env.BILD + '/chat-jana.png' });
   // Gleichzeitig: beide senden
   await Promise.all([senden(J.p, 'Ja, mache ich'), senden(A.p, 'Danke dir')]);

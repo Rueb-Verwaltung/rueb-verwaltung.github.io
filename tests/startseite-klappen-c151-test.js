@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
   });
   await ctx.route('https://dl.test/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ format: 'rueb-cockpit', version: 1, modul: 'kalender', name: 'Kalender', link: 'http://localhost:8780/kalender/', stand: new Date().toISOString(), eintraege: liste }) }));
   await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); });
-  const start = async () => { await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await p.waitForTimeout(1500); return p.innerText('#tag'); };
+  const start = async () => { await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await p.waitForTimeout(1500); await p.evaluate(() => { const h = document.querySelector('.hinweis'); if (h) h.open = true; }); return p.innerText('#tag'); };   // Liste liegt seit C236 hinter dem Hinweis
   const S = process.env.SHOT_DIR || require('os').tmpdir(), offen = () => p.$$eval('#tag .tag-gruppe', (l) => l.map((d) => d.open ? 1 : 0).join(''));
   liste.push(...Array.from({ length: 7 }, (_, i) => e('alt' + i, -4)));
   await start(); pruef('Alle drei Gruppen starten offen', await offen() === '111', await offen());

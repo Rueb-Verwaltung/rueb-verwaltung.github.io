@@ -54,7 +54,10 @@
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
     .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
-    .module { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }  /* C173: zwei Spalten, nur Symbol und Name */
+    /* C236: Die ersten vier Module groß mit Stand, die übrigen klein in einer Reihe. Wer per Festhalten umsortiert (C180), bestimmt damit auch, was groß ist. */
+    .module { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .module > a.modul { grid-column: span 3; }
+    .module > a.modul:nth-child(n+5) { grid-column: span 2; }
     a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
       color: inherit; text-decoration: none; }
@@ -65,16 +68,24 @@
     .symbol svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.7;
       stroke-linecap: round; stroke-linejoin: round; }
     .text { flex: 1; min-width: 0; }
-    .module .symbol { width: 36px; height: 36px; border-radius: 10px; }
-    .module .symbol svg { width: 21px; height: 21px; }
-    .module .name { font-size: 16px; overflow-wrap: anywhere; }
-    @media (max-width: 374px) { a.modul { flex-direction: column; align-items: flex-start; } .module .text { flex: none; width: 100%; } }
-    /* Untertitel bleibt für Vorleseprogramme erhalten, ist aber nicht sichtbar */
-    .module .zweck { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .module > a.modul { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: clamp(104px, 14dvh, 132px); padding: 14px; }
+    .module .text { flex: none; width: 100%; }
+    .module .symbol { width: 40px; height: 40px; }
+    .module .name { font-size: 18px; line-height: 1.25; }
+    .module .zweck, .module .stand { display: block; font-size: 14px; line-height: 1.3; color: var(--text-2); }
+    .module .stand { color: var(--text); font-weight: 600; }
+    .module .stand:empty, .module .stand:not(:empty) + .zweck { display: none; }
+    .module > a.modul:nth-child(n+5) { min-height: 92px; padding: 10px; align-items: center; justify-content: flex-start; text-align: center; }
+    .module > a.modul:nth-child(n+5) .symbol { width: 32px; height: 32px; border-radius: 10px; }
+    .module > a.modul:nth-child(n+5) .symbol svg { width: 20px; height: 20px; }
+    .module > a.modul:nth-child(n+5) .name { font-size: 15px; }
+    .module > a.modul:nth-child(n+5) .stand { font-size: 13px; }
+    @media (max-width: 350px) { .module > a.modul:nth-child(n+5) { padding: 10px 4px; } .module > a.modul:nth-child(n+5) .name { font-size: 14px; } }
+    .module > a.modul:nth-child(n+5) .zweck { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .module .pfeil { display: none; }
     .name { display: block; font-size: 17px; font-weight: 600; }
     .zweck { display: block; color: var(--text-2); font-size: 14px; }
-    #tag { margin: 0 0 22px; }
+    #tag { margin: 0 0 14px; }
     .gruppe { margin: 0 0 14px; }
     .gruppe h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
     .gruppe h2 span { margin-left: 6px; font-weight: 500; }
@@ -149,10 +160,41 @@
     .e-haken { flex: none; width: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
     .e-haken::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-2); }
     .e-haken.an::before { background: var(--akzent); border-color: var(--akzent); }
-    .post-info { margin: 0 0 12px; }
-    .post-info:empty { display: none; }
-    .post-info a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--flaeche); border: 1px solid var(--akzent); color: var(--text); text-decoration: none; font-weight: 600; }
-    body.ansicht-ki .post-info, body.ansicht-mehr .post-info, body.sucht .post-info { display: none; }
+    /* C236: Hinweis statt Tagesliste, eine Karte mit Zahlen und dem Nächsten; aufklappen zeigt die Liste */
+    .hinweis { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    .hinweis > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; cursor: pointer; list-style: none; }
+    .hinweis > summary::-webkit-details-marker { display: none; }
+    .hinweis > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .hinweis[open] > summary::after { transform: rotate(-135deg); }
+    .hinweis > summary:focus-visible, .bereiche > summary:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: var(--r); }
+    .h-text { flex: 1; min-width: 0; }
+    .h-zahlen { display: block; font-size: 16px; font-weight: 600; }
+    .h-zahlen .h-ueber { color: var(--marke); }
+    .h-naechstes { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-2); }
+    .h-liste { padding: 0 14px 10px; }
+    .h-leer { margin: 0; padding: 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
+    /* C236: jeder Bereich jedes Moduls mit einem Tipp */
+    .titel-module { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .bereiche { margin: 14px 0 0; }
+    .bereiche > summary { display: flex; align-items: center; min-height: 44px; padding: 0 4px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-2); }
+    .bereiche > summary::-webkit-details-marker { display: none; }
+    .bereiche > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 6px 0 auto; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .bereiche[open] > summary::after { transform: rotate(-135deg); }
+    .b-zeile { display: flex; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--linie); }
+    .b-zeile > b { flex: none; width: 82px; padding-top: 11px; font-weight: 600; }
+    .b-ziele { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .b-ziele a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 12px; background: var(--flaeche); border: 1px solid var(--linie); color: var(--text); text-decoration: none; }
+    .b-ziele a:active { background: var(--flaeche-2); }
+    .b-ziele a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    body.ansicht-ki .bereiche, body.ansicht-mehr .bereiche, body.sucht .bereiche { display: none; }
+    @media (min-width: 900px) {
+      body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) main { max-width: 1000px; }
+      body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) .unten > * { max-width: 1000px; }
+      .module { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .module > a.modul:nth-child(n+5) { grid-column: span 4; flex-direction: row; min-height: 64px; padding: 10px 14px; text-align: left; }
+      .module > a.modul:nth-child(n+5) .text { flex: 1; width: auto; }
+      #bereiche-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+    }
     .favoriten { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
     .favoriten::-webkit-scrollbar { display: none; }
     .favoriten:empty { display: none; }
@@ -274,56 +316,55 @@
 
     <section id="start-hilfe" class="start-hilfe" aria-label="Starthilfe" hidden></section>
     <section id="treffer" aria-label="Suchergebnisse" hidden></section>
-    <p class="post-info" id="post-info"></p>
-    <p class="post-info" id="chat-info"></p>
 
     <section id="tag" aria-label="Tagesansicht"></section>
     <section id="ki" aria-label="KI: Sprechen, Ausbauplan, Gedächtnis"></section>
     <section id="mehr" aria-label="Mehr: Favoriten, Anmeldung, Einrichtung"></section>
 
-    <div class="installieren" id="installieren" hidden>
-      <div class="inst-text"><b>Als App installieren</b><span id="inst-hinweis">Eigenes Symbol auf dem Startbildschirm, Teilen-Menü für Scans.</span></div>
-      <button type="button" class="knopf-inst" id="inst-knopf">Installieren</button>
-    </div>
-
     <h2 class="titel-module">Module</h2>
     <nav class="module" aria-label="Apps">
       <a class="modul" href="scan-eingang/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20M4 13.5 6.5 5h11l2.5 8.5V19H4z"/></svg></span>
-        <span class="text"><span class="name">Büro</span><span class="zweck">Post, Scans, Ablage</span></span>
+        <span class="text"><span class="name">Büro</span><span class="stand" id="post-info"></span><span class="zweck">Post, Scans, Verträge</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="kalender/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8 14.5l2 2 4-4"/></svg></span>
-        <span class="text"><span class="name">Kalender</span><span class="zweck">Termine und Aufgaben</span></span>
+        <span class="text"><span class="name">Kalender</span><span class="stand" id="kalender-info"></span><span class="zweck">Termine, Aufgaben</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="realcash/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
-        <span class="text"><span class="name">Real Cash</span><span class="zweck">Liquidität und Kontenkalender</span></span>
+        <span class="text"><span class="name">Real Cash</span><span class="stand" id="realcash-info"></span><span class="zweck">Geld, Konten</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="familie/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4zM9.5 20v-4.5a2.5 2.5 0 0 1 5 0V20"/></svg></span>
-        <span class="text"><span class="name">Familie</span><span class="zweck">Listen, Kundenkarten, Routinen, Darlehen, Haus, Wiki</span></span>
+        <span class="text"><span class="name">Familie</span><span class="zweck">Listen, Karten, Haus</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="#chat">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H11l-4.500 3.500v-3.500H4zM8 9.500h8M8 12.500h5"/></svg></span>
-        <span class="text"><span class="name">Chat</span><span class="zweck">Nachrichten in der Familie, mit Archiv und Suche</span></span>
+        <span class="text"><span class="name">Chat</span><span class="stand" id="chat-info"></span><span class="zweck">Nachrichten</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="#medien">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM10.500 9v6l5-3z"/></svg></span>
-        <span class="text"><span class="name">Medien</span><span class="zweck">Musik, Erinnerungen, Filme und Serien</span></span>
+        <span class="text"><span class="name">Medien</span><span class="zweck">Musik, Fotos, Filme</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="passwoerter/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10.5h12V20H6zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5"/></svg></span>
-        <span class="text"><span class="name">Passwörter</span><span class="zweck">Verschlüsselt im eigenen OneDrive</span></span>
+        <span class="text"><span class="name">Passwörter</span><span class="zweck">Verschlüsselt</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
     </nav>
+    <details class="bereiche" id="bereiche" data-klapp="bereiche"></details>
+
+    <div class="installieren" id="installieren" hidden>
+      <div class="inst-text"><b>Als App installieren</b><span id="inst-hinweis">Eigenes Symbol auf dem Startbildschirm, Teilen-Menü für Scans.</span></div>
+      <button type="button" class="knopf-inst" id="inst-knopf">Installieren</button>
+    </div>
 
 
     <details class="einrichtung">
@@ -352,7 +393,7 @@
     <div class="suche-feld" id="suche-feld"><input type="search" id="suche" placeholder="Alles durchsuchen …" autocomplete="off" enterkeyhint="search" aria-label="Alles durchsuchen"></div>
     <nav class="favoriten" id="favoriten" aria-label="Favoriten"></nav>
     <nav class="reiter" aria-label="Ansicht">
-      <a href="#heute" data-ansicht="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8.5 15.5l2.3 2 4.7-4"/></svg><span>Heute</span></a>
+      <a href="#heute" data-ansicht="heute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/></svg><span>Start</span></a>
       <a href="#ki" data-ansicht="ki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.9 5.1L19 11l-5.1 1.9L12 18l-1.9-5.1L5 11l5.1-1.9zM18.5 16.5v4M16.5 18.5h4"/></svg><span>KI</span></a>
       <a href="#mehr" data-ansicht="mehr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></a>
     </nav>
@@ -384,9 +425,9 @@
   <script src="mantel.js?v=2"></script>
   <script src="kalender/tagesdaten.js?v=1"></script>
   <script src="familie/tagesdaten.js?v=1"></script>
-  <script src="cockpit.js?v=51"></script>
+  <script src="cockpit.js?v=52"></script>
   <script src="familie/nachholen.js?v=2"></script>
-  <script src="chat.js?v=7"></script>
+  <script src="chat.js?v=8"></script>
   <script src="gemeinsam.js?v=19" defer></script>
   <script src="sprachbefehl.js?v=23" defer></script>
   <script>
