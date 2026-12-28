@@ -29,7 +29,7 @@
   ];
   function lies(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function abos() { return registrierung().then(function (r) { return r.pushManager.getSubscription(); }); }
-  function anmeldung(person, s) { return { person: person, abo: s.toJSON(), geraet: istIos ? "iPhone" : /android/i.test(navigator.userAgent) ? "Android" : "Browser", aus: P.aus(person) }; }
+  function anmeldung(person, s) { return { person: person, abo: s.toJSON(), geraet: istIos ? "iPhone" : /android/i.test(navigator.userAgent) ? "Android" : lies("rb.geraet", "") === "laptop" ? "Laptop" : "Browser", aus: P.aus(person) }; }
   var lauf = null, letzte = 0;
   var P = {
     konfiguriert: function () { return !!(KONF.url && KONF.vapid); },
