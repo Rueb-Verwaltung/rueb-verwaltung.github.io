@@ -294,7 +294,7 @@ Archiv des Familien-Chats aus der Rüb-App (C96). Die App schreibt es selbst for
   function hinweis() {
     const ziel = document.getElementById("chat-info"); if (!ziel) return;
     const n = D.geladen ? ungelesen() : 0;
-    ziel.innerHTML = n ? `${n} neu` : "";   // steht in der Kachel „Chat“ (C236)
+    ziel.innerHTML = n ? `${n} neu` : "";   // steht in der Kachel „Chat“ (C237)
   }
 
   /* ---------- Oberfläche ---------- */

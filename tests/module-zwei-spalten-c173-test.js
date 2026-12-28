@@ -1,4 +1,4 @@
-// C173/C236: Module auf der Startseite: die ersten vier groß mit Stand oder Untertitel, die übrigen klein in einer Reihe.
+// C173/C237: Module auf der Startseite: die ersten vier groß mit Stand oder Untertitel, die übrigen klein in einer Reihe.
 // Start: Testserver auf 8780, dann: node tests/module-zwei-spalten-c173-test.js   (Bilder nach $BILDER, falls gesetzt)
 const { chromium, devices } = require('playwright');
 (async () => {

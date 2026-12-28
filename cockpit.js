@@ -185,7 +185,7 @@ function gruppen(module) {
   for (const m of module.filter(istModul)) for (const e of m.eintraege) {
     const x = { ...e, modul: m };
     const ende = e.bis || e.datum;
-    // Aufgaben, die allein der andere erledigt, zählen hier nicht (C236). Termine bleiben: die gehen beide an.
+    // Aufgaben, die allein der andere erledigt, zählen hier nicht (C237). Termine bleiben: die gehen beide an.
     if (ich && ERLEDIGBAR.has(e.art) && e.person !== ich && PERSONEN.includes(e.person)) { if (e.datum <= plusTage(h, 1)) g.fremd.push(x); }
     else if (e.datum < h && ERLEDIGBAR.has(e.art)) g.ueber.push(x);
     else if (ende < h) continue;                       // vergangene Termine und Zahlungen
@@ -480,7 +480,7 @@ const ZIELE = [
   ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Gesundheit", "familie/#gesundheit"],
   ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
-// Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C236 für beide gleich und nur Unterbereiche:
+// Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
 // Kalender und Real Cash (Janas Wunsch vom 14.12.) stehen jetzt als große Kacheln oben, das Mikrofon neben der Suche.
 const FAV_STANDARD = ["aufgaben", "listen", "karten", "vertraege"];
 // „Scans“ ist in „Post“ aufgegangen (C150): eine gespeicherte Wahl wird zu „Post“, ohne doppelte Kachel
@@ -489,7 +489,7 @@ function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
-// „Alle Bereiche“ (C236): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
+// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
 const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen"]],
   ["Familie", ["listen", "karten", "routinen", "haus", "darlehen", "gesundheit", "wiki"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
 function bereicheRender() {
@@ -728,7 +728,7 @@ function personSetzen(n) {
   document.body.classList.toggle("nutzer-jana", n === "Jana");
   starthilfeRender();
   if (location.hash === "#mehr") mehrRender();
-  if (gezeigt) { render(gezeigt); abzeichen(gezeigt); }   // Zahlen gelten für die gewählte Person (C236)
+  if (gezeigt) { render(gezeigt); abzeichen(gezeigt); }   // Zahlen gelten für die gewählte Person (C237)
 }
 const istInstalliert = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const istIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -783,7 +783,7 @@ let gezeigt = null;   // zuletzt gezeigter Stand: Nach dem Abhaken nicht auf ein
 // Vergleich ohne Zeitstempel: Hat sich nichts geändert, bleibt die Liste beim Auffrischen unberührt
 let gezeigtAbdruck = "";
 const abdruckVon = (module) => JSON.stringify([heute(), [...ERLEDIGT_HIER.keys()], (module || []).filter(istModul).map(({ stand, ...m }) => m)]);
-/* ---------- Hinweis statt Tagesliste (C236) ----------
+/* ---------- Hinweis statt Tagesliste (C237) ----------
    Die Startseite zeigt nur Zahlen und das Nächste. Die Liste liegt darunter und ist nach jedem Öffnen der App wieder zu,
    damit „Start“ nicht wie der Kalender aussieht; beim Auffrischen und Abhaken bleibt sie, wie sie ist. */
 let hinweisOffen = false;
@@ -896,7 +896,7 @@ async function postZaehlen() {
     const r = await fetch("https://graph.microsoft.com/v1.0/me/mailFolders/inbox?$select=unreadItemCount", { headers: { Authorization: "Bearer " + tok } });
     if (!r.ok) return;
     const n = (await r.json()).unreadItemCount || 0;
-    ziel.textContent = n ? `${n} ungelesen` : "";   // steht in der Kachel „Büro“ (C236)
+    ziel.textContent = n ? `${n} ungelesen` : "";   // steht in der Kachel „Büro“ (C237)
   } catch { ziel.innerHTML = ""; }
 }
 

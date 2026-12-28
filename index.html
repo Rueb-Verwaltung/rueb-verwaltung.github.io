@@ -54,7 +54,7 @@
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
     .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
-    /* C236: Die ersten vier Module groß mit Stand, die übrigen klein in einer Reihe. Wer per Festhalten umsortiert (C180), bestimmt damit auch, was groß ist. */
+    /* C237: Die ersten vier Module groß mit Stand, die übrigen klein in einer Reihe. Wer per Festhalten umsortiert (C180), bestimmt damit auch, was groß ist. */
     .module { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
     .module > a.modul { grid-column: span 3; }
     .module > a.modul:nth-child(n+5) { grid-column: span 2; }
@@ -160,7 +160,7 @@
     .e-haken { flex: none; width: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
     .e-haken::before { content: ""; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-2); }
     .e-haken.an::before { background: var(--akzent); border-color: var(--akzent); }
-    /* C236: Hinweis statt Tagesliste, eine Karte mit Zahlen und dem Nächsten; aufklappen zeigt die Liste */
+    /* C237: Hinweis statt Tagesliste, eine Karte mit Zahlen und dem Nächsten; aufklappen zeigt die Liste */
     .hinweis { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
     .hinweis > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; cursor: pointer; list-style: none; }
     .hinweis > summary::-webkit-details-marker { display: none; }
@@ -173,7 +173,7 @@
     .h-naechstes { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-2); }
     .h-liste { padding: 0 14px 10px; }
     .h-leer { margin: 0; padding: 14px; background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); }
-    /* C236: jeder Bereich jedes Moduls mit einem Tipp */
+    /* C237: jeder Bereich jedes Moduls mit einem Tipp */
     .titel-module { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .bereiche { margin: 14px 0 0; }
     .bereiche > summary { display: flex; align-items: center; min-height: 44px; padding: 0 4px; cursor: pointer; list-style: none; font-weight: 600; color: var(--text-2); }
@@ -421,7 +421,7 @@
   <script src="id3.js?v=1"></script>
   <script src="musik-bestand.js?v=7"></script>
   <script src="musik-werkstatt.js?v=7"></script>
-  <script src="musik.js?v=9"></script>
+  <script src="musik.js?v=10"></script>
   <script src="mantel.js?v=2"></script>
   <script src="kalender/tagesdaten.js?v=1"></script>
   <script src="familie/tagesdaten.js?v=1"></script>
