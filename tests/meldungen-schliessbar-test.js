@@ -10,9 +10,9 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   const seite = async (pfad, hell) => {
     const kal = { version: 1, verlauf: [], export: null, archiv: [], termine: [], aufgaben: [1, 2, 3, 4].map((i) => ({ id: 'a' + i, titel: 'Aufgabe ' + i, faellig: tag(0), person: 'Peter', bereich: '' })) };
     const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'de-DE', serviceWorkers: 'block', colorScheme: hell ? 'light' : 'dark' });
-    const puts = [], zustand = { neu: 0 };
+    const puts = [], zustand = { neu: 0, spaet: 0 };   // spaet: so viele ms kommt die nächste erste Versionsabfrage nach dem Laden später an
     await ctx.route(/openholidays|login\.microsoft|workers\.dev/, (r) => r.fulfill({ status: 404, body: '' }));
-    await ctx.route((u) => u.port === '8780' && u.search.includes('pruefen='), async (r) => { const a = await r.fetch(); let t = await a.text(); if (zustand.neu) t = t.replace(/(app|cockpit|ui)\.js\?v=\d+/, '$1.js?v=' + (900 + zustand.neu)); r.fulfill({ response: a, body: t }); });
+    await ctx.route((u) => u.port === '8780' && u.search.includes('pruefen='), async (r) => { const warte = zustand.abfrage === 1 ? zustand.spaet : 0; if (zustand.abfrage) zustand.abfrage--; const a = await r.fetch(); let t = await a.text(); if (warte) await new Promise((f) => setTimeout(f, warte)); if (zustand.neu) t = t.replace(/(app|cockpit|ui)\.js\?v=\d+/, '$1.js?v=' + (900 + zustand.neu)); r.fulfill({ response: a, body: t }); });
     await ctx.route('https://graph.microsoft.com/**', (r) => {
       const u = decodeURIComponent(r.request().url()), json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
       if (u.endsWith('/$batch')) return json({ responses: JSON.parse(r.request().postData()).requests.map((q) => ({ id: q.id, status: 404, body: {} })) });
@@ -89,6 +89,10 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await laden(); await wisch('#rb-neu-meldung', -140); await p.waitForTimeout(400); pr('Neu geladen: Wischen schließt, Seite bleibt', await neu.count() === 0 && await s.selbe());
     await laden(); await p.waitForTimeout(2900); pr('Neu geladen: nach gut 2 s von selbst weg', await neu.count() === 0);
     zustand.neu = 1; await laden(); await p.waitForTimeout(4500); pr('Fehlermeldung oben bleibt länger stehen', await neu.isVisible()); await neu.locator('.rb-zu').tap(); pr('Fehlermeldung oben sofort schließbar', await neu.count() === 0);
+    // Kommt die Leiste „Neue Version“ erst nach der Meldung (langsames Netz), darf sie weder Text noch Kreuz verdecken
+    zustand.spaet = 700; zustand.abfrage = 2; await laden(); const leiste = p.locator('#rb-update'), vorher = await leiste.count(); await leiste.waitFor(); await s.bild('leiste-spaeter');
+    const frei = await p.evaluate(() => { const r = document.querySelector('#rb-neu-meldung').getBoundingClientRect(); return [[20, 20], [r.width / 2, r.height / 2], [r.width - 24, r.height / 2]].every(([x, y]) => document.elementFromPoint(r.left + x, r.top + y)?.closest('#rb-neu-meldung')); });
+    pr('Leiste kommt nach der Meldung: Meldung bleibt ganz oben', !vorher && frei, [vorher, frei]); await neu.locator('.rb-zu').tap(); pr('… Kreuz schließt nur die Meldung, die Leiste bleibt', await neu.count() === 0 && await leiste.isVisible());
     zustand.neu = 0;
     // Sprachbefehl „Gespeichert: …“
     const sag = async () => { await p.click('#rb-mikro'); await p.fill('#rb-text', 'Sag Jana, bitte Müll rausbringen'); await p.dispatchEvent('#rb-text', 'input'); await p.locator('#rb-ok').click(); await p.locator('.rb-kurz', { hasText: 'Gespeichert:' }).waitFor(); await p.waitForTimeout(300); };

@@ -95,7 +95,8 @@
     var alt = document.getElementById("rb-neu-meldung"); if (alt) alt.remove();
     var d = document.createElement("div");
     d.id = "rb-neu-meldung"; d.setAttribute("role", "status"); d.textContent = (gut ? "✓ " : "") + text;
-    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;max-width:480px;margin:0 auto;padding:14px 52px 14px 16px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#fff;background:" + (gut ? "#1f7a43" : "#a3332e");
+    // Liegt über der Leiste „Neue Version“: Beide sitzen oben, und je nach Netz kommt die Leiste erst nach der Meldung
+    d.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:10000;max-width:480px;margin:0 auto;padding:14px 52px 14px 16px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);color:#fff;background:" + (gut ? "#1f7a43" : "#a3332e");
     document.body.appendChild(d);
     kurz(d, { dauer: dauer(text, !gut) });
   }
