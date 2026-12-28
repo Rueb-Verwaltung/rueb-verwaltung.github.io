@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
   const text = () => p.innerText('#ki-plan'), warte = async (ms = 0) => { if (ms) await p.clock.runFor(ms); await p.waitForTimeout(400); };
   await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await warte(1500);
   // „Alle zeigen“ zeichnet mit gefilterter Liste neu: der Plan darf dabei nicht verschwinden
-  stoerung = 503; await p.click('#alle-ueber'); await p.evaluate(() => { location.hash = '#ki'; }); await warte(200); let t = await text();
+  stoerung = 503; await p.evaluate(() => { document.querySelector('.hinweis').open = true; }); await p.click('#alle-ueber'); await p.evaluate(() => { location.hash = '#ki'; }); await warte(200); let t = await text();
   pruef('Plan bleibt nach „Alle zeigen“ erhalten', t.includes('Punkt Fassung 1'), t);
   pruef('Störung wird genannt, mit Knopf', /Nicht aktualisiert.*503/.test(t) && /Erneut laden/.test(t), t);
   stoerung = 0; await p.click('#plan-neu'); await warte(); t = await text();

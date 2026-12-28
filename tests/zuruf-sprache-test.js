@@ -62,6 +62,8 @@ const tag = new Date().toLocaleDateString('sv');
   // Peter auf der Startseite
   const pe = await mk('Peter');
   await pe.goto('http://localhost:8780/'); await pe.waitForTimeout(2000);
+  pruef('Zuruf steht im Hinweis, ohne aufzuklappen (C237)', /1 Zuruf/.test(await pe.innerText('.h-zahlen')) && /Zuruf von Jana: Müll rausbringen/.test(await pe.innerText('.h-naechstes')));
+  await pe.click('.hinweis > summary'); await pe.waitForTimeout(200);
   const pin = await pe.innerText('.g-pinnwand').catch(() => '');
   pruef('Startseite Peter: Pinnwand „Zurufe an dich“', /Zurufe an dich/i.test(pin) && /Müll rausbringen/.test(pin) && /von Jana/.test(pin), pin);
   await pe.screenshot({ path: '/tmp/c56-pinnwand.png' });

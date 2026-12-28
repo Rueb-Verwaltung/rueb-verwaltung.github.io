@@ -14,7 +14,7 @@ const { chromium, devices } = require('playwright');
     r.errs = errs; await ctx.close(); return r;
   };
   const [std, beide, nurScans] = await Promise.all([lauf(null), lauf(['scans', 'aufgaben', 'post', 'ki']), lauf(['aufgaben', 'scans'])]);
-  pruef('Auswahl ohne „Scans“, „Post“ bleibt', !std.wahl.includes('scans') && std.wahl.includes('post') && std.post === 'scan-eingang/#post', std);
+  pruef('Auswahl ohne „Scans“, „Post“ bleibt', !std.wahl.includes('scans') && std.wahl.includes('post') && beide.post === 'scan-eingang/#post', [std, beide]);
   pruef('Beide gewählt: nur noch einmal „Post“', beide.kacheln.join() === 'Post,Aufgaben,KI' && beide.gewaehlt.join() === 'post,aufgaben,ki', beide);
   pruef('Nur „Scans“ gewählt: daraus wird „Post“', nurScans.kacheln.join() === 'Aufgaben,Post', nurScans);
   const kurz = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../manifest.webmanifest'), 'utf8')).shortcuts.map((x) => x.short_name);

@@ -181,11 +181,13 @@ const MODUL_FARBE = {};
 const ART_TEXT = { termin: "Termin", aufgabe: "Aufgabe", todo: "Scan-To-Do", zahlung: "Zahlung", hinweis: "Hinweis" };
 const istModul = (m) => m.format === "rueb-cockpit";
 function gruppen(module) {
-  const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [] };
+  const h = heute(), g = { ueber: [], heute: [], morgen: [], woche: [], spaeter: [], fremd: [] }, ich = person();
   for (const m of module.filter(istModul)) for (const e of m.eintraege) {
     const x = { ...e, modul: m };
     const ende = e.bis || e.datum;
-    if (e.datum < h && ERLEDIGBAR.has(e.art)) g.ueber.push(x);
+    // Aufgaben, die allein der andere erledigt, zählen hier nicht (C237). Termine bleiben: die gehen beide an.
+    if (ich && ERLEDIGBAR.has(e.art) && e.person !== ich && PERSONEN.includes(e.person)) { if (e.datum <= plusTage(h, 1)) g.fremd.push(x); }
+    else if (e.datum < h && ERLEDIGBAR.has(e.art)) g.ueber.push(x);
     else if (ende < h) continue;                       // vergangene Termine und Zahlungen
     else if (e.datum <= h) g.heute.push(x);
     else if (e.datum === plusTage(h, 1)) g.morgen.push(x);
@@ -300,7 +302,7 @@ function planAktualisieren() {
   planLaeuft ||= (async () => {
     try {
       const tok = await AUTH.token();
-      if (!tok) throw new Error("Bitte unter „Heute“ mit Microsoft anmelden.");
+      if (!tok) throw new Error("Bitte unter „Start“ mit Microsoft anmelden.");
       await window.ORDNER?.klaeren(tok);
       const kopf = { headers: { Authorization: "Bearer " + tok }, cache: "no-store" };
       const res = await fetch(`${GRAPH}/root:/${pfadTeile(CFG.ordner + "/ausbau.json")}?$select=id,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl`, kopf);
@@ -475,15 +477,27 @@ const ZIELE = [
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
+  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Gesundheit", "familie/#gesundheit"],
+  ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
-// Standard je Person, solange auf dem Gerät nichts eigenes gewählt ist (Jana: Kalender und Real Cash, Wunsch 14.12.)
-const FAV_STANDARD = { Jana: ["kalender", "aufgaben", "realcash", "sprechen", "karten"] };
+// Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
+// Kalender und Real Cash (Janas Wunsch vom 14.12.) stehen jetzt als große Kacheln oben, das Mikrofon neben der Suche.
+const FAV_STANDARD = ["aufgaben", "listen", "karten", "vertraege"];
 // „Scans“ ist in „Post“ aufgegangen (C150): eine gespeicherte Wahl wird zu „Post“, ohne doppelte Kachel
-const favoriten = () => [...new Set(LS.get("favoriten", FAV_STANDARD[person()] || ["sprechen", "aufgaben", "listen", "post", "karten"]).map((k) => (k === "scans" ? "post" : k)))];
+const favoriten = () => [...new Set(LS.get("favoriten", FAV_STANDARD).map((k) => (k === "scans" ? "post" : k)))];
 function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
+// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
+const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen"]],
+  ["Familie", ["listen", "karten", "routinen", "haus", "darlehen", "gesundheit", "wiki"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
+function bereicheRender() {
+  const box = $("#bereiche"), link = (z) => { const [t, u] = Array.isArray(z) ? z : ZIELE.find(([k]) => k === z).slice(1); return `<a href="${esc(u)}">${esc(t)}</a>`; };
+  box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<div class="b-zeile"><b>${esc(n)}</b><div class="b-ziele">${l.map(link).join("")}</div></div>`).join("")}</div>`;
+  box.open = LS.get("klapp", {}).bereiche ?? matchMedia("(min-width: 900px)").matches;
+}
+bereicheRender();
 // Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
 const PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
 function ueberallAbmelden() {
@@ -593,9 +607,9 @@ function mehrRender() {
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
     ${window.RB_SCHNELL ? schnellKarte() : ""}
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
-    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Heute“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen. Zum Verschieben dort festhalten und ziehen.</p>
+    <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Start“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen. Zum Verschieben dort festhalten und ziehen.</p>
       <div class="fav-wahl" id="fav-wahl"></div></div>
-    <div class="mehr-karte"><h2>Wischen auf „Heute“</h2><p>Öffnet direkt ein Modul. Etwas neben dem Bildschirmrand ansetzen, der Rand gehört der Zurück-Geste des Handys.</p>
+    <div class="mehr-karte"><h2>Wischen auf „Start“</h2><p>Öffnet direkt ein Modul. Etwas neben dem Bildschirmrand ansetzen, der Rand gehört der Zurück-Geste des Handys.</p>
       <div class="wisch-wahl" id="wisch-wahl"></div></div>
     ${window.ORDNER ? (() => { const s = ORDNER.stand(); return `<div class="mehr-karte einrichtung"><h2>Speicherort im OneDrive</h2><p>${s.neu === s.gesamt ? `Alle ${s.gesamt} App-Ordner liegen unter „${esc(ORDNER.OBEN)}“.` : `${s.neu} von ${s.gesamt} App-Ordnern liegen unter „${esc(ORDNER.OBEN)}“. Noch am alten Ort: ${s.alt.map(esc).join(", ")}.`}</p></div>`; })() : ""}
     <div class="mehr-karte"><h2>Darstellung</h2><p>Gilt für die Startseite und alle Module auf diesem Gerät.</p>
@@ -714,6 +728,7 @@ function personSetzen(n) {
   document.body.classList.toggle("nutzer-jana", n === "Jana");
   starthilfeRender();
   if (location.hash === "#mehr") mehrRender();
+  if (gezeigt) { render(gezeigt); abzeichen(gezeigt); }   // Zahlen gelten für die gewählte Person (C237)
 }
 const istInstalliert = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const istIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -743,12 +758,12 @@ function starthilfeRender() {
       : `<p>Damit Erinnerungen und Zurufe für ${esc(wer)} auf dieses Handy kommen. Danach „Erlauben“ tippen.</p><button type="button" class="knopf" id="sh-push">Mitteilungen einschalten</button><p class="sh-push-info" role="status"></p>`) : ""}
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
-    <li><b>Heute</b> (diese Seite): alles Fällige aus allen Bereichen; Haken setzen hakt ab.</li>
+    <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
     <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Darlehen, Haus, Gesundheit, Wiki.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
-    <li><b>Mikrofon unten links</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
+    <li><b>Mikrofon neben dem Suchfeld</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>
   <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer && (pushAn || !mitPush) ? "Fertig" : "Später"} – ausblenden</button>`;
   $("#sh-an", box)?.addEventListener("click", () => AUTH.anmelden());
@@ -768,6 +783,28 @@ let gezeigt = null;   // zuletzt gezeigter Stand: Nach dem Abhaken nicht auf ein
 // Vergleich ohne Zeitstempel: Hat sich nichts geändert, bleibt die Liste beim Auffrischen unberührt
 let gezeigtAbdruck = "";
 const abdruckVon = (module) => JSON.stringify([heute(), [...ERLEDIGT_HIER.keys()], (module || []).filter(istModul).map(({ stand, ...m }) => m)]);
+/* ---------- Hinweis statt Tagesliste (C237) ----------
+   Die Startseite zeigt nur Zahlen und das Nächste. Die Liste liegt darunter und ist nach jedem Öffnen der App wieder zu,
+   damit „Start“ nicht wie der Kalender aussieht; beim Auffrischen und Abhaken bleibt sie, wie sie ist. */
+let hinweisOffen = false;
+function hinweisHtml(g, zurufe, liste, fuss, daten) {
+  if (!liste) return `<div class="h-leer"><span class="h-zahlen">${daten ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</span>${fuss}</div>`;
+  const zahlen = [zurufe.length && `${zurufe.length} ${zurufe.length === 1 ? "Zuruf" : "Zurufe"}`, g.ueber.length && `<span class="h-ueber">${g.ueber.length} überfällig</span>`,
+    g.heute.length && `${g.heute.length} heute`, g.morgen.length && `${g.morgen.length} morgen`].filter(Boolean).join(" · ");
+  // Eine Zeile für das Nächste: Zuruf, dann Termin heute (der nächste, nicht ein vergangener), dann Aufgabe heute, dann morgen
+  const jetzt = new Date().toTimeString().slice(0, 5), kommt = (e) => !e.zeit || e.zeit >= jetzt;
+  const e = g.heute.find((x) => x.art === "termin" && x.zeit && kommt(x)) || g.heute.find((x) => x.art === "termin" && kommt(x)) || g.heute.find((x) => x.art !== "termin") || g.morgen.find((x) => x.art === "termin") || g.morgen[0];
+  const z = zurufe[0], naechstes = z ? `${z.von ? `Zuruf von ${z.von}` : "Zuruf"}: ${z.titel}` : e ? `${g.heute.includes(e) ? "Heute" : "Morgen"}${e.zeit ? " " + e.zeit : ""}: ${e.titel}` : "";
+  return `<details class="hinweis"${hinweisOffen ? " open" : ""}><summary><span class="h-text"><span class="h-zahlen">${zahlen}</span>${naechstes ? `<span class="h-naechstes">${esc(naechstes)}</span>` : ""}</span></summary><div class="h-liste">${liste}${fuss}</div></details>`;
+}
+// Stand in den Kacheln: nur, was zum Öffnen des Moduls Anlass gibt; keine Beträge auf der Startseite
+function kachelStand(g) {
+  const setzen = (id, t) => { const x = $(id); if (x) x.textContent = t; };
+  const h = heute(), kommend = [...g.heute, ...g.morgen, ...g.woche, ...g.spaeter], termine = kommend.filter((e) => e.art === "termin");
+  const anzahl = termine.filter((e) => e.datum <= h).length, zahlung = kommend.find((e) => e.modul.modul === "realcash" && e.art === "zahlung");
+  setzen("#kalender-info", anzahl ? `${anzahl} ${anzahl === 1 ? "Termin" : "Termine"} heute` : termine[0] ? `Termin ${datumKurz(termine[0].datum)}` : "");
+  setzen("#realcash-info", zahlung ? `Zahlung ${datumKurz(zahlung.datum)}` : "");
+}
 function render(module) {
   gezeigt = module; gezeigtAbdruck = abdruckVon(module);
   const ziel = $("#tag");
@@ -790,22 +827,26 @@ function render(module) {
   const g = gruppen(module);
   const titel = { ueber: "Überfällig", heute: "Heute", morgen: "Morgen" };   // nicht weiter voraus als morgen (C141)
   let html = kal?._rueckfall ? `<p class="leise">Kalenderdaten gerade nicht lesbar. Stand der Aufgaben und Termine: ${esc(zeitDe(kal.stand))}.</p>` : "";
+  const vorweg = html;
   if (zurufe.length) html += tagGruppe("pinnwand", "Zurufe an dich", zurufe.length, zurufe.map((z) => `<div class="e-mit-haken"><button type="button" class="e-haken" data-ab="${esc(z.id)}" data-datum="${esc(z.datum || "")}" data-titel="${esc(z.titel)}" aria-label="„${esc(z.titel)}“ erledigt"></button><a class="eintrag art-aufgabe" href="${esc(aufgabeLink(z.id))}" style="--bs:${PERSON_FARBE[z.von] || "var(--p-ohne)"}"><svg class="e-symbol" viewBox="0 0 24 24" aria-hidden="true">${SYMBOL.aufgabe || SYMBOL.hinweis}</svg><span class="e-text">${esc(z.titel)}<span class="e-sub">${esc([z.von ? "von " + z.von : "", z.datum ? "bis " + datumKurz(z.datum) : ""].filter(Boolean).join(" · "))}</span></span></a></div>`).join(""));
-  let leer = true;
+  const zurufHtml = html.slice(vorweg.length);
+  let liste = zurufHtml;
   for (const k of ["ueber", "heute", "morgen"]) {
     if (!g[k].length) continue;
-    leer = false;
     const kurz = k === "ueber" && !alleUeber && g[k].length > 6;
-    const liste = kurz ? g[k].slice(0, 5) : g[k];
+    const l = kurz ? g[k].slice(0, 5) : g[k];
     const termine = g[k].filter((e) => e.art === "termin").length;   // zugeklappt sichtbar, damit kein Termin untergeht
-    html += tagGruppe(k, titel[k], g[k].length, `${liste.map(zeile).join("")}${kurz ? `<button class="mehr" id="alle-ueber">Alle ${g[k].length} überfälligen zeigen</button>` : ""}`, termine ? `davon ${termine} ${termine === 1 ? "Termin" : "Termine"}` : "");
+    liste += tagGruppe(k, titel[k], g[k].length, `${l.map(zeile).join("")}${kurz ? `<button class="mehr" id="alle-ueber">Alle ${g[k].length} überfälligen zeigen</button>` : ""}`, termine ? `davon ${termine} ${termine === 1 ? "Termin" : "Termine"}` : "");
   }
-  if (leer) html += `<p class="leise">${module.length ? "Heute und morgen steht nichts an." : "Noch keine Daten. Öffnen Sie einmal den Kalender, danach erscheinen hier Ihre Aufgaben."}</p>`;
   const danach = g.woche.length + g.spaeter.length;
-  if (danach) html += `<p class="leise"><a href="kalender/#kalender">${danach} weitere in den nächsten 14 Tagen</a></p>`;
+  const fuss = (danach ? `<p class="leise"><a href="kalender/#kalender">${danach} weitere in den nächsten 14 Tagen</a></p>` : "")
+    + (g.fremd.length ? `<p class="leise"><a href="kalender/#aufgaben">${g.fremd.length} ${g.fremd.length === 1 ? "Aufgabe" : "Aufgaben"} nur für ${esc(PERSONEN.find((n) => n !== ich))}, im Kalender ansehen</a></p>` : "");
+  html = vorweg + hinweisHtml(g, zurufe, liste, fuss, module.length);
+  kachelStand(g);
   planUebernehmen(ausbau);   // fehlt er (Abhaken, „Alle zeigen“, Ladefehler), bleibt der letzte Plan stehen
   planRender();
   ziel.innerHTML = html;
+  $(".hinweis", ziel)?.addEventListener("toggle", (e) => { hinweisOffen = e.target.open; });
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
   ziel.querySelectorAll("[data-ab]").forEach((b) => b.addEventListener("click", async () => {
@@ -855,10 +896,11 @@ async function postZaehlen() {
     const r = await fetch("https://graph.microsoft.com/v1.0/me/mailFolders/inbox?$select=unreadItemCount", { headers: { Authorization: "Bearer " + tok } });
     if (!r.ok) return;
     const n = (await r.json()).unreadItemCount || 0;
-    ziel.innerHTML = n ? `<a href="scan-eingang/#post">Post: ${n} ungelesen</a>` : "";
+    ziel.textContent = n ? `${n} ungelesen` : "";   // steht in der Kachel „Büro“ (C237)
   } catch { ziel.innerHTML = ""; }
 }
 
+if (document.readyState === "loading") addEventListener("DOMContentLoaded", postZaehlen, { once: true });   // sprachbefehl.js (defer) fehlt beim ersten Zeichnen noch
 // Zahl am App-Symbol und im Fenstertitel: Überfälliges und Heute (aus allen Modulen)
 function abzeichen(module) {
   const g = module ? gruppen(module) : null;
