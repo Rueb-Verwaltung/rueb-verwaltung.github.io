@@ -64,7 +64,7 @@ const AUS = process.env.BILDER;
   await hinweis(p, 'Real Cash, Kontostand leer', /ausfüllen/, 'eg-wert'); await ruhe(s, 'Real Cash');
 
   s = await seite('scan-eingang/'); p = s.p;
-  await p.evaluate(() => neuenScanPruefen(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), '', 1, () => {}, [])); await p.waitForSelector('#p-ordner'); await p.fill('#p-ordner', ''); await absenden(p);
+  await p.evaluate(() => pruefen({ id: 'P1', name: 'Scan.pdf', size: 20e6 })); await p.waitForSelector('#p-ordner'); await p.fill('#p-ordner', ''); await absenden(p);
   await hinweis(p, 'Büro, Scan ohne Ordner', /Ordner/, 'p-ordner'); if (AUS) await p.screenshot({ path: AUS + '/pflicht-buero.png' });
   await p.evaluate(() => { document.querySelector('dialog[open]').close(); }); await p.waitForTimeout(300);
   await p.click('#rb-mikro'); await p.fill('#rb-text', ''); await p.dispatchEvent('#rb-text', 'input'); await p.click('#rb-ok'); await hinweis(p, 'Sprachbefehl leer', /eintippen/, 'rb-text'); await ruhe(s, 'Büro');
