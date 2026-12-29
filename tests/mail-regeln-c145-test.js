@@ -76,7 +76,9 @@ function pdf(text) {
   pruef('PDF gelesen: Rechnung, Betrag, Frist', /Rechnung, 1\.234,56 €/.test(e1) && /15\.01\.2027/.test(e1) && /Rechnung\.pdf/.test(e1), e1);
   pruef('Bild-PDF wird ehrlich gemeldet, AGB nicht gelesen', /1 PDF-Anhang nicht auswertbar/.test(e1) && !global.__agb, e1);
   pruef('Aufgabe vorgewählt mit Titel und Frist', await p.isChecked('#a-auf') && await p.inputValue('#a-titel') === 'Rechnung bezahlen (1.234,56 €) – Beispiel Energie' && await p.inputValue('#a-frist') === '2027-01-15', [await p.inputValue('#a-titel'), await p.inputValue('#a-frist')]);
-  pruef('Ordner nach Stichwort', await p.inputValue('#a-ordner') === 'Haus/Rechnungen' && /nach Stichwort/.test(await p.innerText('#a-pruef')), await p.innerText('#a-pruef'));
+  const alleAblegen = async () => { for (const e of await p.$$('#aform [data-teil]')) await e.check(); await p.waitForTimeout(600); };
+  await alleAblegen();
+  pruef('Ordner nach Stichwort', await p.inputValue('[data-tf="0"]') === 'Haus/Rechnungen' && /nach Stichwort/.test(await p.innerText('[data-pruef="0"]')), await p.innerText('[data-pruef="0"]'));
   const namen = await p.$$eval('[data-tn]', (l) => l.map((x) => x.value));
   pruef('Dateiname wie beim Scan (Belegdatum, Art)', namen.some((n) => /^2026-12-10 R Rechnung .*\.pdf$/.test(n)) && namen.includes('2026-12-13 AGB.pdf'), namen);
   pruef('Vor der Bestätigung nichts gespeichert', !dateien.length && !mailCalls.some((c) => /move/.test(c)), dateien);
@@ -96,17 +98,17 @@ function pdf(text) {
   pruef('Mailtext: Betrag und „bis zum“', await p.inputValue('#a-frist') === '2027-01-08' && /250,00 €/.test(await p.inputValue('#a-titel')), [await p.inputValue('#a-frist'), await p.inputValue('#a-titel')]);
   // Selbst weitergeleitet: ursprünglicher Absender und Inhalt zählen, eigene Adresse wird nicht gelernt
   await auf('M6');
-  pruef('WG an sich selbst: Betrag, Frist, echter Absender, kein falscher Ordner', await p.inputValue('#a-frist') === '2027-01-11' && /77,00 €.*Handwerker Muster/.test(await p.inputValue('#a-titel')) && await p.inputValue('#a-ordner') === 'Haus/Rechnungen', [await p.inputValue('#a-titel'), await p.inputValue('#a-ordner')]);
-  await p.click('#a-ok'); await p.waitForTimeout(1500);
+  pruef('WG an sich selbst: Betrag, Frist, echter Absender, kein falscher Ordner', await p.inputValue('#a-frist') === '2027-01-11' && /77,00 €.*Handwerker Muster/.test(await p.inputValue('#a-titel')) && await p.inputValue('[data-tf="0"]') === 'Haus/Rechnungen', [await p.inputValue('#a-titel'), await p.inputValue('[data-tf="0"]')]);
+  await alleAblegen(); await p.click('#a-ok'); await p.waitForTimeout(1500);
   pruef('Gelernt wird der echte Absender', status.mailOrdner['info@handwerk.test'] === 'Haus/Rechnungen' && status.mailOrdner['eigen@outlook.de'] === 'Falsch', status.mailOrdner);
-  await auf('M7'); pruef('Notiz an sich selbst: kein gelernter Ordner', await p.inputValue('#a-ordner') === '', await p.inputValue('#a-ordner'));
+  await auf('M7'); pruef('Notiz an sich selbst: kein gelernter Ordner', await p.inputValue('[data-tf="0"]') === '', await p.inputValue('[data-tf="0"]'));
   // 4. Handeingaben gewinnen gegen die spätere Auswertung
   await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#post'); await p.waitForSelector('[data-mail="M1"]');
   await p.evaluate(() => { const alt = OUTLOOK.anhang.bind(OUTLOOK); OUTLOOK.anhang = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return alt(...a); }; });
-  await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner');
-  await p.fill('#a-ordner', 'Haus/Stadtwerke'); await p.check('#a-auf'); await p.fill('#a-titel', 'Mein Titel');
+  await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ok'); await p.check('[data-teil="0"]');
+  await p.fill('[data-tf="0"]', 'Haus/Stadtwerke'); await p.check('#a-auf'); await p.fill('#a-titel', 'Mein Titel');
   await p.waitForFunction(() => /Erkannt/.test(document.querySelector('#a-empf').textContent)); await p.waitForTimeout(300);
-  pruef('Handeingaben bleiben, Leeres wird ergänzt', await p.inputValue('#a-ordner') === 'Haus/Stadtwerke' && await p.inputValue('#a-titel') === 'Mein Titel' && await p.inputValue('#a-frist') === '2027-01-15');
+  pruef('Handeingaben bleiben, Leeres wird ergänzt', await p.inputValue('[data-tf="0"]') === 'Haus/Stadtwerke' && await p.inputValue('#a-titel') === 'Mein Titel' && await p.inputValue('#a-frist') === '2027-01-15');
   // 5. Gespeicherte .eml im Scan-Ordner: verschlüsselter Text wird lesbar
   const eml = await p.evaluate(() => {
     const satz = 'Bitte überweisen Sie den Rechnungsbetrag 80,00 € bis zum 09.01.2027.';

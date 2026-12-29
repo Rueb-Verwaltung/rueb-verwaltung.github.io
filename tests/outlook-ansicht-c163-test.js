@@ -83,8 +83,8 @@ const HTML = `<html><head><style>.k{background:#0067b8;color:#fff!important;padd
   pruef('Allen antworten: Feld offen, Haken gesetzt, Senden unten', await p.isVisible('#p-text') && await p.isChecked('#p-alle') && await p.isVisible('#pform button[type=submit]') && !(await p.isVisible('#p-aktion')));
   await p.fill('#p-text', 'Angefangen'); await p.goBack(); await p.waitForTimeout(400); await p.click('[data-mail="M1"]'); await p.waitForTimeout(700); await p.click('#p-aktion'); await p.click('#p-antworten');
   pruef('Angefangene Antwort bleibt erhalten', await p.inputValue('#p-text') === 'Angefangen' && !(await p.isChecked('#p-alle')));
-  await p.click('#p-lesen'); await p.click('#p-aktion'); await p.click('#p-vorschlag'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(900);
-  pruef('Vorschlag öffnet das Ablagefenster mit Ordner', /Belege/.test(await p.inputValue('#a-ordner')), await p.inputValue('#a-ordner'));
+  await p.click('#p-lesen'); await p.click('#p-aktion'); await p.click('#p-vorschlag'); await p.waitForSelector('#a-ok'); await p.check('[data-teil="0"]'); await p.waitForTimeout(900);
+  pruef('Vorschlag öffnet das Ablagefenster mit Ordner', /Belege/.test(await p.inputValue('[data-tf="0"]')), await p.inputValue('[data-tf="0"]'));
   await p.goBack(); await p.waitForTimeout(400); pruef('Zurück führt zur Mail', await p.isVisible('#p-aktion'));
   await p.click('#p-aktion'); await p.click('#p-weiter'); await p.waitForSelector('#e-an'); await p.waitForTimeout(500);
   pruef('Weiterleiten öffnet den Entwurf und bleibt offen', await p.isVisible('#e-an'));

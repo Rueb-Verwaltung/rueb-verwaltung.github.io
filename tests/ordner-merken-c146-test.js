@@ -38,7 +38,7 @@ const { chromium, devices } = require('playwright');
   await ctx.addInitScript(() => { localStorage.setItem('se.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('se.konto', JSON.stringify({ name: 'Peter', mail: 'p@x.test' })); });
   const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const laden = async (frisch = true) => { if (frisch) await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('se.ordnerMerk') || '{}'); m.stand = 0; localStorage.setItem('se.ordnerMerk', JSON.stringify(m)); }).catch(() => {}); await p.goto('http://localhost:8780/scan-eingang/?' + Math.random() + '#post'); await p.waitForSelector('[data-mail="M1"]'); await p.waitForTimeout(900); };
-  const ablegen = async () => { await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(900); };
+  const ablegen = async () => { await p.click('[data-mail="M1"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ok'); await p.check('[data-teil="0"]'); await p.waitForTimeout(900); };
   await laden(false);
   pruef('Kennungen einmal gemerkt', status.ordnerIds?.['haus/stadtwerke'] === 'B' && status.ordnerIds.belege === 'C' && status.ordnerIds['haus/versicherung'] === 'F' && schreib === 1, [status.ordnerIds, schreib]);
   const s1 = stapel; await laden(false);
@@ -46,7 +46,7 @@ const { chromium, devices } = require('playwright');
   // Verschieben und Umbenennen im OneDrive
   ordner.B = 'Archiv/Strom & Wasser 100%'; ordner.F = 'Archiv/Versicherung';
   await laden(); await ablegen();
-  pruef('Vorschlag für Absender folgt dem verschobenen, umbenannten Ordner', await p.inputValue('#a-ordner') === 'Archiv/Strom & Wasser 100%' && /Ordner vorhanden/.test(await p.innerText('#a-pruef')), [await p.inputValue('#a-ordner'), await p.innerText('#a-pruef')]);
+  pruef('Vorschlag für Absender folgt dem verschobenen, umbenannten Ordner', await p.inputValue('[data-tf="0"]') === 'Archiv/Strom & Wasser 100%' && /Ordner vorhanden/.test(await p.innerText('[data-pruef="0"]')), [await p.inputValue('[data-tf="0"]'), await p.innerText('[data-pruef="0"]')]);
   pruef('Baum zeigt ihn an der neuen Stelle', (await p.innerText('#dlg2 .ob-zeile.gewaehlt')).includes('Strom & Wasser'));
   pruef('Neuer Ort dauerhaft gemerkt', status.mailOrdner['@stadtwerke.test'] === 'Archiv/Strom & Wasser 100%', status.mailOrdner);
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
@@ -56,20 +56,20 @@ const { chromium, devices } = require('playwright');
   // Übergeordneter Ordner umbenannt
   ordner.D = 'Ablage'; ordner.B = 'Ablage/Strom & Wasser 100%'; ordner.F = 'Ablage/Versicherung';
   await laden(); await ablegen();
-  pruef('Übergeordneter Ordner umbenannt: folgt', await p.inputValue('#a-ordner') === 'Ablage/Strom & Wasser 100%', await p.inputValue('#a-ordner'));
+  pruef('Übergeordneter Ordner umbenannt: folgt', await p.inputValue('[data-tf="0"]') === 'Ablage/Strom & Wasser 100%', await p.inputValue('[data-tf="0"]'));
   // Während das Fenster offen ist verschoben: nicht still, sondern neu bestätigen
   ordner.B = 'Belege/Stadtwerke'; hoch.length = 0;
   await p.click('#a-ok'); await p.waitForTimeout(1300);
-  pruef('Unterwegs verschoben: nichts abgelegt, neuer Ort im Feld, Hinweis', !hoch.length && !angelegt.length && await p.inputValue('#a-ordner') === 'Belege/Stadtwerke' && /verschoben oder umbenannt/.test(await p.innerText('#meldung')), [hoch, angelegt, await p.inputValue('#a-ordner'), await p.innerText('#meldung')]);
+  pruef('Unterwegs verschoben: nichts abgelegt, neuer Ort im Feld, Hinweis', !hoch.length && !angelegt.length && await p.inputValue('[data-tf="0"]') === 'Belege/Stadtwerke' && /verschoben oder umbenannt/.test(await p.innerText('#meldung')), [hoch, angelegt, await p.inputValue('[data-tf="0"]'), await p.innerText('#meldung')]);
   await p.waitForTimeout(700); await p.click('#a-ok'); await p.waitForTimeout(1500);
   pruef('Zweites Tippen legt am neuen Ort ab', hoch.join() === 'Belege/Stadtwerke' && !angelegt.length, [hoch, angelegt]);
   // Alter Pfad wieder vorhanden: gilt weiter (Jahreswechsel)
   ordner.B = 'Belege/Stadtwerke 2026'; ordner.G = 'Belege/Stadtwerke';
   await laden(); await ablegen();
-  pruef('Neuer Ordner mit altem Namen gewinnt', await p.inputValue('#a-ordner') === 'Belege/Stadtwerke' && status.ordnerIds['belege/stadtwerke'] === 'G', [await p.inputValue('#a-ordner'), status.ordnerIds]);
+  pruef('Neuer Ordner mit altem Namen gewinnt', await p.inputValue('[data-tf="0"]') === 'Belege/Stadtwerke' && status.ordnerIds['belege/stadtwerke'] === 'G', [await p.inputValue('[data-tf="0"]'), status.ordnerIds]);
   // Gelöscht: kein falsches Ziel
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(700); delete ordner.G; await laden(); await ablegen();
-  pruef('Gelöschter Ordner: ehrlich „fehlt“', /Ordner fehlt/.test(await p.innerText('#a-pruef')) && /gibt es in „Belege“ nicht/.test(await p.innerText('#dlg2 .ob-info')), await p.innerText('#a-pruef'));
+  pruef('Gelöschter Ordner: ehrlich „fehlt“', /Ordner fehlt/.test(await p.innerText('[data-pruef="0"]')) && /gibt es in „Belege“ nicht/.test(await p.innerText('#dlg2 .ob-info')), await p.innerText('[data-pruef="0"]'));
   pruef('Übrige Daten unverändert', status.version === 1 && status.protokoll.length === 2 && status.protokoll[0].ordner === 'Belege');
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'ORDNER MERKEN: BESTANDEN' : 'ORDNER MERKEN: FEHLER'); process.exit(ok ? 0 : 1);

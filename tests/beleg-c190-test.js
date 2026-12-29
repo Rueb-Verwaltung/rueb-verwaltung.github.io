@@ -84,25 +84,26 @@ Amount due $20.00 USD`;
   // 2. Dokument ansehen
   await p.waitForSelector('[data-ansehen="1"] canvas');
   pruef('Vorschau der ersten Seite im Ablageschritt', await p.isVisible('[data-ansehen="1"] canvas'));
+  await p.check('[data-teil="1"]'); await p.waitForTimeout(600);
   await p.fill('[data-tn="1"]', '2026-12-02 Mein Name.pdf'); await p.click('[data-ansehen="1"]'); await p.waitForTimeout(900);
   const voll = await p.evaluate(() => [...document.querySelectorAll('dialog[open]')].pop().innerText);
   pruef('Vollbild zeigt den Namen, unter dem gespeichert wird', /Mein Name/.test(voll), voll);
   pruef('Anhang nur einmal geladen', geholt === 1, geholt);
   await p.evaluate(() => { const d = [...document.querySelectorAll('dialog[open]')]; if (d.length > 1) d.pop().close(); });
   pruef('Danach steht das Ablagefenster noch', await p.isVisible('#a-ok') && (await name()) === '2026-12-02 Mein Name.pdf');
-  // 3. Ordner für Ordner
-  const reihe = () => p.$$eval('#a-haupt .ob-baum ul .ob-name', (l) => l.map((x) => x.innerText.trim()));
+  // 3. Ordner für Ordner, direkt beim Teil (C241)
+  const reihe = () => p.$$eval('[data-teil-karte="1"] .ob-baum ul .ob-name', (l) => l.map((x) => x.innerText.trim()));
   pruef('Oberste Ebene des OneDrive', (await reihe()).join() === 'Firma,Haus', await reihe());
-  await p.click('#a-haupt [data-ob="Firma"]'); await p.waitForTimeout(400); await p.click('#a-haupt [data-ob="Firma/Belege"]'); await p.waitForTimeout(400); await p.click('#a-haupt [data-ob="Firma/Belege/2026"]'); await p.waitForTimeout(500);
-  pruef('Hineingehen wählt den Ordner', (await p.inputValue('#a-ordner')) === 'Firma/Belege/2026' && /2026/.test(await p.innerText('#a-haupt .ob-zeile.gewaehlt')) && /in „Belege › 2026“/.test(await p.innerText('#a-ziel')));
-  pruef('Fünf neueste Dateien, Rest auf Knopfdruck', (await p.locator('#a-haupt .ob-datei, #a-haupt [data-ob-datei]').count()) >= 5 && /Alle 7 Dateien/.test(await p.innerText('#a-haupt')));
-  await p.click('#a-haupt [data-ob-alle]'); await p.waitForTimeout(400); pruef('Alle Dateien', (await p.innerText('#a-haupt')).includes('2026-01-01 R 1,00€'));
-  await p.click('#a-haupt .ob-weg [data-ob="Firma"]'); await p.waitForTimeout(400);
-  pruef('Weg nach oben', (await reihe()).join() === 'Belege,Verträge' && (await p.inputValue('#a-ordner')) === 'Firma', await reihe());
-  pruef('Kein Rollfenster im Rollfenster, kein Überlaufen', await p.evaluate(() => { const o = document.querySelector('#a-haupt .ob-baum'); return o.scrollHeight <= o.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth && document.querySelector('#aform .blatt-inhalt').scrollWidth <= innerWidth; }));
+  await p.click('[data-teil-karte="1"] [data-ob="Firma"]'); await p.waitForTimeout(400); await p.click('[data-teil-karte="1"] [data-ob="Firma/Belege"]'); await p.waitForTimeout(400); await p.click('[data-teil-karte="1"] [data-ob="Firma/Belege/2026"]'); await p.waitForTimeout(500);
+  pruef('Hineingehen wählt den Ordner', (await p.inputValue('[data-tf="1"]')) === 'Firma/Belege/2026' && /2026/.test(await p.innerText('[data-teil-karte="1"] .ob-zeile.gewaehlt')));
+  pruef('Fünf neueste Dateien, Rest auf Knopfdruck', (await p.locator('[data-teil-karte="1"] .ob-datei, [data-teil-karte="1"] [data-ob-datei]').count()) >= 5 && /Alle 7 Dateien/.test(await p.innerText('[data-teil-karte="1"]')));
+  await p.click('[data-teil-karte="1"] [data-ob-alle]'); await p.waitForTimeout(400); pruef('Alle Dateien', (await p.innerText('[data-teil-karte="1"]')).includes('2026-01-01 R 1,00€'));
+  await p.click('[data-teil-karte="1"] .ob-weg [data-ob="Firma"]'); await p.waitForTimeout(400);
+  pruef('Weg nach oben', (await reihe()).join() === 'Belege,Verträge' && (await p.inputValue('[data-tf="1"]')) === 'Firma', await reihe());
+  pruef('Kein Rollfenster im Rollfenster, kein Überlaufen', await p.evaluate(() => { const o = document.querySelector('[data-teil-karte="1"] .ob-baum'); return o.scrollHeight <= o.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth && document.querySelector('#aform .blatt-inhalt').scrollWidth <= innerWidth; }));
   if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/c190.png' });
-  await p.uncheck('[data-teil="0"]'); if (await p.isVisible('#dlg2 [data-eu-an]')) await p.uncheck('#dlg2 [data-eu-an]').catch(() => {});
-  await p.fill('#a-ordner', 'Haus/Strom'); await p.waitForTimeout(600); await p.click('#a-ok'); await p.waitForTimeout(1500);
+  await p.check('[data-nicht="0"]'); if (await p.isVisible('#dlg2 [data-eu-an]')) await p.uncheck('#dlg2 [data-eu-an]').catch(() => {});
+  await p.fill('[data-tf="1"]', 'Haus/Strom'); await p.waitForTimeout(600); await p.click('#a-ok'); await p.waitForTimeout(1500);
   pruef('Gespeichert unter dem angezeigten Namen', dateien.join() === 'Haus/Strom/2026-12-02 Mein Name.pdf', dateien);
   // 4. Echte Gutschrift, E-Rechnung, Dollar
   await auf('M2'); e = await erk();

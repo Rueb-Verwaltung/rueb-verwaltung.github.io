@@ -71,27 +71,29 @@ function pdf(text) {
   pruef('Unbekannter Anbieter, Werbung und Microsoft-News: kein Vorschlag', !(await chip('M2')) && !(await chip('M3')) && !(await chip('M7')));
   pruef('Gesucht nur für Belege', suchen.sort().join() === 'anthropic,microsoft', suchen);
   await p.screenshot({ path: (process.env.BILD || '/tmp') + '/lern-liste.png' });
-  await p.click('[data-lern="M1"]'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
-  pruef('Ordner, Name nach Vorbild (Datum, Betrag) und nur der Anhang gewählt', await p.inputValue('#a-ordner') === 'Firma/Belege' && (await namen())[1] === '2027-01-07 R 13,34€ Microsoft.pdf' && (await haken()).join() === 'false,true', [await p.inputValue('#a-ordner'), await namen(), await haken()]);
+  await p.click('[data-lern="M1"]'); await p.waitForSelector('#a-ok'); await p.waitForTimeout(1500);
+  pruef('Nichts vorgewählt, Vorschlag steht als Hinweis dabei (C241)', (await haken()).join() === 'false,false' && /Vorschlag: nicht ablegen/.test(await p.innerText('[data-teil-karte="0"]')) && /Vorschlag: ablegen/.test(await p.innerText('[data-teil-karte="1"]')), await p.innerText('.ablage-teile'));
+  await p.check('[data-nicht="0"]'); await p.check('[data-teil="1"]');
+  pruef('Ordner, Name nach Vorbild (Datum, Betrag)', await p.inputValue('[data-tf="1"]') === 'Firma/Belege' && (await namen())[1] === '2027-01-07 R 13,34€ Microsoft.pdf' && (await haken()).join() === 'false,true', [await p.inputValue('[data-tf="1"]'), await namen(), await haken()]);
   pruef('Vor dem Bestätigen passiert nichts', !dateien.length && !calls.some((c) => /move/.test(c[1])));
   await p.screenshot({ path: (process.env.BILD || '/tmp') + '/lern-blatt.png' });
   pruef('Keine Frist im Beleg: keine Aufgabe vorgewählt', !(await p.isChecked('#a-auf')));
   await p.click('#a-ok'); await p.waitForTimeout(1200);
   pruef('Abgelegt und gemerkt', dateien.join() === 'Firma/Belege/2027-01-07 R 13,34€ Microsoft.pdf' && status.gewohnheiten?.['microsoft|beleg']?.vorlage?.rest === 'Microsoft' && status.gewohnheiten['microsoft|beleg'].letzte[0].teile === 'anhang', [dateien, status.gewohnheiten]);
   // Anthropic: einmal selbst ablegen, danach Vorschlag
-  await p.click('[data-mail="M2"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
+  await p.click('[data-mail="M2"]'); await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForSelector('#a-ok'); await p.waitForTimeout(1500);
   pruef('Neuer Anbieter: gewohntes Namensformat, englischer Betrag und Datum, Zahlungsbeleg getrennt', (await namen()).slice(1).join('|') === '2026-12-11 R 1.119,00€ Anthropic.pdf|2026-12-11 R 1.119,00€ Anthropic Zahlungsbeleg.pdf', await namen());
-  await p.uncheck('[data-teil="0"]'); await p.fill('#a-ordner', 'Firma/Belege'); await p.fill('[data-tn="1"]', '2026-12-11 R 1.119,00€ Anthropic Team.pdf'); await p.waitForTimeout(700);
+  await p.check('[data-nicht="0"]'); await p.check('[data-teil="1"]'); await p.fill('[data-tf="1"]', 'Firma/Belege'); await p.waitForTimeout(1200); await p.check('[data-teil="2"]'); await p.fill('[data-tn="1"]', '2026-12-11 R 1.119,00€ Anthropic Team.pdf'); await p.waitForTimeout(700);
   if (await p.isChecked('#a-auf')) await p.uncheck('#a-auf');
   await p.click('#a-ok'); await p.waitForTimeout(1200);
   mails.unshift(mail('N2', 'Anthropic, PBC', 'invoice@mail.anthropic.com', 'Your receipt from Anthropic, PBC #2', ['Invoice-1.pdf']), mail('N1', 'Microsoft', 'x@microsoft.com', 'Ihre Rechnung', ['Rechnung.pdf']));
   await laden();
   pruef('Nächster Anthropic-Beleg: Vorschlag „wie zuletzt“', /Firma › Belege/.test(await chip('N2')) && /wie zuletzt/.test(await chip('N2')), await chip('N2'));
-  await p.click('[data-lern="N2"]'); await p.waitForSelector('#a-ordner'); await p.waitForTimeout(1500);
+  await p.click('[data-lern="N2"]'); await p.waitForSelector('#a-ok'); await p.waitForTimeout(1500);
   pruef('Gelernter Inhalt „Anthropic Team“ im Namen, keine Aufgabe vorgewählt', (await namen())[1] === '2026-12-11 R 1.119,00€ Anthropic Team.pdf' && !(await p.isChecked('#a-auf')), await namen());
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(400);
   // C160: Name aus einer vorhandenen Datei gewählt, während der Anhang noch gelesen wird – die Auswahl bleibt
-  bremse = 2500; await p.click('[data-lern="N2"]'); await p.waitForSelector('#dlg2 [data-ob-datei]'); await p.click('#dlg2 [data-ob-datei]');
+  bremse = 2500; await p.click('[data-lern="N2"]'); await p.check('[data-teil="1"]'); await p.waitForSelector('#dlg2 [data-ob-datei]'); await p.click('#dlg2 [data-ob-datei]');
   const gewaehlt = (await namen())[1]; await p.waitForFunction(() => !/lesen|ausgewertet/i.test(document.querySelector('#a-empf')?.innerText || ''), null, { timeout: 8000 }); await p.waitForTimeout(3500); bremse = 0;
   pruef('Gewählte Namensvorlage (C160) wird vom gelernten Namen nicht überschrieben', gewaehlt === '2026-12-13 R 13,34€ Microsoft Lizenz.pdf' && (await namen())[1] === gewaehlt, [gewaehlt, await namen()]);
   await p.click('#dlg2 [data-zu]'); await p.waitForTimeout(400);

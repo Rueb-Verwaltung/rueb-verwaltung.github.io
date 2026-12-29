@@ -1,4 +1,4 @@
-// Post (C121): ein Ablauf für Ablegen / Aufgabe / Archivieren – Teile einzeln (E-Mail, jeder Anhang, eigener Ordner), Aufgabe mit .eml und Bereich; Löschen mit Rückfrage
+// Post (C121): ein Ablauf für Ablegen / Aufgabe / Archivieren – je Teil „Ablegen“ oder „Nicht ablegen“ mit eigenem Ordner (C241), Aufgabe mit .eml und Bereich; Löschen mit Rückfrage
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ok = true;
@@ -62,17 +62,17 @@ const { chromium, devices } = require('playwright');
   pruef('Antwortfeld steht über Nachricht und Anhängen (C163)', !vorAntwort);
   // 2. Ablegen: E-Mail nicht, Anhang in einen anderen (neuen) Ordner
   await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForTimeout(1000);
-  pruef('Ordner vorgeschlagen (Domain)', await p.inputValue('#a-ordner') === 'Haus/Stadtwerke' && /Vorschlag zuletzt für stadtwerke\.test/.test(await p.innerText('#a-pruef')), await p.innerText('#a-pruef'));
-  pruef('Teile: E-Mail und Anhang, beide angehakt; Archivieren an', (await p.locator('[data-teil]').count()) === 2 && await p.isChecked('[data-teil="0"]') && await p.isChecked('[data-teil="1"]') && await p.isChecked('#a-archiv') && !(await p.isChecked('#a-auf')));
+  pruef('Teile: E-Mail und Anhang, nichts vorgewählt; Archivieren an', (await p.locator('[data-teil]').count()) === 2 && !(await p.locator('[name^="a-tu-"]:checked').count()) && await p.isChecked('#a-archiv') && !(await p.isChecked('#a-auf')));
+  await p.check('[data-teil="1"]'); await p.check('[data-teil="0"]'); await p.waitForTimeout(600);
+  pruef('Ordner vorgeschlagen (Domain)', await p.inputValue('[data-tf="1"]') === 'Haus/Stadtwerke' && /Vorschlag zuletzt für stadtwerke\.test/.test(await p.innerText('[data-pruef="1"]')), await p.innerText('[data-pruef="1"]'));
   pruef('Knopf nennt alles', /2 Teile ablegen \+ archivieren/i.test(await p.innerText('#a-ok')), await p.innerText('#a-ok'));
   // Ordner per Sprache
-  await p.evaluate(() => { window.__sag = 'Belege bitte'; }); await p.click('#a-mikro'); await p.waitForTimeout(250);
+  await p.evaluate(() => { window.__sag = 'Belege bitte'; }); await p.click('[data-mikro="1"]'); await p.waitForTimeout(250);
   pruef('Diktat zeigt deutlich „Ich höre zu“', /Ich höre zu/.test(await p.innerText('#rb-diktatfenster .rb-ohr')) && (await p.getAttribute('#rb-diktatfenster .rb-ohr', 'data-z')) === 'an');
   await p.waitForTimeout(1200);
-  pruef('Gesagter Ordner wird zum bekannten Ordner', await p.inputValue('#a-ordner') === 'Belege', await p.inputValue('#a-ordner'));
-  await p.fill('#a-ordner', 'Haus/Stadtwerke'); await p.dispatchEvent('#a-ordner', 'change'); await p.waitForTimeout(600);
-  await p.uncheck('[data-teil="0"]');
-  await p.click('[data-anders="1"]'); await p.fill('[data-tf="1"]', 'Versicherungen/Hausrat');
+  pruef('Gesagter Ordner wird zum bekannten Ordner', await p.inputValue('[data-tf="1"]') === 'Belege' && await p.inputValue('[data-tf="0"]') === 'Haus/Stadtwerke', await p.inputValue('[data-tf="1"]'));
+  await p.check('[data-nicht="0"]');
+  await p.fill('[data-tf="1"]', 'Versicherungen/Hausrat');
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'mailablage-dialog.png') });
   pruef('Noch nichts abgelegt vor Bestätigung', dateien.length === 0, dateien);
   await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200);
@@ -85,8 +85,8 @@ const { chromium, devices } = require('playwright');
   // 3. „Nur archivieren“ – auch hier lässt sich eine Aufgabe machen; die E-Mail hängt als .eml an
   await p.click('[data-mail="M3"]'); await p.waitForTimeout(1000);
   await p.click('#p-aktion'); await p.click('#p-ablage'); await p.waitForTimeout(900);
-  await p.uncheck('[data-teil="0"]'); await p.waitForTimeout(100);
-  pruef('Nichts abhaken = nur archivieren, Aufgabe wählbar', /^Archivieren$/i.test(await p.innerText('#a-ok')) && await p.isVisible('#a-auf'), await p.innerText('#a-ok'));
+  await p.check('[data-nicht="0"]'); await p.waitForTimeout(100);
+  pruef('„Nicht ablegen“ = nur archivieren, Aufgabe wählbar', /^Archivieren$/i.test(await p.innerText('#a-ok')) && await p.isVisible('#a-auf'), await p.innerText('#a-ok'));
   await p.check('#a-auf'); await p.waitForTimeout(200);
   pruef('Bereich aus Kalender, geraten: Versicherungen', await p.inputValue('#a-bereich') === 'Versicherungen' && (await p.locator('#a-bereich option').count()) === 4, await p.inputValue('#a-bereich'));
   await p.fill('#a-frist', '2027-01-15');
