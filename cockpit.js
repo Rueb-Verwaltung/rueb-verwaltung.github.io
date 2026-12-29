@@ -622,6 +622,7 @@ function mehrRender() {
     <div class="mehr-karte"><h2>Konto</h2><p>${an ? `Angemeldet${konto?.name ? " als " + esc(konto.name) : ""}.` : "Nicht angemeldet."} Abmelden gilt für alle Module auf diesem Gerät.</p>
       <div class="mehr-knoepfe">${an ? `<button type="button" id="m-ab">Überall abmelden</button>` : ""}<button type="button" id="m-an">${an ? "Konto wechseln" : "Anmelden"}</button></div></div>
     <div class="mehr-karte" id="m-push"><h2>Push auf diesem Gerät</h2><p>Wird geprüft …</p></div>
+    ${installKarte()}
     ${window.RB_SCHNELL ? schnellKarte() : ""}
     ${window.RB_XLS && an ? `<div class="mehr-karte" id="m-excel"></div>` : ""}
     <div class="mehr-karte"><h2>Favoriten</h2><p>Erscheinen auf „Start“ unten über dem Menü. Passen nicht alle nebeneinander, seitlich wischen. Zum Verschieben dort festhalten und ziehen.</p>
@@ -658,7 +659,7 @@ function schnellAnleitung() {
     ? "„Link kopieren“, Safari öffnen, Link einfügen, dann Teilen → „Zum Home-Bildschirm“. Im neuen Symbol einmal anmelden."
     : "„Öffnen“, dann unten Teilen → „Zum Home-Bildschirm“. Im neuen Symbol einmal anmelden.";
   if (/android/i.test(navigator.userAgent)) return "Am schnellsten: Rüb-Symbol auf dem Startbildschirm lange drücken und den Eintrag auf den Startbildschirm ziehen. Oder „Link kopieren“, in Chrome öffnen, Menü → „Zum Startbildschirm hinzufügen“.";
-  return "„Öffnen“, dann in der Adressleiste auf „Installieren“ klicken. Das Symbol erscheint im Startmenü und auf Wunsch auf dem Desktop.";
+  return `„Öffnen“, dort installieren: ${esc(installWeg().weg)}`;
 }
 function schnellKarte() {
   return `<div class="mehr-karte" id="m-schnell"><h2>Schnellzugriff als eigenes Symbol</h2><p>${schnellAnleitung()}</p>
@@ -760,6 +761,41 @@ function personSetzen(n, g) {   // g fehlt (Chat): Gerätetyp bleibt
 }
 const istInstalliert = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const istIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/* Installieren je System und Browser (C101). Die Apps sind Web-Apps: gleiche Adresse, gleiche Daten, nur der Weg zum Symbol ist anders.
+   Ergebnis: { system, weg, geht }; geht = false, wenn dieser Browser es nicht kann und ein anderer nötig ist. */
+function installWeg(ua = navigator.userAgent, ios = istIos()) {
+  const edge = /Edg(A|iOS)?\//.test(ua), firefox = /Firefox\/|FxiOS/.test(ua), samsung = /SamsungBrowser/.test(ua);
+  const chrome = !edge && !samsung && /Chrome\//.test(ua);
+  const chromeWeg = "In der Adresszeile rechts auf das Installieren-Symbol klicken. Fehlt es: Menü ⋮ → „Streamen, speichern und teilen“ → „Seite als App installieren“.";
+  const edgeWeg = "In der Adresszeile rechts auf „App verfügbar“ klicken. Fehlt es: Menü ⋯ → „Apps“ → „Diese Website als App installieren“.";
+  if (ios) return { system: "iPhone und iPad", geht: !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua), weg: "In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“. Neues Safari (iOS 26): links in der Adresszeile auf ≡ oder rechts auf ⋯ tippen → „Teilen“ → nach unten wischen → „Zum Home-Bildschirm“ → „Als Web-App öffnen“ an → „Hinzufügen“." };
+  if (/android/i.test(ua)) return { system: "Android", geht: true, weg: samsung ? "Samsung Internet: unten auf ≡ tippen → „Seite hinzufügen zu“ → „Startbildschirm“."
+    : `${firefox ? "Firefox" : edge ? "Edge" : "Chrome"}: Menü öffnen → „App installieren“ oder „Zum Startbildschirm hinzufügen“.` };
+  const system = /Windows/.test(ua) ? "Windows" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : "Linux";
+  if (edge) return { system, geht: true, weg: edgeWeg };
+  if (chrome) return { system, geht: true, weg: chromeWeg };
+  if (system === "Mac" && !firefox) {
+    const v = Number(ua.match(/Version\/(\d+)/)?.[1] || 0);
+    return v && v < 17 ? { system, geht: false, weg: "Dieses Safari ist dafür zu alt (nötig ist macOS 14 mit Safari 17). Die Seite in Chrome oder Edge öffnen und dort installieren." }
+      : { system, geht: true, weg: "In Safari oben im Menü „Ablage“ → „Zum Dock hinzufügen“ → „Hinzufügen“." };
+  }
+  return { system, geht: false, weg: `Dieser Browser legt die App nicht als eigenes Symbol ab. Die Seite in ${system === "Windows" ? "Edge oder Chrome" : "Chrome oder Edge"} öffnen und dort installieren.` };
+}
+// Alle Wege zum Nachlesen, z. B. um ein anderes Gerät einzurichten (Mehr → Als App installieren)
+const INSTALL_WEGE = [
+  ["iPhone und iPad", installWeg("Safari", true).weg],
+  ["Android", "Chrome: Menü ⋮ → „App installieren“ oder „Zum Startbildschirm hinzufügen“. Samsung Internet: ≡ → „Seite hinzufügen zu“ → „Startbildschirm“."],
+  ["Windows", "Edge: " + installWeg("Windows Edg/1", false).weg + " Chrome: " + installWeg("Windows Chrome/1", false).weg],
+  ["Mac", "Safari: Menü „Ablage“ → „Zum Dock hinzufügen“ (ab macOS 14). Chrome und Edge wie unter Windows."],
+  ["Linux", "Chrome oder Edge wie unter Windows. Firefox kann es nicht."],
+];
+function installKarte() {
+  const w = installWeg(), inst = istInstalliert();
+  return `<div class="mehr-karte" id="m-install"><h2>Als App installieren</h2>
+    <p>${inst ? "Auf diesem Gerät läuft die App bereits als eigenes Symbol." : `<b>${esc(w.system)}:</b> ${esc(w.weg)}`}</p>
+    <details class="sh-wo"><summary>Anderes Gerät einrichten</summary><p>Dort im Browser <b>rueb-verwaltung.github.io</b> öffnen, dann:</p>
+      <ul>${INSTALL_WEGE.map(([n, t]) => `<li><b>${n}</b>: ${esc(t)}</li>`).join("")}</ul></details></div>`;
+}
 function starthilfeRender() {
   const box = $("#start-hilfe");
   if (!box) return;
@@ -773,9 +809,9 @@ function starthilfeRender() {
   const schritt = (fertig, titel, inhalt) => `<li class="${fertig ? "fertig" : ""}"><span class="sh-haken" aria-hidden="true">${fertig ? "✓" : ""}</span><div><b>${titel}</b>${fertig ? "" : inhalt}</div></li>`;
   box.hidden = false;
   box.innerHTML = `<h2>Willkommen${wer ? ", " + esc(wer) : ""}</h2><p>${mitPush ? "Vier" : "Drei"} Schritte, dann ist alles eingerichtet.</p>${fremdBrowser ? `<p class="sh-warn"><b>Bitte in Safari öffnen.</b> Nur Safari kann die App auf den Home-Bildschirm legen: Adresse kopieren und in Safari einfügen.</p>` : ""}<ol class="sh-schritte">
-    ${schritt(inst, "Auf den Startbildschirm legen", istIos()
-      ? `<p>In Safari unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“. Neues Safari (iOS 26): links in der Adresszeile auf ≡ oder rechts auf ⋯ tippen → „Teilen“ → nach unten wischen → „Zum Home-Bildschirm“ → „Als Web-App öffnen“ an → „Hinzufügen“.</p>`
-      : `<p>Im Browser-Menü „App installieren“ wählen${window.__rbInstall ? ` oder hier tippen:</p><button type="button" class="knopf" id="sh-inst">Installieren</button>` : ".</p>"}`)}
+    ${schritt(inst, istIos() || /android/i.test(navigator.userAgent) ? "Auf den Startbildschirm legen" : "Als App installieren", window.__rbInstall && !istIos()
+      ? `<p>Hier tippen, dann im Fenster des Browsers bestätigen:</p><button type="button" class="knopf" id="sh-inst">Installieren</button>`
+      : `<p>${esc(installWeg().weg)}</p>`)}
     ${schritt(an, "Einmal anmelden", istIos() && !inst
       ? `<p>Erst nach Schritt 1: die App über das neue Symbol auf dem Home-Bildschirm öffnen und dort anmelden (Safari und App merken sich die Anmeldung getrennt).</p>`
       : `<p>Mit dem gemeinsamen Familienkonto. Danach sind alle Module angemeldet.</p><button type="button" class="knopf" id="sh-an">Mit Microsoft anmelden</button>`)}
