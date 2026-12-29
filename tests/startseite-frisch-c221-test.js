@@ -126,7 +126,10 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
     await ctx.close();
   }
   { // (e) Abhaken
-    const w = welt(); legen(w, KAL, kalender()); legen(w, KJ, uebergabe([])); const { ctx, p } = await kontext(w); await p.start();
+    const w = welt(); legen(w, KAL, kalender()); legen(w, KJ, uebergabe([])); const { ctx, p } = await kontext(w);
+    // Seit C39 übernimmt der Kalender Haken sofort im Hintergrund (sofort-uebernehmen-c39-test.js). Hier der Fall, dass das nicht klappt.
+    await ctx.route('**/kalender/**', (r) => (r.request().isNavigationRequest() && r.request().frame().parentFrame() ? r.abort() : r.fallback()));
+    await p.start();
     const titelVor = await p.title(), haken = async (id) => { await p.click(`#tag [data-ab="${id}"]`); await p.waitForTimeout(1200); };
     await haken('a2'); await haken('a5'); await haken('z1');
     const eingang = () => Object.keys(w.dateien).filter((x) => x.startsWith(EIN + '/'));
