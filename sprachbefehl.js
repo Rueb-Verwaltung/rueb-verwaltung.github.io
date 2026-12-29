@@ -273,6 +273,34 @@
       }).then(function (r) { if (!r.ok) throw new Error("Speichern im OneDrive fehlgeschlagen (" + r.status + ")"); });
     });
   }
+  /* ---------- Kalender übernimmt sofort (C39) ----------
+     Der Kalender wird kurz unsichtbar geladen und holt den Eingang selbst ab (kalender/app.js, STILL). Nur er schreibt in seine
+     Daten; klappt es nicht, bleibt die Datei liegen und wird wie bisher beim nächsten Öffnen übernommen. Immer nur ein Rahmen. */
+  var still = null, nochmal = false, stillUhr = null, GRENZE = 60000;
+  function uebernehmen() {
+    if (/^\/kalender\//.test(location.pathname) || navigator.onLine === false) return;   // im Kalender: rb-sprachbefehl
+    if (still) { nochmal = true; return; }
+    clearTimeout(stillUhr);
+    stillUhr = setTimeout(function () {   // kurz sammeln: mehrere Haken hintereinander, ein Durchgang
+      if (still) { nochmal = true; return; }
+      still = document.createElement("iframe");
+      still.name = "rb-still"; still.title = "Kalender übernimmt"; still.tabIndex = -1; still.inert = true; still.setAttribute("aria-hidden", "true");
+      still.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;z-index:-1";
+      still.src = "/kalender/#aufgaben";
+      document.body.appendChild(still);
+      stillUhr = setTimeout(stillEnde, GRENZE);
+    }, 1200);
+  }
+  function stillEnde() {
+    clearTimeout(stillUhr);
+    if (still) { still.remove(); still = null; }
+    if (nochmal) { nochmal = false; uebernehmen(); }
+  }
+  addEventListener("message", function (e) {
+    if (e.origin !== location.origin || !still || e.source !== still.contentWindow || !e.data || e.data.rb !== "kalender-still") return;
+    if (e.data.was === "uebernommen") document.dispatchEvent(new CustomEvent("rb-uebernommen", { detail: e.data }));
+    if (e.data.was === "fertig") stillEnde();
+  });
   function wer() { return lies("ka.ich") || lies("fa.ich") || lies("rb.person") || ""; }
 
   /* ---------- Vorlesen: „Was steht heute an?“ (C38) ---------- */
@@ -440,12 +468,12 @@
     if (b.art === "vertrag") return auftrag({ modul: "buero", art: "vertrag", name: b.name, betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall }, "scan-eingang/#vertraege");
     if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
     if (b.art === "liste") return auftrag({ modul: "familie", art: "liste", liste: b.liste, punkte: b.punkte }, "familie/#listen");
-    if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]); }
+    if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]).then(function () { uebernehmen(); }); }
     if (b.art === "zuruf") {
       // Mitteilung sofort (nicht erst, wenn der Kalender geöffnet wird); der Kalender meldet dann nicht noch einmal
       var von = wer(), selbst = von === b.an;
       var meldung = selbst ? Promise.resolve() : zurufMelden(b.an, von, "Zuruf von " + (von || "?") + ": " + b.sprache).catch(function () { selbst = true; });
-      return meldung.then(function (stumm) { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })).then(function () { return stumm ? { zusatz: b.an + " hat Zuruf-Mitteilungen abgeschaltet." } : null; }); });
+      return meldung.then(function (stumm) { return ablegen(EINGANG.kalender, Object.assign(basis, { titel: "Zuruf", sammlung: "eintraege", eintraege: [{ sprache: b.sprache, person: b.an, von: von, zuruf: true, gemeldet: !selbst }] })).then(function () { uebernehmen(); return stumm ? { zusatz: b.an + " hat Zuruf-Mitteilungen abgeschaltet." } : null; }); });
     }
     return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
   }
@@ -622,7 +650,7 @@
   // Ergebnis: Name der Datei im Kalender-Eingang; solange sie dort liegt, hat noch kein Kalender den Haken übernommen
   function abhaken(id, titel) {
     var name = eingangName();
-    return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] }, name).then(function () { return name; });
+    return ablegen(EINGANG.kalender, { format: "rueb-vorschlag", version: 1, von: wer() || "Startseite", sofort: true, titel: "Abgehakt auf der Startseite", sammlung: "abhaken", eintraege: [{ id: id, titel: titel }] }, name).then(function () { uebernehmen(); return name; });
   }
-  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag, diktat: diktat, kannHoeren: !!SR };
+  window.RB_SPRACHE = { verstehen: verstehen, token: token, abhaken: abhaken, uebernehmen: uebernehmen, datumAus: datumAus, tagesText: tagesText, auftrag: auftrag, diktat: diktat, kannHoeren: !!SR };
 })();

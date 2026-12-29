@@ -68,8 +68,9 @@ const tag = new Date().toLocaleDateString('sv');
   pruef('Startseite Peter: Pinnwand „Zurufe an dich“', /Zurufe an dich/i.test(pin) && /Müll rausbringen/.test(pin) && /von Jana/.test(pin), pin);
   await pe.screenshot({ path: '/tmp/c56-pinnwand.png' });
   await pe.click('.g-pinnwand [data-ab]'); await pe.waitForTimeout(1500);
-  const ab = Object.values(eingang).map((x) => JSON.parse(x)).find((x) => x.sammlung === 'abhaken');
-  pruef('Abhaken auf der Startseite → Kalender-Eingang', ab?.eintraege?.[0]?.id === z?.id, ab);
+  // C39: der Kalender übernimmt den Haken im Hintergrund; der Eingang ist nur noch Zwischenstation
+  for (let i = 0; i < 100 && (kal.aufgaben.some((a) => a.id === z?.id) || Object.keys(eingang).length); i++) await pe.waitForTimeout(100);
+  pruef('Abhaken auf der Startseite → im Kalender erledigt, Eingang leer', !!z && !kal.aufgaben.some((a) => a.id === z.id) && kal.archiv?.some((x) => x.ref === z.id && x.grund === 'erledigt') && !Object.keys(eingang).length, [kal.aufgaben, Object.keys(eingang)]);
   const j2 = await mk('Jana');
   pruef('Startseite Jana: keine Pinnwand (Zuruf ging an Peter)', !(await (async () => { await j2.goto('http://localhost:8780/'); await j2.waitForTimeout(1500); return j2.isVisible('.g-pinnwand'); })()));
   pruef('Keine JS-Fehler', !j.errs.length && !pe.errs.length && !j2.errs.length, [j.errs, pe.errs, j2.errs]);
