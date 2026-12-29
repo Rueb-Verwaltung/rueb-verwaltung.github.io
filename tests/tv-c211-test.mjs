@@ -1,9 +1,11 @@
 // C211: Fernseher – Handy und TV-Seite in zwei getrennten Browser-Umgebungen, OneDrive nachgestellt, Vermittlung mit dem echten Code aus push/tv.js
 // Eigener Testserver, kein Playwright nötig. Start: node tests/tv-c211-test.mjs (CHROME=Pfad zum Browser, SHOT=Ordner für Bilder)
-import http from "http"; import fs from "fs"; import path from "path"; import os from "os"; import { spawn } from "child_process"; import { fileURLToPath } from "url"; import { createRequire } from "module";
-const HIER = path.dirname(fileURLToPath(import.meta.url)), WURZEL = path.join(HIER, ".."), PORT = +process.env.PORT || 8791, O = `http://localhost:${PORT}`;
-fs.copyFileSync(path.join(WURZEL, "push/tv.js"), path.join(os.tmpdir(), "rb-tv-c211.mjs"));
-const { tv, TvRaum } = await import("file://" + path.join(os.tmpdir(), "rb-tv-c211.mjs").replace(/\\/g, "/"));
+import http from "http"; import fs from "fs"; import path from "path"; import os from "os"; import { spawn } from "child_process"; import { fileURLToPath, pathToFileURL } from "url"; import { createRequire } from "module";
+const HIER = path.dirname(fileURLToPath(import.meta.url)), WURZEL = path.join(HIER, "..");
+let O = "";   // Adresse des Testservers, steht nach dem Start fest (freier Port, damit mehrere Läufe nebeneinander gehen)
+const profil = fs.mkdtempSync(path.join(os.tmpdir(), "rb-tv-")), kopie = path.join(profil, "tv.mjs");
+fs.copyFileSync(path.join(WURZEL, "push/tv.js"), kopie);
+const { tv, TvRaum } = await import(pathToFileURL(kopie));
 let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL ") + n); if (!b) { ok = false; if (info !== undefined) console.log("      ", JSON.stringify(info)?.slice(0, 600)); } };
 const warten = (ms) => new Promise((f) => setTimeout(f, ms));
 
@@ -31,7 +33,10 @@ const eintrag = (id, name, mehr) => ({ id, name, file: {}, webUrl: "https://od.t
 const server = http.createServer(async (q, r) => {
   const u = new URL(q.url, O), teile = []; for await (const c of q) teile.push(c); const body = Buffer.concat(teile).toString();
   const json = (o, s = 200) => { r.writeHead(s, { "content-type": "application/json" }); r.end(JSON.stringify(o)); };
-  const film = () => { const g = /bytes=(\d+)-(\d+)/.exec(q.headers.range || ""); if (!g) { r.writeHead(200); return r.end(clip); } abrufe.push([u.pathname.split("/")[1], +g[1], +g[2]]); r.writeHead(206); r.end(clip.subarray(+g[1], +g[2] + 1)); };
+  const film = () => {
+    const g = /bytes=(\d+)-(\d+)/.exec(q.headers.range || ""), ab = /bytes=(\d+)-$/.exec(q.headers.range || "");
+    if (ab) { r.writeHead(206, { "content-type": "video/webm", "accept-ranges": "bytes", "content-range": `bytes ${ab[1]}-${clip.length - 1}/${clip.length}` }); return r.end(clip.subarray(+ab[1])); }   // so fragt das Videoelement am Handy
+    if (!g) { r.writeHead(200, { "content-type": "video/webm", "accept-ranges": "bytes" }); return r.end(clip); } abrufe.push([u.pathname.split("/")[1], +g[1], +g[2]]); r.writeHead(206); r.end(clip.subarray(+g[1], +g[2] + 1)); };
   if (u.pathname.startsWith("/__dienst/")) {
     if (!eingerichtet) return json({ fehler: "nicht angemeldet" }, 401); if (body) post.push(body);
     const t = await tv(new Request("https://w.test" + u.pathname.slice(9) + u.search, { method: q.method, body: body || undefined }), env, async () => q.headers.authorization === "Bearer gut"); return t ? json(t.inhalt, t.status) : json({}, 404);
@@ -44,7 +49,7 @@ const server = http.createServer(async (q, r) => {
     if (/items\/FI\/children$/.test(p)) return json({ value: [eintrag("F1", "1 Strand.heic", { image: {} }), eintrag("F2", "2 Wald.jpg", { image: {} }), eintrag("V1", "3 Fest.webm", { video: { duration: 90000 }, size: clip.length }), eintrag("V2", "4 Alt.wmv", { video: {}, size: 5 })] });
     if (/v1\.0.*thumbnails\/0\/\w+\/content$/.test(p)) { r.writeHead(200, { "content-type": "image/svg+xml" }); return r.end(svg); }
     if (/v1\.0.*items\/V1\/contentStream$/.test(p) && stromGeht) return film();
-    const i = /items\/([FV]\d)$/.exec(p); if (i) return json({ id: i[1], size: clip.length, "@microsoft.graph.downloadUrl": "https://dl.test/" + i[1] });
+    const i = /items\/([FV]\d)$/.exec(p); if (i) return json({ id: i[1], size: clip.length, "@microsoft.graph.downloadUrl": O + "/__dl/" + i[1] });
     return json({}, 404);
   }
   let f = path.join(WURZEL, decodeURIComponent(u.pathname)); if (u.pathname.endsWith("/")) f = path.join(f, "index.html");
@@ -52,12 +57,14 @@ const server = http.createServer(async (q, r) => {
   let d = fs.readFileSync(f); if (f.endsWith("fernseher.js")) d = d.toString().replace("STUECK = 2 * MB", "STUECK = 9000");   // kleine Stücke, damit der kurze Film viele braucht
   if (u.pathname === "/laden.js") d = d.toString().replace('"https://graph.microsoft.com/"', `"${O}/__graph/"`);   // auch der Service Worker fragt nur das nachgestellte OneDrive
   r.writeHead(200, { "content-type": TYP[path.extname(f)] || "application/octet-stream", "cache-control": "no-store" }); r.end(d);
-}).listen(PORT);
+});
+await new Promise((f) => server.listen(+process.env.PORT || 0, f)); O = `http://localhost:${server.address().port}`;
 
 /* ---------- Browser über das DevTools-Protokoll ---------- */
 let exe = process.env.CHROME; if (!exe) try { exe = createRequire(import.meta.url)("playwright").chromium.executablePath(); } catch {}
 exe ||= ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((x) => fs.existsSync(x));
-const profil = fs.mkdtempSync(path.join(os.tmpdir(), "rb-tv-")), chrome = spawn(exe, ["--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--mute-audio", ...(process.platform === "linux" ? ["--no-sandbox"] : []), "--user-data-dir=" + profil, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const chrome = spawn(exe, ["--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--mute-audio", ...(process.platform === "linux" ? ["--no-sandbox"] : []), "--user-data-dir=" + profil, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { chrome.kill(); process.exit(1); });   // bei Abbruch keinen Browser zurücklassen
 const adresse = await new Promise((f, n) => { let t = ""; chrome.stderr.on("data", (d) => { t += d; const m = /ws:\/\/\S+/.exec(t); if (m) f(m[0]); }); setTimeout(() => n(new Error("Browser startet nicht: " + t)), 20000); });
 const ws = new WebSocket(adresse); await new Promise((f) => { ws.onopen = f; }); let lauf = 0; const offen = new Map(), fehler = [];
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const [f, n] = offen.get(m.id); offen.delete(m.id); if (m.error) n(new Error(m.error.message)); else f(m.result); } else if (m.method === "Runtime.exceptionThrown") fehler.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
@@ -65,7 +72,7 @@ const cdp = (method, params = {}, sessionId) => new Promise((f, n) => { offen.se
 async function seite(url, { breite, hoehe, vorher = "" }) {
   const { browserContextId } = await cdp("Target.createBrowserContext"), { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId }), { sessionId: s } = await cdp("Target.attachToTarget", { targetId, flatten: true });
   await cdp("Page.enable", {}, s); await cdp("Runtime.enable", {}, s); await cdp("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: false }, s);
-  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `const echt = fetch.bind(window); window.fetch = (u, o) => echt(String(u?.url || u).replace("https://rueb-push.rueb-verwaltung.workers.dev", "${O}/__dienst").replace("https://graph.microsoft.com", "${O}/__graph").replace("https://dl.test", "${O}/__dl"), o);` + vorher }, s);
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `const echt = fetch.bind(window); window.fetch = (u, o) => echt(String(u?.url || u).replace("https://rueb-push.rueb-verwaltung.workers.dev", "${O}/__dienst").replace("https://graph.microsoft.com", "${O}/__graph"), o);` + vorher }, s);
   await cdp("Page.navigate", { url }, s);
   const p = { zu: () => cdp("Target.closeTarget", { targetId }), frage: async (x) => { const r = await cdp("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; },
     bis: async (x, ms = 15000) => { const e = Date.now() + ms; while (Date.now() < e) { if (await p.frage(x).catch(() => false)) return true; await warten(100); } return false; },
@@ -111,7 +118,8 @@ try {
   await P.tippe('[data-sicht="2"]'); await T.bis(`${V}?.currentTime > 0`); await P.tippe(".med-gross [data-tv]"); await P.tippe("[data-trennen]"); await warten(400);
   pruef("Trennen: Fernseher zeigt neuen Code", await T.bis(codeDa) && await T.frage(`document.querySelector("#code").textContent`) !== code);
   pruef("Trennen: Handy spielt nicht von selbst weiter", await P.bis(`!!document.querySelector(".med-gross [data-weiter]")`) && await P.frage(`!document.querySelector(".med-gross video")`)); await P.bild("handy-5-getrennt");
-  await P.tippe(".med-gross [data-weiter]"); pruef("Weiterschauen am Handy", await P.bis(`!!document.querySelector(".med-gross video")`));
+  await P.tippe(".med-gross [data-weiter]"); const H = `document.querySelector(".med-gross video")`;
+  pruef("Weiterschauen am Handy: Video läuft an derselben Stelle", await P.bis(`${H}?.currentTime >= 48 && ${H}.readyState > 2 && !${H}.paused`), await P.frage(`[${H}?.currentTime, ${H}?.readyState, ${H}?.error?.message, document.querySelector(".med-gross .hinweis")?.textContent]`));
   pruef("Auf dem Fernseher liegt keine Anmeldung", await T.frage(`localStorage.length + sessionStorage.length`) === 0);
   eingerichtet = false; await P.tippe(".med-gross [data-tv]"); await P.frage(`document.querySelector(".fs input").value = "ABCD2345"`); await P.tippe(".fs button.haupt");
   pruef("Vor der Einrichtung: klare Meldung auf beiden Geräten", await P.bis(`/noch nicht eingerichtet/.test(document.querySelector(".fs")?.innerText || "")`) && await T.bis(`/Noch nicht eingerichtet/.test(document.body.innerText)`));
