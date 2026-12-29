@@ -110,7 +110,8 @@ async function cockpitLaden() {
   await window.ORDNER?.klaeren(tok);
   const vorher = LS.get("cache", null) || [];
   // Erst nachsehen, welche Haken der Kalender noch nicht abgeholt hat, dann die Daten: sonst springt eine Aufgabe kurz zurück
-  const haken = [...ERLEDIGT_HIER.values()], eingang = haken.length ? namenLesen(KAL_EINGANG, tok) : Promise.resolve(null);
+  const haken = [...ERLEDIGT_HIER.values()], eingang = namenLesen(KAL_EINGANG, tok);
+  eingang.then(liegengebliebenes);
   const direkt = { kalender: eingang.then(() => direktLesen("kalender", tok)), familie: direktLesen("familie", tok) };
   const wv = namenLesen(WIEDERVORLAGE, tok).then((l) => (l ? window.RB_TAGE?.wiedervorlagenAus(l) : undefined));
   const res = await fetch(`${GRAPH}/root:/${pfadTeile(CFG.ordner)}:/children?$select=id,name,file,eTag,lastModifiedDateTime,@microsoft.graph.downloadUrl&$top=50`, { headers: { Authorization: "Bearer " + tok } });
@@ -141,10 +142,26 @@ async function cockpitLaden() {
   hakenAbgleichen(haken, kal?._direkt && !kal._rueckfall ? ROH.kalender.daten : null, zeitVon(uebergabe), (await eingang)?.map((x) => x.name));
   return module;
 }
+// Befehle im Kalender-Eingang, die noch kein Kalender geholt hat (im Büro oder in Real Cash gesprochen, ohne Netz abgebrochen):
+// jetzt übernehmen lassen (C39). Je Datei ein Versuch; nach 24 Stunden fragt der Kalender selbst nach (kern.js).
+const VERSUCHT = new Set();
+function liegengebliebenes(liste) {
+  const neu = (liste || []).map((x) => x.name).filter((n) => {
+    const m = /^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d).* Sprache\.json$/.exec(n), alter = m && Date.now() - Date.parse(`${m[1]}:${m[2]}:${m[3]}Z`);
+    return m && alter > 20e3 && alter < 24 * 3600e3 && !VERSUCHT.has(n);   // ganz frische Dateien hat gerade jemand in Arbeit
+  });
+  if (!neu.length) return;
+  if (!window.RB_SPRACHE?.uebernehmen) {   // sprachbefehl.js (defer) kommt beim ersten Laden später
+    if (document.readyState !== "complete") addEventListener("load", () => liegengebliebenes(liste), { once: true });
+    return;
+  }
+  neu.forEach((n) => VERSUCHT.add(n));
+  RB_SPRACHE.uebernehmen();
+}
 const merken = (module) => LS.set("cache", module.map(({ _rueckfall, ...m }) => m));
 
 /* ---------- Auf der Startseite abgehakt ----------
-   Der Haken liegt als Datei im Kalender-Eingang, bis ein Kalender geöffnet wird und ihn übernimmt. Bis dahin steht die Aufgabe
+   Der Haken liegt als Datei im Kalender-Eingang, bis ein Kalender ihn übernimmt (meist sofort im Hintergrund, C39). Bis dahin steht die Aufgabe
    in kalender-daten.json noch offen und bleibt hier ausgeblendet: { id, zeit, datum (Fälligkeit beim Abhaken), datei (im Eingang) }. */
 const ERLEDIGT_HIER = new Map(LS.get("erledigtHier", []).map((x) => (typeof x === "string" ? { id: x, zeit: LS.get("erledigtHierZeit", 0) || 0 } : x)).filter((x) => x?.id).map((x) => [x.id, x]));
 const hakenSichern = () => LS.set("erledigtHier", [...ERLEDIGT_HIER.values()].slice(-200));
@@ -938,6 +955,9 @@ setInterval(() => { if (navigator.onLine !== false && !document.body.classList.c
 
 // Aus einem Modul zurück, das im Rahmen lag (mantel.js): Die Startseite wurde nicht neu geladen, also gleich auffrischen
 document.addEventListener("rb-heim", () => { postZaehlen(); geladenUm = 0; auffrischen(); });
+
+// Kalender hat im Hintergrund übernommen (C39): neuen Stand zeigen
+document.addEventListener("rb-uebernommen", () => { geladenUm = 0; auffrischen(); });
 
 async function start() {
   const ziel = $("#tag");
