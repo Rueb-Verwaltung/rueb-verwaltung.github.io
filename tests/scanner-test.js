@@ -5,14 +5,14 @@ const { chromium, devices } = require("playwright"); const fs = require("fs"), p
 const AUS = process.env.BILDER || "/tmp/scanner-bilder"; fs.mkdirSync(AUS, { recursive: true });
 let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL ") + n); if (!b) { ok = false; if (info !== undefined) console.log("     ", JSON.stringify(info).slice(0, 900)); } };
 (async () => {
-  // Film für die nachgestellte Kamera: leerer Tisch, Blatt 1 (gewölbt), Bewegung, Blatt 2, leer
+  // Szenen für die nachgestellte Kamera: leerer Tisch, Blatt 1 (gewölbt), Blatt 2. Der Test bestimmt, was sie zeigt (C251):
+  // Ein ablaufender Film war unter Last zu kurz, die Erkennung verpasste den leeren Tisch zwischen den Blättern.
   let b = await chromium.launch(), p = await b.newPage(); await p.goto("http://localhost:8780/scan-eingang/"); await p.addScriptTag({ path: path.join(__dirname, "scanner-szenen.js") });
   const bilder = await p.evaluate(async () => { const jp = (c) => c.toDataURL("image/jpeg", 0.8).split(",")[1], g = { W: 1440, H: 1920, tisch: "dunkel" };
     const a = SZENEN.foto({ ...g, kipp: 20, dreh: 3, welle: 0.1 }).canvas, z = SZENEN.foto({ ...g, kipp: 14, dreh: -6, voll: 0.5, saat: 3 }).canvas, l = document.createElement("canvas"); l.width = 1440; l.height = 1920; const x = l.getContext("2d"); x.fillStyle = "#34363c"; x.fillRect(0, 0, 1440, 1920); return [jp(l), jp(a), jp(z)]; });
-  await b.close(); const [leer, eins, zwei] = bilder.map((s) => Buffer.from(s, "base64")), film = path.join(AUS, "kamera.mjpeg");
-  fs.writeFileSync(film, Buffer.concat([...Array(20).fill(leer), ...Array(300).fill(eins), ...Array(60).fill(leer), ...Array(500).fill(zwei)]));
+  await b.close();
 
-  b = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + film] });
+  b = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   let status = { version: 1, testmodus: true, todos: {}, protokoll: [{ zeit: "2026-11-03T10:00:00Z", id: "alt1", von: "s.pdf", nach: "2026-11-02 R Wartung.pdf", ordner: "Haus/Heizung", absender: "Beispiel Haustechnik GmbH", todo: false }] };
   let stoerung = false; const hoch = []; const ctx = await b.newContext({ ...devices["Pixel 7"], permissions: ["camera"] });
   await ctx.route("https://graph.microsoft.com/**", async (r) => { const u = decodeURIComponent(r.request().url()), m = r.request().method(), json = (o, s = 200) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
@@ -28,16 +28,18 @@ let ok = true; const pruef = (n, b, info) => { console.log((b ? "OK   " : "FEHL 
   await ctx.route("https://dl.test/**", (r) => r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(status) }));
   await ctx.route("https://hoch.test/**", (r) => { const h = hoch[hoch.length - 1], d = r.request().postDataBuffer(); h.teile.push(d); h.d = Buffer.concat(h.teile); const [, e, g] = /-(\d+)\/(\d+)/.exec(r.request().headers()["content-range"]); return r.fulfill({ status: +e + 1 === +g ? 201 : 202, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify(+e + 1 === +g ? { id: "NEU1", name: h.pfad.split("/").pop() } : {}) }); });
   p = await ctx.newPage(); const fehler = []; p.on("pageerror", (e) => fehler.push(e.message)); p.on("console", (m) => { if (process.env.LAUT) console.log("  >", m.text()); });
-  // Handys liefern hochkant ein hohes Bild; die nachgestellte Kamera würde es auf die angefragte Breite zuschneiden
-  await p.addInitScript(() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = () => g({ video: true }); localStorage.setItem("se.token", JSON.stringify({ access: "t", refresh: "r", bis: Date.now() + 3600e3, access_token: "t", refresh_token: "r", expires: Date.now() + 3600e3, ablauf: Date.now() + 3600e3 })); localStorage.setItem("se.konto", JSON.stringify({ name: "Test", mail: "t@x.test" })); });
+  // Hochkant wie am Handy, zehn Bilder je Sekunde
+  await p.addInitScript((bilder) => { const [leer, eins, zwei] = bilder.map((s) => { const i = new Image(); i.src = "data:image/jpeg;base64," + s; return i; }); window.__szenen = { leer, eins, zwei }; window.__szene = "leer";
+    navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement("canvas"); c.width = 1440; c.height = 1920; const x = c.getContext("2d"), malen = () => x.drawImage(__szenen[__szene], 0, 0); await Promise.all(Object.values(__szenen).map((i) => i.decode())); malen();
+      const s = c.captureStream(10), spur = s.getVideoTracks()[0], uhr = setInterval(() => spur.readyState === "live" ? malen() : clearInterval(uhr), 100); return s; }; localStorage.setItem("se.token", JSON.stringify({ access: "t", refresh: "r", bis: Date.now() + 3600e3, access_token: "t", refresh_token: "r", expires: Date.now() + 3600e3, ablauf: Date.now() + 3600e3 })); localStorage.setItem("se.konto", JSON.stringify({ name: "Test", mail: "t@x.test" })); }, bilder); const szene = (n) => p.evaluate((n) => { __szene = n; }, n);
   await p.goto("http://localhost:8780/scan-eingang/"); await p.waitForSelector("#kamera-scan", { timeout: 15000 });
   const vorher = await p.evaluate(() => Object.keys(localStorage).sort());
-  await p.click("#kamera-scan"); await p.waitForSelector("#scanner[open] video");
+  await p.click("#kamera-scan"); await p.waitForSelector("#scanner[open] video"); await szene("eins");
   await p.waitForSelector(".sc-rahmen polygon:not([hidden])", { state: "attached", timeout: 20000 }).catch(async (e) => { await p.screenshot({ path: AUS + "/0-fehler.png" }); console.log(await p.evaluate(() => { const v = document.querySelector("video"); return [v?.videoWidth, v?.videoHeight, v?.readyState, v?.currentTime, document.querySelector(".sc-hinweis")?.textContent].join(" "); }), fehler); throw e; }); await p.waitForTimeout(250); await p.screenshot({ path: AUS + "/1-kamera.png" });
   const stapel = () => p.evaluate(() => { const b = document.querySelector(".sc-stapel"); return b.hidden ? 0 : +/(\d+)$/.exec(b.textContent)[1]; });
   await p.waitForTimeout(2500); pruef("ruhiges Blatt: keine Aufnahme ohne Knopf, kein Schalter „Automatisch“", await stapel() === 0 && !(await p.$('[data-k="auto"]')), await stapel());
   await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 1$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 });
-  await p.waitForSelector(".sc-rahmen polygon[hidden]", { state: "attached", timeout: 30000 }); await p.waitForSelector(".sc-rahmen polygon:not([hidden])", { state: "attached", timeout: 20000 });
+  await szene("leer"); await p.waitForSelector(".sc-rahmen polygon[hidden]", { state: "attached", timeout: 30000 }); await szene("zwei"); await p.waitForSelector(".sc-rahmen polygon:not([hidden])", { state: "attached", timeout: 20000 });
   await p.waitForTimeout(2500); pruef("nächstes Blatt: weiter keine Aufnahme ohne Knopf", await stapel() === 1, await stapel());
   await p.click('[data-k="foto"]'); await p.waitForFunction(() => /· 2$/.test(document.querySelector(".sc-stapel b").textContent), null, { timeout: 10000 }).catch(() => {});
   pruef("zwei Blätter per Knopf aufgenommen", await stapel() === 2, await stapel()); await p.screenshot({ path: AUS + "/2-serie.png" });

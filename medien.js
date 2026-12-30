@@ -401,7 +401,7 @@
     img.onload = fertig(true); img.onerror = fertig(false); img.src = u || quelle;
   });
   // Alles außerhalb von „behalten“ verwerfen, ebenso noch Ladendes, das gerade nicht gebraucht wird
-  function bilderRaeumen(b, behalten, jetzt) { for (const [x, v] of b.bilder) if (!behalten.includes(x) || (!v.da && x !== jetzt)) { b.bilder.delete(x); v.weg = true; v.abbruch?.abort(); if (!v.da) v.img.removeAttribute("src"); v.ende(false); } }
+  function bilderRaeumen(b, behalten, jetzt) { for (const [x, v] of b.bilder) if (!behalten.includes(x) || (!v.da && x !== jetzt)) { b.bilder.delete(x); v.weg = true; v.abbruch?.abort(); if (!v.da) { v.img.removeAttribute("src"); v.img.onerror?.(); } v.ende(false); } }   // onerror: abgebrochene Bilder melden sich nicht mehr, ihre Blob-Adresse bliebe sonst liegen (C251)
   async function vorladen(b) {
     if (B !== b || !b.gezeigt || [...b.bilder.values()].some((v) => !v.da)) return;
     const i = b.i, x = [...b.liste.slice(i + 1, i + 1 + VORAUS), ...b.liste.slice(Math.max(0, i - 1), i)].find((y) => y.id && !b.pech?.has(y) && istBild(y) && !/\.gif$/i.test(y.name) && !privat(y) && !b.bilder.has(y)); if (!x) return;

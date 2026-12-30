@@ -58,18 +58,34 @@ const ORIG = () => document.querySelector('.med-gross .buehne img')?.naturalWidt
     (async () => {
       const h = await neu(), { o, p, bis } = h; o.halt = true; await h.auf(F(9), 1);
       pruef('Vorschau steht sofort, Hinweis auf das Laden', await bis(MARKE, 'Original wird geladen …') && await bis(() => document.querySelector('.med-gross .buehne img')?.naturalWidth === 1024)); await shot(p, 'laedt');
-      const vor = await h.rect(); while (!o.orig.length) await p.waitForTimeout(20); await p.waitForTimeout(500);
-      pruef('Nur das offene Foto im Original, die übrigen als Vorschau', o.orig.length === 1 && o.orig[0].id === 'F1' && ['F2', 'F3', 'F4', 'F5', 'F6', 'F0'].every((x) => o.vor.includes(x)) && !o.vor.includes('F7'), [o.orig, o.vor]);
+      const vor = await h.rect(); while (!o.orig.length) await p.waitForTimeout(20);
+      const nachbarn = ['F2', 'F3', 'F4', 'F5', 'F6', 'F0'];   // unter Last kommen die Vorschauen später (C251)
+      const warten = async (f) => { for (const ende = Date.now() + 15000; Date.now() < ende && !f();) await p.waitForTimeout(20); };
+      await warten(() => nachbarn.every((x) => o.vor.includes(x))); await p.waitForTimeout(500);   // danach darf nichts Weiteres kommen
+      pruef('Nur das offene Foto im Original, die übrigen als Vorschau', o.orig.length === 1 && o.orig[0].id === 'F1' && nachbarn.every((x) => o.vor.includes(x)) && !o.vor.includes('F7'), [o.orig, o.vor]);
       pruef('Abruf ohne Anmeldekopf (sonst Vorabfrage)', !o.orig[0].auth);
       o.halt = false; pruef('Danach das Original, Hinweis weg', await bis(ORIG) && await bis(MARKE, '')); pruef('Kein Sprung beim Tausch', gleich(vor, await h.rect()), [vor, await h.rect()]); await shot(p, 'original');
       // Blättern: Original freigeben, neues laden
       await p.click('.med-gross [data-nach]'); pruef('Blättern: nächstes Original', await bis(ORIG) && o.orig.at(-1).id === 'F2'); pruef('Speicher: nur ein Original', await p.evaluate(() => __urls.size) === 1, await p.evaluate(() => __urls.size));
       // Blättern während des Ladens
-      o.halt = true; await p.click('.med-gross [data-nach]'); while (o.orig.at(-1).id !== 'F3') await p.waitForTimeout(20); await p.click('.med-gross [data-nach]'); await p.waitForTimeout(700);
+      o.halt = true; await p.click('.med-gross [data-nach]'); while (o.orig.at(-1).id !== 'F3') await p.waitForTimeout(20); await p.click('.med-gross [data-nach]'); await warten(() => o.abgebrochen.includes('F3'));
       pruef('Blättern während des Ladens bricht ab', o.abgebrochen.includes('F3'), o.abgebrochen); o.halt = false;
       pruef('… und zeigt das richtige Original', await bis(ORIG) && await p.$eval('.med-gross .buehne img', (e) => e.alt) === 'F4.jpg');
-      const n = o.orig.length; for (let i = 0; i < 3; i++) await p.click('.med-gross [data-vor]'); await bis(ORIG); await p.waitForTimeout(200); pruef('Zügiges Blättern lädt keine Zwischenbilder', o.orig.length === n + 1 && o.orig.at(-1).id === 'F1', o.orig.slice(n));
+      // Drei Klicks mit 60 ms Abstand. Zieht die Last sie auseinander (die App lädt nach 250 ms zu Recht), zählt der Versuch nicht
+      let n = 0; for (let versuch = 0; versuch < 6; versuch++) {
+        n = o.orig.length; const luecke = await p.evaluate(async () => { let max = 0, vor = 0; for (let i = 0; i < 3; i++) { if (i) await new Promise((r) => setTimeout(r, 60)); const jetzt = performance.now(); if (i) max = Math.max(max, jetzt - vor); vor = jetzt; document.querySelector('.med-gross [data-vor]').click(); } return max; });
+        await warten(() => o.orig.length > n && o.orig.at(-1).id === 'F1'); await bis(ORIG); await p.waitForTimeout(500);
+        if (luecke < 200 || versuch === 5) break;
+        for (const x of ['F2', 'F3', 'F4']) { await p.click('.med-gross [data-nach]'); await warten(() => o.orig.at(-1).id === x); await bis(ORIG); }
+      }
+      pruef('Zügiges Blättern lädt keine Zwischenbilder', o.orig.length === n + 1 && o.orig.at(-1).id === 'F1', o.orig.slice(n));
       await p.click('.med-gross [data-zu]'); pruef('Schließen gibt alles frei', await p.evaluate(() => __urls.size) === 0); await h.ende('Tausch');
+    })(),
+    (async () => {   // C251: Schließen und Weiterblättern, während ein Nachbarfoto noch lädt: Nur das erste Bild darf fertig werden, alle weiteren hängen
+      const h = await neu(), { o, p, bis } = h; o.halt = true;
+      await p.evaluate(() => { let n = 0; const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { ...d, set(v) { if (!/^blob:/.test(v) || !n++) d.set.call(this, v); } }); });
+      await h.auf(F(9), 1); pruef('Nachbarfoto hängt im Laden', await bis(() => document.querySelector('.med-gross .buehne img') && __urls.size === 1));
+      await p.click('.med-gross [data-zu]'); pruef('Schließen gibt auch das noch ladende Nachbarfoto frei', await p.evaluate(() => __urls.size) === 0, await p.evaluate(() => __urls.size)); await h.ende('Abbruch');
     })(),
     (async () => {
       const h = await neu({ ...devices['iPhone 13'] }), { o, p, bis, ctx } = h; o.halt = true; await h.auf(F(3), 0); await bis(MARKE, 'Original wird geladen …');
@@ -94,7 +110,7 @@ const ORIG = () => document.querySelector('.med-gross .buehne img')?.naturalWidt
     (async () => {
       const h = await neu(), { o, p, bis } = h; o.kaputt.add('H1').add('H2').add('F4'); o.fehlt.add('F3'); await h.auf(['H1.heic', 'H2.heic', 'F3.jpg', 'F4.jpg', 'F6.jpg'], 0);
       const bleibt = async () => await bis(MARKE, 'Vorschau') && await p.$eval('.med-gross .buehne img', (e) => e.naturalWidth) === 1024;
-      pruef('Format nicht anzeigbar: Vorschau mit Hinweis', await bleibt()); await shot(p, 'vorschau'); pruef('Speicher frei', await p.evaluate(() => __urls.size) === 0);
+      pruef('Format nicht anzeigbar: Vorschau mit Hinweis', await bleibt()); await shot(p, 'vorschau'); pruef('Speicher frei', await bis(() => __urls.size === 0));
       const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-sichern]')]); pruef('… Sichern gibt trotzdem das Original', d.suggestedFilename() === 'H1.heic' && fs.readFileSync(await d.path()).length === 5000 && o.orig.length === 1);
       await p.click('.med-gross [data-nach]'); pruef('Gleiches Format danach nicht umsonst geladen', await bleibt() && !o.orig.some((x) => x.id === 'H2'));
       await p.click('.med-gross [data-nach]'); await bis(MARKE, 'Original wird geladen …'); pruef('Original nicht ladbar: Vorschau mit Hinweis', await bleibt()); await p.click('[data-sichern]'); pruef('… Sichern meldet es', await bis(() => /nicht/.test(document.querySelector('.med-gross .tafel:not([hidden])')?.textContent || '')));
