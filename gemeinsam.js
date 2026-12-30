@@ -154,25 +154,32 @@
 
   // Blätter (Dialoge): öffnen legt einen Eintrag an, Zurück schließt das Blatt
   // C249: Wechselt der Nutzer den Bereich, während der Schritt zurück noch läuft, hebt der Browser den Wechsel wieder auf.
-  // Deshalb das Ziel merken und danach herstellen.
-  var zurueckLaeuft = false, wartend = [], hashVor = "", ziel = "", notUhr = 0;
-  function zurueckFertig() {
-    zurueckLaeuft = false; clearTimeout(notUhr);
-    if (ziel && location.hash !== ziel) history.replaceState(null, "", ziel);   // den Bereich zeichnet das hashchange, das der Browser gleich danach meldet
-    ziel = "";
-    wartend.splice(0).forEach(function (d) { if (d.open) history.pushState({ rbBlatt: true }, ""); });
-  }
-  function zielMerken() {
-    if (!zurueckLaeuft || location.hash === hashVor) return false;
-    ziel = location.hash; clearTimeout(notUhr);
-    notUhr = setTimeout(zurueckFertig, 1000);   // falls ein Browser den Schritt zurück wegen des Wechsels verwirft
-    return true;
-  }
-  addEventListener("hashchange", zielMerken);
+  // Deshalb den Wechsel merken und danach wiederholen. Angekommen ist der Schritt, sobald der Eintrag einen Zustand trägt:
+  // Einträge unter und von Blättern haben immer einen (rbUnter, rbBlatt), ein Bereichswechsel über die Adresse nie.
+  var zurueckLaeuft = false, wartend = [], ziel = null, laenge = 0, notUhr = 0, schieben = history.pushState;
   function eintragFuer(dlg) {
     if (zurueckLaeuft) { wartend.push(dlg); return; }
-    history.pushState({ rbBlatt: true }, "");
+    history.replaceState(Object.assign({}, history.state, { rbUnter: true }), "");
+    schieben.call(history, { rbBlatt: true }, "");
   }
+  function zurueckGehen() {
+    zurueckLaeuft = true; ziel = null; laenge = history.length;
+    notUhr = setTimeout(zurueckFertig, 2000);   // falls ein Browser den Schritt zurück wegen des Wechsels verwirft
+    history.back();
+  }
+  function zielMerken(zustand, neu) { ziel = { hash: location.hash, zustand: zustand, neu: neu || history.length > laenge }; }
+  function zurueckFertig() {
+    var z = ziel, s = history.state; zurueckLaeuft = false; ziel = null; clearTimeout(notUhr);
+    if (z && location.hash !== z.hash) {   // zeichnen lässt es das hashchange, das der Browser gleich danach meldet
+      var adresse = z.hash || location.pathname + location.search;
+      if (z.neu && !(s && s.rbBlatt && !s.rbUnter)) schieben.call(history, z.zustand, "", adresse);
+      else history.replaceState(z.zustand, "", adresse);   // auch statt des Eintrags eines schon geschlossenen Blatts
+    }
+    wartend.splice(0).forEach(function (d) { if (d.open) eintragFuer(d); });
+  }
+  addEventListener("hashchange", function () { if (zurueckLaeuft && !history.state) zielMerken(null, ziel && ziel.neu); });
+  // Ordneransichten (medien.js) wechseln ohne Ereignis
+  history.pushState = function (zustand) { schieben.apply(history, arguments); if (zurueckLaeuft) zielMerken(zustand, true); };
   if (window.HTMLDialogElement) {
     var zeigen = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = function () {
@@ -185,13 +192,13 @@
         dlg.removeEventListener("close", zu);
         var i = wartend.indexOf(dlg);
         if (i >= 0) { wartend.splice(i, 1); return; }
-        if (!dlg.rbPerZurueck && history.state && history.state.rbBlatt) { zurueckLaeuft = true; hashVor = location.hash; ziel = ""; history.back(); }
+        if (!dlg.rbPerZurueck && history.state && history.state.rbBlatt) zurueckGehen();
         dlg.rbPerZurueck = false;
       });
     };
   }
   addEventListener("popstate", function (e) {
-    if (zurueckLaeuft) { if (!zielMerken()) zurueckFertig(); return; }   // auch ein Bereichswechsel meldet popstate
+    if (zurueckLaeuft) { if (history.state) zurueckFertig(); else zielMerken(null, ziel && ziel.neu); return; }   // auch ein Bereichswechsel meldet popstate
     var offen = document.querySelectorAll("dialog[open]");
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
