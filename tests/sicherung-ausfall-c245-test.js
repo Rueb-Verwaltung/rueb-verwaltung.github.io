@@ -2,7 +2,6 @@
 // Start: Testserver auf 8780 (siehe datenerhalt-test.js), dann: node tests/sicherung-ausfall-c245-test.js. Daten erfunden.
 const { chromium } = require('playwright');
 const tag = new Date().toLocaleDateString('sv');
-const HINWEIS = /Sicherungskopie von heute konnte nicht angelegt werden/;
 const RC = JSON.parse(require('fs').readFileSync(__dirname + '/rc-demo.json', 'utf8'));
 const KAL = { version: 1, termine: [], verlauf: [], export: { monat: tag.slice(0, 7) }, aufgaben: [{ id: 'a1', titel: 'Eins', faellig: tag, person: 'Peter' }] };
 const FAM = { version: 1, routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [], listen: [{ id: 'l1', name: 'Einkauf', punkte: [{ id: 'p1', text: 'Milch', erledigt: false }] }] };
@@ -38,20 +37,29 @@ async function lauf(b, m, artName) {
   });
   await ctx.addInitScript((k) => { const t = JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 }); for (const x of [k, 'rb']) localStorage.setItem(x + '.token', t); localStorage.setItem('rb.person', '"Peter"'); localStorage.setItem(k + '.ich', '"Peter"'); localStorage.setItem('ka.export', '"0"'); }, m.k);
   await p.goto('http://localhost:8780/' + m.url); await p.waitForTimeout(1800);
-  // jeden Text mitschreiben, den die Meldungszeile zeigt
-  await p.evaluate(() => { window.gesehen = []; const el = document.querySelector('#meldung'); new MutationObserver(() => gesehen.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); });
-  const zahl = () => p.evaluate((h) => gesehen.filter((t) => new RegExp(h).test(t)).length, HINWEIS.source);
-  await p.evaluate(m.tun, 1);
-  if (ARTEN[artName].melden) await p.waitForFunction((h) => gesehen.some((t) => new RegExp(h).test(t)), HINWEIS.source, { timeout: 9000 }).catch(() => {});
-  else await p.waitForTimeout(7000);
-  const erste = await zahl(), hauptNach1 = haupt, sichtbar = await p.evaluate(() => { const e = document.querySelector('#meldung'); return e.classList.contains('an') && e.classList.contains('fehler'); });
-  let zweite = null, sichNach2 = null, sichNach3 = null;
+  const hinweis = (s = p) => s.evaluate(() => document.querySelector('#rb-sicherung')?.textContent || '');
+  await p.evaluate(m.tun, 1); await p.waitForTimeout(700);
+  const erste = await hinweis(), hauptNach1 = haupt, x = {};
   if (artName === 'voll') {
-    await p.evaluate(m.tun, 2); await p.waitForTimeout(6000); zweite = await zahl(); sichNach2 = sich;
-    art = 'ok'; await p.evaluate(m.tun, 3); await p.waitForTimeout(500); await p.evaluate(m.tun, 4); await p.waitForTimeout(500); sichNach3 = sich;
+    // andere Meldungen und weiteres Speichern verdrängen ihn nicht
+    await p.evaluate(() => status('Etwas anderes')); await p.evaluate(m.tun, 2); await p.waitForTimeout(500);
+    x.bleibt = await hinweis(); x.erneutVersucht = sich === 2;
+    // Startseite (anderes Fenster, gleicher Gerätespeicher) zeigt ihn auch; Bestätigen dort schließt ihn hier
+    const s = await ctx.newPage(); s.on('pageerror', (e) => errs.push(e.message)); await s.goto('http://localhost:8780/'); await s.waitForTimeout(1200);
+    x.start = await hinweis(s); await s.click('#rb-sicherung button'); await p.waitForTimeout(300);
+    x.bestaetigt = !(await hinweis()) && !(await hinweis(s));
+    await p.evaluate(m.tun, 3); await p.waitForTimeout(500); x.nichtNochmal = !(await hinweis());
+    // Kommt der Ausfall in einem unsichtbaren Fenster dazu, erscheint er auf der offenen Startseite von selbst
+    await p.evaluate(() => localStorage.removeItem('rb.sicherungFehlt')); await p.evaluate(m.tun, 4); await s.waitForTimeout(500); x.startLive = await hinweis(s);
+    // Sicherung klappt wieder: Hinweis verschwindet, danach kein weiterer Versuch
+    art = 'ok'; const vor = sich; await p.evaluate(m.tun, 5); await p.evaluate(m.tun, 6); await p.waitForTimeout(500);
+    x.geheilt = !(await hinweis()) && sich === vor + 1;
+    // Alter Merker, aber inzwischen gesichert (z. B. im zweiten Fenster): kein falscher Hinweis
+    await p.evaluate((n) => TAGESSICHERUNG.fehlt(n, 'Test'), m.name); if (m.k !== 'rc') await p.evaluate(() => { OD._gesichert = {}; }); art = 'vorhanden';
+    await p.evaluate(m.tun, 7); await p.waitForTimeout(500); x.keinFalscher = !(await hinweis());
   }
   await ctx.close();
-  return { erste, sichtbar, hauptNach1, zweite, sichNach2, sichNach3, errs };
+  return { erste, hauptNach1, x, errs };
 }
 (async () => {
   const b = await chromium.launch(); let ok = true;
@@ -60,11 +68,8 @@ async function lauf(b, m, artName) {
     for (const a of Object.keys(ARTEN)) {
       const r = await lauf(b, m, a);
       pruef(`${m.name} (${a}): Eingabe gespeichert, keine JS-Fehler`, r.hauptNach1 === 1 && !r.errs.length, r);
-      pruef(`${m.name} (${a}): ${ARTEN[a].melden ? 'Ausfall sichtbar gemeldet' : 'kein Hinweis'}`, ARTEN[a].melden ? r.erste === 1 && r.sichtbar : r.erste === 0, r);
-      if (a === 'voll') {
-        pruef(`${m.name}: am selben Tag nicht noch einmal gemeldet, aber erneut versucht`, r.zweite === 1 && r.sichNach2 === 2, r);
-        pruef(`${m.name}: nach geglückter Sicherung kein weiterer Versuch`, r.sichNach3 === 3, r);
-      }
+      pruef(`${m.name} (${a}): ${ARTEN[a].melden ? 'Ausfall gemeldet' : 'kein Hinweis'}`, ARTEN[a].melden ? r.erste.includes('Sicherungskopie') && r.erste.includes(m.name) : !r.erste, r);
+      for (const [k, v] of Object.entries(r.x)) pruef(`${m.name}: ${k}`, !!v, r);
     }
   }));
   await b.close(); console.log(ok ? '\nSICHERUNG-AUSFALL: BESTANDEN' : '\nSICHERUNG-AUSFALL: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
