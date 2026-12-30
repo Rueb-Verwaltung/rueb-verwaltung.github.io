@@ -1,7 +1,7 @@
 /* Gesundheit › Laufen (C250): Strecke mit dem GPS des Handys aufzeichnen.
    Eine Web-App bekommt den Standort nur, solange sie sichtbar ist. Deshalb bleibt der Bildschirm an (Wake Lock, wie bei einem Video);
    „Taschenmodus“ macht ihn schwarz und sperrt Berührungen. Mit der Seitentaste gesperrt stoppt die Erfassung: Die Lücke wird gezeigt, nicht verschwiegen.
-   Der laufende Lauf liegt auf dem Gerät (sp.lauf) und übersteht Neuladen. Die Karte kommt von OpenStreetMap, der Lauf selbst geht nur ins OneDrive. */
+   Der laufende Lauf liegt auf dem Gerät (sp.lauf) und übersteht Neuladen. Die Karte kommt von OpenStreetMap, GPS-Punkte gehen nur ins OneDrive. */
 "use strict";
 const LAUFEN = (function () {
   const ART = { laufen: "Laufen", gehen: "Gehen", rad: "Radfahren" };
@@ -39,12 +39,12 @@ const LAUFEN = (function () {
     if (!el.isConnected) return;
     const M = window.L_KARTE; karte?.remove(); linien = []; punkt = null; folgen = true;
     karte = M.map(el, { zoomControl: true, attributionControl: true }); karte.attributionControl.setPrefix(false);
-    // OpenStreetMap verlangt eine Herkunftsangabe; übertragen wird nur die Webadresse, nie der Lauf
+    // OpenStreetMap verlangt eine Herkunftsangabe; GPS-Punkte und Laufdaten gehen nicht dorthin, aus den geladenen Kacheln ist der ungefähre Weg aber ableitbar
     M.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, referrerPolicy: "origin", attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(karte);
     karte.on("dragstart", () => { folgen = false; });
     zeichneLinien(punkte);
     if (!live && linien.length) { karte.fitBounds(M.featureGroup(linien).getBounds(), { padding: [20, 20] }); const a = punkte[0], z = punkte.at(-1); [[a, "#1d7a3d"], [z, "#b3261e"]].forEach(([p, f]) => M.circleMarker([p[0], p[1]], { radius: 7, color: "#fff", weight: 2, fillColor: f, fillOpacity: 1 }).addTo(karte)); }
-    else if (gps) karte.setView([gps.latitude, gps.longitude], 16); else if (punkte.length) karte.setView(punkte.at(-1).slice(0, 2), 16); else karte.setView([47.85, 9.0], 9);
+    else if (gps) karte.setView([gps.latitude, gps.longitude], 16); else if (punkte.length) karte.setView(punkte.at(-1).slice(0, 2), 16); else karte.setView([51.2, 10.4], 5);
     if (live) hier();
   }
   function zeichneLinien(punkte) { STRECKE.abschnitte(punkte).forEach((a) => linien.push(window.L_KARTE.polyline(a, { color: "#d3211a", weight: 5, opacity: .9 }).addTo(karte))); }
@@ -66,7 +66,7 @@ const LAUFEN = (function () {
       ${mitKarte() ? '<div id="map" class="karte-map" aria-label="Karte mit Laufstrecke"></div>' : ""}<button type="button" class="knopf" id="k-schalter">${mitKarte() ? "Karte ausblenden" : "Karte einblenden"}</button>${L ? '<button type="button" class="knopf" id="t-an">Taschenmodus: Bildschirm schwarz</button>' : ""}`
       : `${warten.length ? `<p class="warnung">${warten.length === 1 ? "Ein Lauf ist" : warten.length + " Läufe sind"} noch nicht im OneDrive. Wird automatisch nachgereicht.</p>` : ""}<div class="zahlen"><div><b>${STRECKE.kmText(sum(w))} km</b><span>diese Woche, ${w.length} ${w.length === 1 ? "Lauf" : "Läufe"}</span></div><div><b>${STRECKE.kmText(sum(m))} km</b><span>dieser Monat, ${m.length} ${m.length === 1 ? "Lauf" : "Läufe"}</span></div></div>
       <h3 class="gruppen-titel">Läufe</h3>${V.length ? `<ul class="liste karte">${V.slice(0, 60).map((l) => `<li><button type="button" class="zeile" data-lauf="${esc(l.id)}"><span class="zeile-haupt"><span class="zeile-titel">${STRECKE.kmText(l.meter)} km · ${ART[l.art] || "Lauf"}</span><span class="zeile-sub">${tagText(l.datum)} · ${STRECKE.zeitText(l.dauer)} · ${STRECKE.tempo(l.dauer, l.meter)} min/km</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>`).join("")}</ul>` : '<p class="leise">Noch kein Lauf aufgezeichnet.</p>'}
-      <p class="hinweis">Während des Laufs bleibt der Bildschirm an. Sperrst du das Handy oder wechselst du die App, kann es die Strecke nicht erfassen. Die Karte lädt ihre Bilder von OpenStreetMap; dort ist die Gegend erkennbar, nicht dein Lauf.</p>`;
+      <p class="hinweis">Während des Laufs bleibt der Bildschirm an. Sperrst du das Handy oder wechselst du die App, kann es die Strecke nicht erfassen. Die Karte lädt ihre Bilder von OpenStreetMap. Der Dienst kann daraus den ungefähren Weg ableiten. Wer das nicht will, blendet die Karte aus.</p>`;
     if ($("k-schalter")) $("k-schalter").onclick = () => { LS.set("karte", !mitKarte()); window.zeichnen(); };
     if ($("art")) $("art").onchange = (e) => LS.set("art", e.target.value);
     if ($("t-an")) $("t-an").onclick = tascheAn;
@@ -119,7 +119,7 @@ const LAUFEN = (function () {
     const km = STRECKE.jeKm(l.km || []), max = Math.max(1, ...km);
     ziel.innerHTML = `<div class="tagkopf"><h2>${STRECKE.kmText(l.meter)} km</h2><p>${ART[l.art] || "Lauf"} · ${tagText(l.datum)}, ${new Date(l.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr</p></div>
       ${mitKarte() ? '<div id="map" class="karte-map" aria-label="Karte mit Laufstrecke"></div>' : ""}<p class="hinweis" id="s-fehler" hidden></p>
-      <div class="zahlen drei"><div><b class="num">${STRECKE.zeitText(l.dauer)}</b><span>Zeit</span></div><div><b class="num">${STRECKE.tempo(l.dauer, l.meter)}</b><span>Ø min/km</span></div><div><b class="num">${l.anstieg == null ? "–" : "ca. " + l.anstieg + " m"}</b><span>Anstieg</span></div></div>
+      <div class="zahlen drei"><div><b class="num">${STRECKE.zeitText(l.dauer)}</b><span>Zeit</span></div><div><b class="num">${STRECKE.tempo(l.dauer, l.meter)}</b><span>Ø min/km</span></div><div><b class="num">${l.anstieg == null ? "–" : "ca. " + Math.round(+l.anstieg) + " m"}</b><span>Anstieg</span></div></div>
       ${l.luecken ? `<p class="warnung">${STRECKE.zeitText(l.luecken)} min ohne GPS. Dort fehlt Strecke oder sie ist eine gerade Linie, die Kilometer sind eher zu wenig.</p>` : ""}
       ${km.length ? `<h3 class="gruppen-titel">Zeit je Kilometer</h3><div class="karte">${km.map((s, i) => `<div class="km-zeile"><span>km ${i + 1}</span><meter min="0" max="${max}" value="${s}"></meter><b class="num">${STRECKE.zeitText(s)}</b></div>`).join("")}</div>` : ""}
       <button type="button" class="knopf" id="k-schalter">${mitKarte() ? "Karte ausblenden" : "Karte einblenden"}</button><button type="button" class="knopf gefahr" id="l-weg">Lauf löschen</button>`;

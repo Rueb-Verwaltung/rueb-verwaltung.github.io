@@ -41,7 +41,7 @@ const { chromium, devices } = require('playwright'), S = require('../gesundheit/
     localStorage.setItem('rb.token', JSON.stringify({ access: '', refresh: 'r', ablauf: 0 })); localStorage.setItem('rb.person', '"Peter"');
     window.SPERREN = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { if (window.KEINE_SPERRE) throw new Error('x'); window.SPERREN++; const e = new EventTarget(); e.release = async () => { window.SPERREN--; e.dispatchEvent(new Event('release')); }; window.LETZTE = e; return e; } } });
     let f = null; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: (g) => { f = g; window.WACHT = true; return 7; }, clearWatch: () => { f = null; window.WACHT = false; } } });
-    window.GPS = (m, a = 5) => f && f({ coords: { latitude: 47.85 + m / 111195, longitude: 9.01 + Math.sin(m / 200) / 400, accuracy: a, altitude: 480, altitudeAccuracy: 4 } });
+    window.GPS = (m, a = 5) => f && f({ coords: { latitude: 50 + m / 111195, longitude: 10 + Math.sin(m / 200) / 400, accuracy: a, altitude: 480, altitudeAccuracy: 4 } });
   });
   const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(8000); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && /Content Security/i.test(m.text())) errs.push(m.text()); });
   const daten = () => JSON.parse(od.datei), bild = async (n) => { if (BILD) { await p.waitForTimeout(250); await p.screenshot({ path: `${BILD}/${n}.png` }); } }, bis = async (f) => { for (let i = 0; i < 60; i++) { if (await f()) return true; await p.waitForTimeout(100); } return false; };
@@ -87,7 +87,7 @@ const { chromium, devices } = require('playwright'), S = require('../gesundheit/
   await p.click('#l-pause'); pr('Pause wird angezeigt', (await p.innerText('#hinweise')).includes('Pause')); od.netz = false; await p.click('#l-ende'); await p.click('#dlg .primaer'); await p.waitForSelector('#l-zu');
   pr('Lauf ohne Netz gesichert, Bildschirm und GPS frei', await p.evaluate(() => JSON.parse(localStorage['sp.fertig']).length === 1 && !localStorage['sp.lauf'] && SPERREN === 0 && !WACHT));
   od.netz = true; await p.evaluate(() => dispatchEvent(new Event('online'))); pr('Lauf und Strecke nachgereicht', await bis(() => daten().laeufe.length === 1 && Object.keys(od.strecken).length === 1) && await bis(() => p.evaluate(() => !localStorage['sp.fertig'])), od.datei);
-  const lf = daten().laeufe[0]; pr('Zusammenfassung ohne Ortsdaten', lf.meter > 1290 && lf.km.length === 1 && !('punkte' in lf) && !JSON.stringify(lf).includes('47.8'), lf);
+  const lf = daten().laeufe[0]; pr('Zusammenfassung ohne Ortsdaten', lf.meter > 1290 && lf.km.length === 1 && !('punkte' in lf) && !JSON.stringify(lf).includes('50.0'), lf);
   await p.reload(); await p.waitForSelector('[data-lauf]'); await bild('laeufe'); await p.click('[data-lauf]'); await p.waitForSelector('#map path', { state: 'attached' }); pr('Gespeicherter Lauf mit Karte und Kilometerzeit', (await p.innerText('main')).includes('km 1')); await bild('lauf-fertig');
   await p.evaluate(() => { window.V = (a, b, c) => zusammen(a, b, c); }); pr('Zusammenführen: hier gelöscht, dort ergänzt', await p.evaluate(() => JSON.stringify(V([{ id: 1, a: 1 }, { id: 2, a: 1 }], [{ id: 2, a: 1 }], [{ id: 1, a: 1 }, { id: 2, a: 5 }, { id: 3, a: 1 }]))) === '[{"id":2,"a":5},{"id":3,"a":1}]');
   await p.click('#l-weg'); pr('Löschen', await bis(() => daten().laeufe.length === 0)); await p.click('#zurueck'); pr('Löschen rückgängig', await bis(() => daten().laeufe.length === 1));
