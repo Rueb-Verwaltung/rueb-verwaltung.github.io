@@ -153,7 +153,22 @@
   }, true);
 
   // Blätter (Dialoge): öffnen legt einen Eintrag an, Zurück schließt das Blatt
-  var zurueckLaeuft = false, wartend = [];
+  // C249: Wechselt der Nutzer den Bereich, während der Schritt zurück noch läuft, hebt der Browser den Wechsel wieder auf.
+  // Deshalb das Ziel merken und danach herstellen.
+  var zurueckLaeuft = false, wartend = [], hashVor = "", ziel = "", notUhr = 0;
+  function zurueckFertig() {
+    zurueckLaeuft = false; clearTimeout(notUhr);
+    if (ziel && location.hash !== ziel) history.replaceState(null, "", ziel);   // den Bereich zeichnet das hashchange, das der Browser gleich danach meldet
+    ziel = "";
+    wartend.splice(0).forEach(function (d) { if (d.open) history.pushState({ rbBlatt: true }, ""); });
+  }
+  function zielMerken() {
+    if (!zurueckLaeuft || location.hash === hashVor) return false;
+    ziel = location.hash; clearTimeout(notUhr);
+    notUhr = setTimeout(zurueckFertig, 1000);   // falls ein Browser den Schritt zurück wegen des Wechsels verwirft
+    return true;
+  }
+  addEventListener("hashchange", zielMerken);
   function eintragFuer(dlg) {
     if (zurueckLaeuft) { wartend.push(dlg); return; }
     history.pushState({ rbBlatt: true }, "");
@@ -170,17 +185,13 @@
         dlg.removeEventListener("close", zu);
         var i = wartend.indexOf(dlg);
         if (i >= 0) { wartend.splice(i, 1); return; }
-        if (!dlg.rbPerZurueck && history.state && history.state.rbBlatt) { zurueckLaeuft = true; history.back(); }
+        if (!dlg.rbPerZurueck && history.state && history.state.rbBlatt) { zurueckLaeuft = true; hashVor = location.hash; ziel = ""; history.back(); }
         dlg.rbPerZurueck = false;
       });
     };
   }
   addEventListener("popstate", function (e) {
-    if (zurueckLaeuft) {
-      zurueckLaeuft = false;
-      wartend.splice(0).forEach(function (d) { if (d.open) history.pushState({ rbBlatt: true }, ""); });
-      return;
-    }
+    if (zurueckLaeuft) { if (!zielMerken()) zurueckFertig(); return; }   // auch ein Bereichswechsel meldet popstate
     var offen = document.querySelectorAll("dialog[open]");
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
