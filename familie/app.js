@@ -8,13 +8,15 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Darlehen"], ["haus", "Haus"], ["gesundheit", "Gesundheit"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
-const aktuellerBereich = () => { const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+// Dieselbe Datei trägt auch Vorsorge und Rauchfrei im Modul Gesundheit (/gesundheit/vorsorge/). Die Daten bleiben in der Familien-Datei.
+const GESUND = /^\/gesundheit\//.test(location.pathname);
+const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Darlehen"], ["haus", "Haus"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
+const aktuellerBereich = () => { if (GESUND) return "gesundheit"; const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 // C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
 const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
 const ICH = ["Peter", "Jana"];
 // Person dieses Geräts: in Familie gewählt, sonst die auf der Startseite gewählte (gleiche Adresse)
-const geraetePerson = () => { try { const n = JSON.parse(localStorage.getItem("rb.person") || '""'); return ICH.includes(n) ? n : ""; } catch { return ""; } };
+const geraetePerson = () => { try { const n = JSON.parse(localStorage.getItem("rb.person") || (GESUND && localStorage.getItem("sp.person")) || '""'); return ICH.includes(n) ? n : ""; } catch { return ""; } };
 const wer = () => LS.get("ich", "") || geraetePerson();
 
 /* ---------- Gemeinsame Rechenregeln (C221): familie/tagesdaten.js, auch für Startseite und Vorlesen; geändert wird nur dort ---------- */
@@ -148,15 +150,15 @@ async function sofortAnwenden() {
 /* ---------- Ansichten ---------- */
 function render() {
   const b = aktuellerBereich();
-  $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === b ? "page" : "false"));
-  $("#titel").textContent = BEREICHE.find(([x]) => x === b)[1];
+  $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === (rfAktiv() ? "rauchfrei" : b) ? "page" : "false"));
+  $("#titel").textContent = GESUND ? "Gesundheit" : BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = rfAktiv();   // C248: dort liegt „Verlangen“ in der Daumenzone
   const main = $("#inhalt");
   main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki, karten: viewKarten }[b])();
   kartenMerken();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
-  $("#stand").textContent = [offlineText(), o ? `${o} Routinen offen` : ""].filter(Boolean).join(" · ");
+  $("#stand").textContent = [offlineText(), o && !GESUND ? `${o} Routinen offen` : ""].filter(Boolean).join(" · ");
   document.documentElement.style.setProperty("--nav-h", $(".nav").offsetHeight + "px");
 }
 const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
@@ -283,7 +285,7 @@ function viewGesundheit() {
     <span class="zeile-sub">${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}${x.datum ? `<span>${datumDe(x.datum)}</span>` : ""}${x.naechste ? `<span class="${x.naechste < h ? "neg" : x.naechste <= plusTage(h, 60) ? "bald" : ""}">nächste ${datumDe(x.naechste)}</span>` : ""}${x.dosis ? `<span>${esc(x.dosis)}</span>` : ""}${x.datei ? `<a class="foto-link" href="${esc(x.datei)}" data-foto target="_blank" rel="noopener">${ic("foto")}Dokument</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   const faellig = G.filter((x) => x.naechste && x.naechste <= plusTage(h, 60)).sort((a, b) => a.naechste.localeCompare(b.naechste));
   const gruppe = (art, titel) => { const l = G.filter((x) => x.art === art).sort((a, b) => (b.datum || "").localeCompare(a.datum || "")); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${titel}</h2><span class="neben">${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; };
-  return `<a class="karten-link" href="/gesundheit/"><span>Sport: Kraft und Laufen</span>${ic("pfeil", "pfeil")}</a>${rfLinks()}${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
+  return `${rfFreigegeben()}${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
     ${G.length ? G_ARTEN.map(([a, t]) => gruppe(a, t)).join("") : leerKarte("Noch nichts erfasst. Mit + anlegen: Vorsorge (mit nächstem Termin), Impfungen (mit Auffrischung), Medikamente, Befunde, Ärzte.")}
     <p class="fuss">Gesundheitsdaten liegen nur in eurem OneDrive. Fällige Vorsorge und Auffrischungen erscheinen auf „Heute“.</p>`;
 }
@@ -489,7 +491,8 @@ function binde(main) {
   $("#m-ab", main)?.addEventListener("click", () => AUTH.abmelden());
 }
 $(".plus").addEventListener("click", neuWahl);
-addEventListener("hashchange", () => { offeneSeite = null; if (S.daten) render(); });
+$$(".nav [data-weg]").forEach((a) => a.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.replace(a.href); }));   // Reiter der Nachbarseite: kein Verlaufseintrag
+addEventListener("hashchange", () => { offeneSeite = null; if (!GESUND && /^#gesundheit(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : "")); if (S.daten) render(); });
 
 /* ---------- Übergabe an die Startseite ---------- */
 const cockpitDaten = () => RB_TAGE_FAMILIE.uebersicht(S.daten);
@@ -517,10 +520,10 @@ function status(t, istFehler = false) {
 function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLogin("Bitte erneut anmelden."); else status(e.message || String(e), true); }
 function zeigeLogin(text) {
   $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true; rfLeiste().hidden = true;
-  $("#inhalt").innerHTML = `<div class="login"><img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
-    <h2>Anmelden</h2><p>${esc(text || "Mit dem Microsoft-Konto anmelden. Listen, Routinen, Verträge und Hausdaten liegen in eurem OneDrive.")}</p>
+  $("#inhalt").innerHTML = `<div class="login"><img src="/familie/icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
+    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Gesundheitsdaten" : "Listen, Routinen, Verträge und Hausdaten"} liegen in eurem OneDrive.`)}</p>
     <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
-  $("#btn-login").addEventListener("click", () => AUTH.anmelden());
+  $("#btn-login").addEventListener("click", () => { if (GESUND) location.href = "/"; else AUTH.anmelden(); });   // Microsoft kennt nur die Adressen der Hauptmodule
 }
 (function design() {
   const t = LS.get("design", "dunkel"), r = document.documentElement;
@@ -528,6 +531,7 @@ function zeigeLogin(text) {
 })();
 // Sprachbefehl (C60): „Neue Routine jeden Montag Altpapier“ → Formular vorausgefüllt, Sichern tippt der Mensch
 function auftragAusfuehren() {
+  if (GESUND) return;   // Routinen, Listen und Fristen gehören in die Familie
   let a = null;
   try { a = JSON.parse(sessionStorage.getItem("rb.auftrag") || "null"); } catch { a = null; }
   if (!a || a.modul !== "familie" || !S.daten || Date.now() - (a.zeit || 0) > 10 * 60e3) return;
@@ -605,5 +609,7 @@ document.addEventListener("rb-sprachbefehl", async (e) => {
   if (e.detail.art !== "liste") return;
   try { await vorschlaegeLaden(); await sofortAnwenden(); } catch (err) { fehler(err); }
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Von Kraft oder Laufen zurück: Der Eintrag darunter steht für das Hauptmenü (gemeinsam.js), nicht noch einmal für die Vorsorge
+if (GESUND) addEventListener("pageshow", () => { if (history.state?.rbEbene === "hub") location.replace("/"); });
+if (!GESUND && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 start();

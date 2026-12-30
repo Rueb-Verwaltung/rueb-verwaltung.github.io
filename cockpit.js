@@ -399,7 +399,7 @@ async function suchdatenLaden() {
   for (const x of f?.zaehler || []) z.push({ g: "Zähler", t: x.name, s: [x.nummer, x.objekt].filter(Boolean).join(" · "), u: "familie/#haus" });
   for (const x of f?.maengel || []) z.push({ g: "Mängel", t: x.titel, s: [x.status, x.ort, x.gewerk].filter(Boolean).join(" · "), u: "familie/#haus" });
   for (const x of f?.tagebuch || []) z.push({ g: "Bautagebuch", t: x.text.split("\n")[0], s: dd(x.datum), u: "familie/#haus", voll: x.text });
-  for (const x of f?.gesundheit || []) z.push({ g: "Gesundheit", t: x.titel, s: [x.art, x.person, dd(x.datum), x.notiz].filter(Boolean).join(" · "), u: "familie/#gesundheit" });
+  for (const x of f?.gesundheit || []) z.push({ g: "Gesundheit", t: x.titel, s: [x.art, x.person, dd(x.datum), x.notiz].filter(Boolean).join(" · "), u: "gesundheit/vorsorge/" });
   for (const x of f?.wiki || []) z.push({ g: "Wiki", t: x.titel, s: (x.text || "").replace(/[#*]/g, "").slice(0, 80), u: "familie/#wiki", voll: x.text });
   for (const x of f?.karten || []) z.push({ g: "Kundenkarten", t: x.name, s: x.person || "", u: "familie/#karten" });
   // Real Cash: Pfad und Daten wie im Modul (gemeinsamer Gerätespeicher), nichts davon steht im Code
@@ -494,7 +494,7 @@ const ZIELE = [
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["trading", "Trading", "trading/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
-  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "familie/#gesundheit"], ["kraft", "Krafttraining", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "familie/#gesundheit/rauchfrei"],
+  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "gesundheit/vorsorge/"], ["kraft", "Krafttraining", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "gesundheit/vorsorge/#rauchfrei"],
   ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
 // Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
@@ -823,7 +823,8 @@ function starthilfeRender() {
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
-    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Darlehen, Haus, Gesundheit, Wiki.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Darlehen, Haus, Wiki.</li>
+    <li><b>Gesundheit</b>: Krafttraining, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>

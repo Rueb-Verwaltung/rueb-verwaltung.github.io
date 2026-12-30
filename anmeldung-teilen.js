@@ -8,7 +8,7 @@
   "use strict";
   var PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
   var pfad = location.pathname;
-  var eigen = /\/kalender\//.test(pfad) ? "ka." : /\/scan-eingang\//.test(pfad) ? "se." : /\/familie\//.test(pfad) ? "fa." : /\/realcash\//.test(pfad) ? "rc." : "rb.";
+  var eigen = /\/kalender\//.test(pfad) ? "ka." : /\/scan-eingang\//.test(pfad) ? "se." : /\/(familie|gesundheit)\//.test(pfad) ? "fa." : /\/realcash\//.test(pfad) ? "rc." : "rb.";
   function lesen(k) { try { var v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } }
   try {
     // Rückkehr von der Microsoft-Anmeldung nicht stören

@@ -1,4 +1,4 @@
-/* Familie – Rauchfrei-Begleiter (C248), Unterseite von Gesundheit: #gesundheit/rauchfrei.
+/* Familie – Rauchfrei-Begleiter (C248), Reiter im Modul Gesundheit: /gesundheit/vorsorge/#rauchfrei.
    Vor dem Starttag: Zigaretten und Verlangen mitschreiben. Ab dem Starttag: Zähler, Hilfe bei Verlangen, Auslöser, Ausrutscher.
    Ein Ausrutscher setzt den Zähler nicht zurück, er wird abgezogen.
    Daten: Sammlung „rauchfrei“ in der Familien-Datei im OneDrive, ein Eintrag je Person. Nichts davon im Code.
@@ -7,7 +7,7 @@
 
 const RF_AUSLOESER = ["Kaffee", "Auto", "Arbeit", "Stress", "Nach dem Essen", "Alkohol", "Langeweile", "Andere rauchen"];
 const RF_MINUTEN = 10;
-const rfAktiv = () => aktuellerBereich() === "gesundheit" && location.hash.split("/")[1] === "rauchfrei";
+const rfAktiv = () => GESUND && location.hash === "#rauchfrei";
 const rfVon = (person) => (S.daten.rauchfrei || []).find((x) => x.person === person);
 const rfTag = (zeit) => { const d = new Date(zeit); return isNaN(d) ? "" : d.toLocaleDateString("sv"); };
 const rfUhr = (zeit) => new Date(zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -55,23 +55,17 @@ function rfZaehler(r, fremd = false) {
   return `<p class="rf-gross num">Tag ${z.tag}</p><div class="rf-raster">${rfFeld(z.frei, z.frei === 1 ? "rauchfreier Tag" : "rauchfreie Tage")}${rfFeld(z.nicht, "nicht geraucht")}${rfFeld(euro(z.gespart), "gespart")}</div>
     ${z.zigaretten && !fremd ? `<p class="hinweis rf-mitte">${z.zigaretten === 1 ? "1 Ausrutscher" : `${z.zigaretten} Ausrutscher`} abgezogen. Der Zähler läuft weiter.</p>` : ""}`;
 }
-function rfLinks() {
-  const ich = wer(), mein = ich && rfVon(ich);
-  const fremd = (S.daten.rauchfrei || []).filter((x) => x.person !== ich && x.freigabe === "ja" && x.start);
-  let neben = "einrichten";
-  if (mein) { const z = rfRechnen(mein); neben = z.vor ? (z.bis == null ? "" : z.bis === 1 ? "noch 1 Tag" : `noch ${z.bis} Tage`) : `Tag ${z.tag}`; }
-  return `<a class="karten-link" href="#gesundheit/rauchfrei"><span>Rauchfrei-Begleiter</span><span class="neben">${neben}</span>${ic("pfeil", "pfeil")}</a>` +
-    fremd.map((r) => `<div class="karte"><div class="karte-kopf"><h2>Rauchfrei: ${esc(r.person)}</h2></div>${rfZaehler(r, true)}</div>`).join("");
-}
+// Zähler der anderen Person, nur nach deren Freigabe
+const rfFreigegeben = () => (S.daten.rauchfrei || []).filter((x) => x.person !== wer() && x.freigabe === "ja" && x.start)
+  .map((r) => `<div class="karte"><div class="karte-kopf"><h2>Rauchfrei: ${esc(r.person)}</h2></div>${rfZaehler(r, true)}</div>`).join("");
 function viewRauchfrei() {
-  const zurueck = `<a class="karten-link" href="#gesundheit"><span>Alle Gesundheitsdaten</span>${ic("pfeil", "pfeil")}</a>`;
   const ich = wer(), r = ich && rfVon(ich);
-  if (!ich) return zurueck + leerKarte("Bitte zuerst unter Wiki einstellen, wer dieses Gerät nutzt.");
-  if (!r) return zurueck + `<div class="karte"><h2>Rauchfrei-Begleiter</h2><p>Er zählt mit, hilft durch die zehn Minuten Verlangen und zeigt, was es auslöst.</p><button type="button" class="knopf primaer" data-rf="einst">Einrichten</button></div>`;
+  if (!ich) return `<div class="karte"><h2>Wer nutzt dieses Gerät?</h2><div class="knopf-reihe" id="m-ich">${ICH.map((p) => `<button type="button" class="knopf" data-w="${p}">${p}</button>`).join("")}</div></div>`;
+  if (!r) return `<div class="karte"><h2>Rauchfrei-Begleiter</h2><p>Er zählt mit, hilft durch die zehn Minuten Verlangen und zeigt, was es auslöst.</p><button type="button" class="knopf primaer" data-rf="einst">Einrichten</button></div>`;
   const z = rfRechnen(r), aus = rfAusloeser(r), max = aus[0]?.anzahl || 1;
   const ev = [...(r.ereignisse || [])].sort((a, b) => b.zeit.localeCompare(a.zeit)), hZ = ev.filter((x) => rfTag(x.zeit) === heute());
   const wd = r.wennDann || [];
-  return zurueck + `<div class="karte"><div class="karte-kopf"><h2>${z.vor ? "Vorbereitung" : "Rauchfrei"}</h2><button type="button" class="knopf knopf-klein rf-schmal" data-rf="einst">Einstellungen</button></div>${rfZaehler(r)}
+  return `<div class="karte"><div class="karte-kopf"><h2>${z.vor ? "Vorbereitung" : "Rauchfrei"}</h2><button type="button" class="knopf knopf-klein rf-schmal" data-rf="einst">Einstellungen</button></div>${rfZaehler(r)}
       ${z.vor ? `<p class="hinweis rf-mitte">Bis dahin mitschreiben: Jede Zigarette mit Auslöser zeigt, worauf du dich vorbereiten musst. Heute: ${hZ.filter((x) => x.art === "zigarette").length}</p>` : z.geschafft ? `<p class="hinweis rf-mitte">${z.geschafft} Mal Verlangen überstanden.</p>` : ""}</div>
     <div class="karte"><div class="karte-kopf"><h2>Häufigste Auslöser</h2><span class="neben">letzte 28 Tage</span></div>
       ${aus.length ? `<ul class="liste">${aus.slice(0, 5).map((a) => `<li><div class="zeile statistik-zeile"><span class="zeile-haupt"><span class="zeile-titel">${esc(a.name)}</span><span class="zeile-sub"><span>${a.anzahl} Mal${a.staerke ? ` · Stärke im Schnitt ${a.staerke.toLocaleString("de-DE", { maximumFractionDigits: 1 })}` : ""}</span></span></span><span class="quote-balken" aria-hidden="true"><i style="width:${Math.round(a.anzahl / max * 100)}%"></i></span></div></li>`).join("")}</ul>` : `<p class="leer">Noch nichts erfasst.</p>`}</div>

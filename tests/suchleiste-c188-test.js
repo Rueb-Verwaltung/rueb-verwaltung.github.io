@@ -42,11 +42,11 @@ const tag = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const bild = async (n) => { if (process.env.BILDER) await p.screenshot({ path: path.join(process.env.BILDER, `${name}-${n}.png`) }); };
     const mass = () => p.evaluate(() => { const r = (e) => { const k = e.getBoundingClientRect(); return [k.x, k.width, k.height].map(Math.round); }, i = document.querySelector('#suche-feld input'), m = document.querySelector('#rb-mikro'), n = document.querySelector('.nav, .reiter'); if (!i || !m) return null; const a = i.getBoundingClientRect(), c = m.getBoundingClientRect(); return { feld: r(i), mikro: r(m), neben: c.x >= a.right && Math.abs(c.y - a.y) < 2, ueber: a.bottom <= n.getBoundingClientRect().top + 1, quer: document.documentElement.scrollWidth <= innerWidth, zahl: [...document.querySelectorAll('.unten input[type=search]')].filter((x) => x.getClientRects().length).length }; });
     await auf(''); const start = await mass(); pr(`${name} · Startseite als Maßstab`, start?.neben, start);
-    const seiten = { 'kalender/': ['kalender', 'aufgaben', 'mehr'], 'scan-eingang/': ['post', 'steuer', 'euer', 'vertraege', 'mehr'], 'familie/': ['listen', 'routinen', 'geld', 'haus', 'gesundheit', 'wiki'], 'realcash/': ['heute', 'plan', 'kalender', 'vermoegen', 'mehr'] };
+    const seiten = { 'kalender/': ['kalender', 'aufgaben', 'mehr'], 'scan-eingang/': ['post', 'steuer', 'euer', 'vertraege', 'mehr'], 'familie/': ['listen', 'routinen', 'geld', 'haus', 'wiki'], 'gesundheit/vorsorge/': ['vorsorge', 'rauchfrei'], 'realcash/': ['heute', 'plan', 'kalender', 'vermoegen', 'mehr'] };
     for (const [modul, bereiche] of Object.entries(seiten)) for (const x of bereiche) {
       await auf(modul + '#' + x);
       if (!(await p.isVisible('.nav'))) { pr(`${name} · ${modul}${x}: Menü sichtbar`, false); continue; }
-      const m = await mass(); await bild(modul.replace('/', '') + '-' + x);
+      const m = await mass(); await bild(modul.replaceAll('/', '') + '-' + x);
       pr(`${name} · ${modul}${x}: ein Feld, Mikrofon daneben, Maße wie Startseite`, m && m.neben && m.ueber && m.quer && m.zahl === 1 && JSON.stringify([m.feld, m.mikro]) === JSON.stringify([start.feld, start.mikro]), { m, start });
       const ende = await p.evaluate(() => { scrollTo(0, 1e6); const l = [...document.querySelectorAll('#inhalt > *')].filter((e) => e.getClientRects().length).pop(); return !l || l.getBoundingClientRect().bottom <= document.querySelector('.such-leiste').getBoundingClientRect().top; });
       pr(`${name} · ${modul}${x}: Seitenende nicht verdeckt`, ende);

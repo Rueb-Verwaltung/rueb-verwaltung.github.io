@@ -1,5 +1,5 @@
 /* Gesundheit – Grundgerüst (C250): Daten, Warteschlange, Blätter, Reiter. Kraft: kraft.js, Laufen: laufen.js.
-   Vorsorge und Rauchfrei liegen weiter in der Familie und werden von hier nur geöffnet.
+   Vorsorge und Rauchfrei: gesundheit/vorsorge/, ihre Einträge stehen weiter in der Familien-Datei.
    Jede Änderung gilt einem Eintrag mit fester id („plaene/…“). Sie bleibt auf dem Gerät, bis das OneDrive sie hat; so geht im Studio ohne Netz nichts verloren. */
 "use strict";
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -100,6 +100,8 @@ document.addEventListener("click", (e) => {
   const p = e.target.closest("[data-person]"); if (p) { LS.set("person", p.dataset.person); zeichnen(); return; }
   // Beim Laufen darf ein Tipp auf „Zurück“ oder „Vorsorge“ die Aufzeichnung nicht still beenden
   const a = e.target.closest("a[href]"); if (a && !a.getAttribute("href").startsWith("#") && a.target !== "_blank" && LAUFEN.laeuft()) { e.preventDefault(); blatt("Lauf wird aufgezeichnet", "<p>Verlässt du die Seite, wird die Strecke so lange nicht erfasst.</p>", [["Seite verlassen", "", () => { window.GEHEN = true; location.href = a.href; }], ["Hier bleiben", "primaer"]]); }
+  // Reiter ersetzen den Verlaufseintrag: Zurück führt aus dem Modul, nicht durch die Reiter
+  else if (a && a.closest(".nav") && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (a.href !== location.href) location.replace(a.href); }
 }, true);
 addEventListener("hashchange", () => { zeichnen(); scrollTo(0, 0); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) senden(); else if (Date.now() - zuletzt > 30000) laden(); });

@@ -1,5 +1,5 @@
 // Start: Testserver auf Port 8780 (Ordner mit kalender/, familie/ …), dann: node tests/rauchfrei-c248-test.js
-// C248: Rauchfrei-Begleiter in Familie › Gesundheit – Einrichten, Zähler, Verlangen, Ausrutscher, Sichtbarkeit, neutrale Push-Zeiten. Alle Angaben erfunden.
+// C248: Rauchfrei-Begleiter im Modul Gesundheit, geöffnet über die alten Adressen in Familie – Einrichten, Zähler, Verlangen, Ausrutscher, Sichtbarkeit, neutrale Push-Zeiten. Alle Angaben erfunden.
 const { chromium, devices } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ok = true;
@@ -81,8 +81,8 @@ const { chromium, devices } = require('playwright');
     pr('Nicht eintragen: nichts gespeichert', k.daten.rauchfrei[0].ereignisse.length === 4);
     await p.click('details summary'); await p.locator('[data-rf-ereignis]').first().click(); await p.click('#rf-weg'); await p.click('#frform .primaer'); await p.waitForTimeout(900);
     pr('Eintrag löschen', k.daten.rauchfrei[0].ereignisse.length === 3 && !k.daten.rauchfrei[0].ereignisse.some((x) => x.id === undefined));
-    await p.click('a[href="#gesundheit"].karten-link'); await p.waitForTimeout(300);
-    pr('Zurück: Gesundheit mit Plus und Verweis', (await text(p)).includes('Testeintrag') && await p.isVisible('button.plus') && (await text(p)).includes('Tag 11'));
+    await p.click('a[href="#vorsorge"]'); await p.waitForTimeout(300);
+    pr('Reiter Vorsorge mit Plus', (await text(p)).includes('Testeintrag') && await p.isVisible('button.plus') && p.url().includes('/gesundheit/vorsorge/'));
   });
   // 2b) Preis mit Punkt; ein altes, nie beendetes Verlangen zählt nicht weiter
   await lauf('Peter', basis([rec()]), async (p, k) => {

@@ -1,0 +1,6 @@
+/* Reiter wie bei Kraft und Laufen (gesundheit/app.css), damit beim Wechseln nichts springt */
+.nav:not([hidden]) { display: flex; justify-content: center; padding: 0 0 var(--unten); }
+.nav a { flex: 1; max-width: 180px; min-width: 0; min-height: 60px; justify-content: center; gap: 3px; padding: 0; border-radius: 0; }
+.nav svg { width: 22px; height: 22px; }
+.nav a[aria-current="page"] { color: var(--text); font-weight: 600; box-shadow: inset 0 2px 0 var(--akzent); }
+.nav a[aria-current="page"] svg { stroke-width: 1.75; }
