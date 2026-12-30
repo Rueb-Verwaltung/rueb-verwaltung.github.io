@@ -134,7 +134,8 @@ function rfEreignis(x = {}) {
 
 /* ---------- Hilfe bei Verlangen: 10 Minuten, Atmen, eigene Sätze ---------- */
 // Läuft auf dem Gerät weiter, auch wenn das Blatt oder die App zugeht
-const rfLauf = () => { const l = LS.get("rfLauf", null); return l && l.person === wer() ? l : null; };
+// Nach einer Stunde zählt es als neues Verlangen, sonst stünde die Uhr beim nächsten Mal schon auf null
+const rfLauf = () => { const l = LS.get("rfLauf", null); return l && l.person === wer() && Date.now() - Date.parse(l.zeit) < 3600e3 ? l : null; };
 function rfVerlangen() {
   const ich = wer(), r = rfVon(ich), l = rfLauf() || { id: uid(), person: ich, zeit: new Date().toISOString(), ausloeser: "", staerke: 0 };
   LS.set("rfLauf", l);
@@ -164,6 +165,8 @@ function rfVerlangen() {
 }
 
 /* ---------- Einstellungen ---------- */
+// „8.50“ meint 8,50 (zahl() liest den Punkt als Tausendertrennung)
+const rfKomma = (s) => s.replace(/^(\d+)\.(\d{1,2})$/, "$1,$2");
 function rfEinstellungen() {
   const ich = wer(), r = rfVon(ich) || { proPackung: "20", freigabe: "" };
   const andere = ICH.find((p) => p !== ich);
@@ -175,7 +178,7 @@ function rfEinstellungen() {
     `<button type="button" class="knopf" data-zu>Abbrechen</button><button type="submit" class="knopf primaer">Sichern</button>`, "rfform"));
   $("#rfform").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const v = (k) => $(`#f-${k}`, dlg).value.trim(), halt = (k, t) => { $(`#f-${k}`, dlg).focus(); status(t, true); };
+    const v = (k) => (["proTag", "preis", "proPackung"].includes(k) ? rfKomma : String)($(`#f-${k}`, dlg).value.trim()), halt = (k, t) => { $(`#f-${k}`, dlg).focus(); status(t, true); };
     if (!v("start")) return halt("start", "Bitte den Starttag angeben.");
     for (const [k, t] of [["proTag", "Zigaretten am Tag"], ["preis", "Preis je Packung"], ["proPackung", "Zigaretten je Packung"]]) if (!(zahl(v(k)) > 0)) return halt(k, `Bitte ausfüllen: ${t}`);
     const zeiten = rfZeiten(v("zeiten"));

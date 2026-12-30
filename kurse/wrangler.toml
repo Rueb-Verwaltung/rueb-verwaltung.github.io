@@ -1,0 +1,4 @@
+# Rüb Kurse – Cloudflare Worker (C247). Veröffentlichen: npx wrangler deploy
+name = "rueb-kurse"
+main = "worker.js"
+compatibility_date = "2026-12-01"

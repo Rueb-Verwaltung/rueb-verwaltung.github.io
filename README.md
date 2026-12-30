@@ -208,3 +208,7 @@ Liegt das Lied schon in der Musik, fragt die App vor dem Eintragen nach. Gemelde
 **Internet:** MusicBrainz und Cover Art Archive werden nur auf Knopfdruck gefragt, gesendet werden nur Titel und Interpret.
 
 Tests: `tests/musik-werkstatt-c216-test.js` und `tests/musik-tempo-c226-test.js` (brauchen ffmpeg). Mit `MESSEN=1` misst der zweite nur die Dauer.
+
+## Trading (C247)
+
+`trading/`: feste Umkehrregel auf den Nasdaq 100, Einsatzrechner und Tagebuch. Handelt nie selbst. Regel in `trading/regel.js`, Daten im OneDrive unter „Rüb-Verwaltung App/Trading“. Tageskurse liefert der Cloudflare-Worker `kurse/` (`npx wrangler deploy` in diesem Ordner). Test: `tests/trading-c247-test.js`.

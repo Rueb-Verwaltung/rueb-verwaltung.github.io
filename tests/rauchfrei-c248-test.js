@@ -84,6 +84,16 @@ const { chromium, devices } = require('playwright');
     await p.click('a[href="#gesundheit"].karten-link'); await p.waitForTimeout(300);
     pr('Zurück: Gesundheit mit Plus und Verweis', (await text(p)).includes('Testeintrag') && await p.isVisible('button.plus') && (await text(p)).includes('Tag 11'));
   });
+  // 2b) Preis mit Punkt; ein altes, nie beendetes Verlangen zählt nicht weiter
+  await lauf('Peter', basis([rec()]), async (p, k) => {
+    await p.click('[data-rf="einst"]'); await p.fill('#f-preis', '8.50'); await p.click('#rfform .primaer'); await p.waitForTimeout(900);
+    pr('Preis „8.50“ gilt als 8,50 € (120 × 8,50 / 20 = 51,00 €)', k.daten.rauchfrei[0].preis === '8,50' && (await text(p)).includes('51,00'), k.daten.rauchfrei[0].preis);
+    await p.evaluate(() => localStorage.setItem('fa.rfLauf', JSON.stringify({ id: 'alt', person: 'Peter', zeit: new Date(Date.now() - 5 * 3600e3).toISOString(), ausloeser: 'Auto', staerke: 3 })));
+    await p.reload(); await p.waitForTimeout(1500);
+    pr('Altes Verlangen: Knopf wieder „Verlangen“', (await p.innerText('[data-rf="verlangen"]')).trim() === 'Verlangen');
+    await p.click('[data-rf="verlangen"]'); await p.waitForTimeout(300);
+    pr('Altes Verlangen: Uhr beginnt neu', /^(10:00|09:5\d)$/.test(await p.innerText('#rf-uhr')), await p.innerText('#rf-uhr'));
+  });
   // 3) Andere Person: ohne Freigabe nichts, mit Freigabe nur der Zähler
   const auto = { ereignisse: [{ id: 'a', art: 'zigarette', zeit: um(-3), ausloeser: 'Stress', staerke: 8 }] };
   await lauf('Jana', basis([rec(auto)]), async (p) => { const t = await text(p); pr('Ohne Freigabe unsichtbar', !t.includes('Rauchfrei: Peter') && !t.includes('Tag 11'), t); }, '#gesundheit');
