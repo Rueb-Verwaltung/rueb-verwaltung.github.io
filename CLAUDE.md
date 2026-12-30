@@ -5,3 +5,7 @@
 3. `main` ist live. Arbeit auf einem Branch; auf `main`, sobald die Tests bestanden sind. Dafür gilt seit 23.12.2026 die Dauerfreigabe von Peter, nicht einzeln nachfragen.
 4. Vorher prüfen, ob es die Funktion oder einen offenen Branch dazu schon gibt.
 5. Keine persönlichen Daten im Repo.
+6. Prüfumfang (Auftrag Peter, 30.12.2026), Einzelheiten in „00 Regeln.md“, Abschnitt 1b:
+   - Vor der ersten Codeänderung einmal fragen: „Normal oder volles Spektrum?“, mit Empfehlung und einem Satz Begründung.
+   - Nach dem Bauen, vor dem Livestellen, einmal fragen: „Gesamtprüfung über alles Codierte laufen lassen?“, wieder mit Empfehlung.
+   - Ohne Mensch in der Sitzung (geplante Läufe): nicht fragen, der eigenen Empfehlung folgen und sie im Bericht nennen.
