@@ -6,8 +6,8 @@ const H = require('./musik-hilfe.js'), lied = H.ton(60);
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; if (info !== undefined) console.log('     ', JSON.stringify(info)); } };
-  async function lauf(name, dateien, tun) {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  async function lauf(name, dateien, tun, userAgent) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, ...(userAgent ? { userAgent } : {}) }), p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
     const od = await H.onedrive(ctx, dateien); od.schnell = true; await H.anmelden(p);
     await p.addInitScript(() => {
       const A = window.Audio; window.Audio = function () { return (window.__ton = new A()); };
@@ -22,6 +22,22 @@ const H = require('./musik-hilfe.js'), lied = H.ton(60);
     pruef(name + ': keine Fehler, nichts geschrieben', !errs.length && !od.schreib.length, [errs, od.schreib]); await ctx.close(); od.zu();
   }
   const L = (n, m = {}) => ({ name: `0${n} Lied.mp3`, inhalt: lied, ...m }), gross = { groesse: 30e6 };   // gross = wird nicht vorgeladen
+  // C243: auf Android läuft die lautlose Spur durchgehend mit, damit die App den Ton zwischen zwei Titeln nie abgibt
+  const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+  const still = (p) => p.evaluate(() => __stille.paused);
+  await lauf('Android', { T1: L(1), T2: L(2), T3: L(3) }, async ({ p, bis, start, lage }) => {
+    await start('T1'); pruef('Android: lautlose Spur läuft neben der Musik', await bis(() => !__stille.paused));
+    await bis(() => RB_MUSIK.stand().vorgeladen.length === 3);
+    await p.evaluate(() => { __lage.length = 0; window.__luecke = 0; window.__stille.addEventListener('pause', () => __luecke++); __ton.currentTime = __ton.duration - 0.8; });
+    pruef('Android: vorgeladener Titel folgt', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && __ton.src.startsWith('blob:')));
+    await p.evaluate(() => { __ton.currentTime = __ton.duration - 0.8; }); await bis(() => RB_MUSIK.stand().i === 2 && RB_MUSIK.laeuft() && __ton.currentTime > 0.3);
+    const s = await lage(); pruef('Android: zwei Titelwechsel ohne Lücke', s.i === 2 && !s.lage.includes('paused') && await p.evaluate(() => __luecke === 0 && !__stille.paused), s);
+    await p.evaluate(() => { __stille.pause(); __ton.pause(); }); await p.waitForTimeout(300); pruef('Android: Anruf hält beides an', !(await lage()).laeuft && await still(p));
+    await p.evaluate(() => __ton.play()); pruef('Android: danach läuft beides wieder', await bis(() => RB_MUSIK.laeuft() && !__stille.paused));
+    await p.click('.mu-spieler [data-mu="pause"]'); pruef('Android: Pause-Knopf hält beides an', await bis(() => !RB_MUSIK.laeuft() && __stille.paused) && (await lage()).lage.at(-1) === 'paused');
+    await p.click('.mu-spieler [data-mu="pause"]'); await bis(() => RB_MUSIK.laeuft() && !__stille.paused);
+    await p.evaluate(() => { __ton.currentTime = __ton.duration - 0.5; }); pruef('Android: nach dem letzten Titel ist Ruhe', await bis(() => __ton.ended && __stille.paused));
+  }, ANDROID);
   await Promise.all([
     lauf('Titelwechsel', { T1: L(1), T2: L(2, gross), T3: L(3) }, async ({ p, bis, start, lage }) => {
       await start('T1'); await p.evaluate(() => { __lage.length = 0; __ton.currentTime = __ton.duration - 0.8; });

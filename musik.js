@@ -62,7 +62,10 @@
 
   /* Weiterspielen bei gesperrtem Bildschirm (C236). Android friert die App ein und nimmt den Player vom Sperrbildschirm, sobald nichts mehr
      spielt. Darum überbrückt eine lautlose Tonspur die Zeit, in der ein Titel lädt oder das Netz fehlt, und nach einem Abbruch versucht es
-     der Player von selbst weiter: gleicher Titel, gleiche Stelle. Nimmt sich eine andere App den Ton, ist das eine gewöhnliche Pause. */
+     der Player von selbst weiter: gleicher Titel, gleiche Stelle. Nimmt sich eine andere App den Ton, ist das eine gewöhnliche Pause.
+     Android (C243): Dort läuft die lautlose Spur durchgehend mit, solange Musik spielt. Endet ein Titel, gäbe die App sonst für einen Moment
+     den Ton ab, und bei gesperrtem Bildschirm bekommt sie ihn womöglich nicht zurück. iPhone und PC bleiben beim bloßen Überbrücken. */
+  const DURCHGEHEND = /Android/i.test(navigator.userAgent);
   const PAUSEN = [2, 4, 8, 15, 30, 60, 60, 60, 60, 60, 60, 60], stille = document.createElement("audio"); stille.loop = true; let stilleSoll = false;
   function stilleAn() {
     if (stilleSoll || unterbrochen()) return; stilleSoll = true;
@@ -74,7 +77,10 @@
     stille.play().catch(() => { stilleSoll = false; });
   }
   function stilleAus() { stilleSoll = false; stille.pause(); }
-  stille.addEventListener("pause", () => { if (stilleSoll && stille.paused) anhalten(); });   // nicht von uns: andere App oder Telefon
+  // Laden vorbei: Wartet nichts mehr aufs Netz, schweigt die Spur; auf Android erst, wenn auch keine Musik spielt
+  const stilleFertig = () => { if (!S.uhr && !(DURCHGEHEND && laeuft())) stilleAus(); };
+  stille.addEventListener("pause", () => { if (!stilleSoll || !stille.paused) return;   // nicht von uns: andere App oder Telefon
+    if (S.laedt || S.uhr || !DURCHGEHEND) anhalten(); else stilleSoll = false; });   // Spielt ein Titel, bekommt er seine eigene Pause; nach einem Anruf darf der Browser ihn fortsetzen
   const nichtMehr = () => { clearTimeout(S.uhr); S.uhr = 0; };
   // Gleich noch einmal versuchen; false = oft genug probiert
   function nochmal() {
@@ -119,7 +125,7 @@
     if (S.cover?.x !== x) { S.abruf?.abort(); S.abruf = null; S.cover = null; }
     zeigen(); let url = vorrat.get(x)?.url, seit = Date.now(), blob = !!url, ganz = false;   // ganz = gerade eben vollständig geladen
     try {
-      if (!blob) { stilleAn(); abbrechen(); }   // der gewünschte Titel hat die Leitung für sich
+      if (!blob || DURCHGEHEND) stilleAn(); if (!blob) abbrechen();   // der gewünschte Titel hat die Leitung für sich
       if (blob) { /* liegt schon da */ }
       else if (S.vorab && S.vorab.id === x.id && seit - S.vorab.seit < 20 * 60e3) ({ url, seit } = S.vorab);
       else { ton.pause(); url = await adresse(x); }
@@ -146,10 +152,10 @@
         // Nicht abspielbar: überspringen, nach drei Fehlern in Folge anhalten
         S.laedt = false; S.fehler++; const m = `„${titel(x)}“ lässt sich nicht abspielen.`;
         if (S.fehler < 3 && i + 1 < S.reihe.length) { await spiele(i + 1); if (!S.meldung) S.meldung = m; } else S.meldung = m;
-        if (!S.uhr) stilleAus(); return zeigen();
+        stilleFertig(); return zeigen();
       }
     }
-    S.laedt = false; if (!S.uhr) stilleAus(); zeigen();
+    S.laedt = false; stilleFertig(); zeigen();
   }
   function starten(liste, i, gemischt) {
     S.zufall = !!gemischt; S.fehler = S.versuche = 0; S.vorab = null;
@@ -187,7 +193,8 @@
     Object.assign(S, { reihe: [], i: -1, meldung: "", stelle: 0, ab: 0, quelle: null, laedt: false, vorab: null, cover: null, abruf: null }); aufraeumen(); merkeReihe(); zeigen();
   }
 
-  ton.addEventListener("ended", () => { if (S.i + 1 < S.reihe.length) vor(); else zeigen(); });
+  ton.addEventListener("ended", () => { if (S.i + 1 < S.reihe.length) vor(); else { stilleAus(); zeigen(); } });
+  ton.addEventListener("pause", () => { if (DURCHGEHEND && ton.paused && !ton.ended && !S.laedt) stilleFertig(); });
   ["play", "pause"].forEach((n) => ton.addEventListener(n, () => zeigen()));
   ton.addEventListener("loadedmetadata", () => { if (S.ab && S.ab < ton.duration) ton.currentTime = S.ab; S.ab = 0; zeigen(); });
   const merken = () => { if (!S.ab && !S.laedt && !ton.error && S.quelle?.x === jetzt()) S.stelle = ton.currentTime; if (S.versuche && S.stelle > S.ab5 + 5) S.versuche = 0; };
@@ -218,7 +225,8 @@
     stockt = setTimeout(() => { if (lauf === S.lauf && !S.laedt && !ton.paused && ton.readyState < 3) { S.ab5 = S.stelle; spiele(S.i, S.stelle, true); } }, 20e3);
   });
   ["playing", "pause", "emptied"].forEach((n) => ton.addEventListener(n, fliesst));
-  ton.addEventListener("playing", stilleAus);
+  ton.addEventListener("playing", () => (DURCHGEHEND ? stilleAn() : stilleAus()));
+  ["loadedmetadata", "playing", "pause", "seeked"].forEach((n) => ton.addEventListener(n, stelleMelden));
   window.RB_MEDIEN?.anmelden({ el: ton, halt: anhalten });
   navigator.audioSession?.addEventListener?.("statechange", () => zeigen());
 
@@ -244,6 +252,12 @@
     // Titelwechsel, Laden und Warten aufs Netz sind keine Pause: Sonst verschwindet der Player vom Sperrbildschirm (C236)
     const dran = laeuft() || (!S.halt && !unterbrochen() && (S.laedt || S.uhr || (ton.ended && S.i + 1 < S.reihe.length)));
     ms.playbackState = !x ? "none" : dran ? "playing" : "paused";
+  }
+
+  // Bei zwei Tonspuren kennt Android die Stelle im Lied nicht von selbst: für den Balken auf dem Sperrbildschirm ansagen
+  function stelleMelden() {
+    if (!DURCHGEHEND || !jetzt() || window.RB_MEDIEN?.spielt() || !(ton.duration > 0) || !isFinite(ton.duration)) return;
+    try { navigator.mediaSession?.setPositionState({ duration: ton.duration, position: Math.min(ton.currentTime, ton.duration), playbackRate: ton.playbackRate || 1 }); } catch {}
   }
 
   /* Liedtext (C216): in der Großansicht statt des Covers, zum Mitsingen. Steht in der MP3-Datei, geladen erst beim Umschalten.
