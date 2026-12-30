@@ -48,12 +48,12 @@ function rfZeiten(text) {
 
 /* ---------- Ansicht ---------- */
 const rfFeld = (wert, text) => `<div class="rf-feld"><b class="num">${wert}</b><span>${text}</span></div>`;
-function rfZaehler(r) {
+function rfZaehler(r, fremd = false) {
   const z = rfRechnen(r);
   if (z.vor) return z.bis == null ? `<p class="leer">Noch kein Starttag festgelegt.</p>`
     : `<p class="rf-gross num">${z.bis === 1 ? "Noch 1 Tag" : `Noch ${z.bis} Tage`}</p><p class="hinweis rf-mitte">bis zum Starttag, ${wochentag(r.start)} ${datumDe(r.start)}</p>`;
   return `<p class="rf-gross num">Tag ${z.tag}</p><div class="rf-raster">${rfFeld(z.frei, z.frei === 1 ? "rauchfreier Tag" : "rauchfreie Tage")}${rfFeld(z.nicht, "nicht geraucht")}${rfFeld(euro(z.gespart), "gespart")}</div>
-    ${z.zigaretten ? `<p class="hinweis rf-mitte">${z.zigaretten === 1 ? "1 Ausrutscher" : `${z.zigaretten} Ausrutscher`} abgezogen. Der Zähler läuft weiter.</p>` : ""}`;
+    ${z.zigaretten && !fremd ? `<p class="hinweis rf-mitte">${z.zigaretten === 1 ? "1 Ausrutscher" : `${z.zigaretten} Ausrutscher`} abgezogen. Der Zähler läuft weiter.</p>` : ""}`;
 }
 function rfLinks() {
   const ich = wer(), mein = ich && rfVon(ich);
@@ -61,7 +61,7 @@ function rfLinks() {
   let neben = "einrichten";
   if (mein) { const z = rfRechnen(mein); neben = z.vor ? (z.bis == null ? "" : z.bis === 1 ? "noch 1 Tag" : `noch ${z.bis} Tage`) : `Tag ${z.tag}`; }
   return `<a class="karten-link" href="#gesundheit/rauchfrei"><span>Rauchfrei-Begleiter</span><span class="neben">${neben}</span>${ic("pfeil", "pfeil")}</a>` +
-    fremd.map((r) => `<div class="karte"><div class="karte-kopf"><h2>Rauchfrei: ${esc(r.person)}</h2></div>${rfZaehler(r)}</div>`).join("");
+    fremd.map((r) => `<div class="karte"><div class="karte-kopf"><h2>Rauchfrei: ${esc(r.person)}</h2></div>${rfZaehler(r, true)}</div>`).join("");
 }
 function viewRauchfrei() {
   const zurueck = `<a class="karten-link" href="#gesundheit"><span>Alle Gesundheitsdaten</span>${ic("pfeil", "pfeil")}</a>`;
@@ -84,7 +84,7 @@ function rfLeiste() {
   let l = $("#rf-leiste");
   if (!l) { l = document.createElement("div"); l.id = "rf-leiste"; l.className = "rf-leiste"; $("#unten").append(l); }
   const r = rfAktiv() && S.daten && wer() && rfVon(wer());
-  l.hidden = !r;
+  l.hidden = !r; $("#unten").classList.toggle("mit-rf", !!r);   // Meldungen liegen dann über den Knöpfen
   l.innerHTML = r ? `<button type="button" class="knopf" data-rf="zigarette">${rfRechnen(r).vor ? "Zigarette" : "Ausrutscher"}</button><button type="button" class="knopf primaer" data-rf="verlangen">${rfLauf() ? "Verlangen: weiter" : "Verlangen"}</button>` : "";
   return l;
 }
@@ -153,11 +153,11 @@ function rfVerlangen() {
     if (!rest) $("#rf-text", dlg).textContent = "Zehn Minuten sind um.";
   };
   takt(); const uhr = setInterval(takt, 250);
-  dlg.addEventListener("close", () => { clearInterval(uhr); if (rfAktiv()) render(); }, { once: true });
+  dlg.addEventListener("close", () => { clearInterval(uhr); if (rfAktiv() && !$("#btn-login")) render(); }, { once: true });
   const fertig = async (art) => {
-    const knoepfe = $$(".blatt-leiste .knopf", dlg); knoepfe.forEach((b) => (b.disabled = true));
+    const knoepfe = $$(".blatt-leiste .knopf, #rf-verwerfen", dlg); knoepfe.forEach((b) => (b.disabled = true));
     try { await rfSichern(ich, { id: l.id, art, zeit: l.zeit, ausloeser: l.ausloeser, staerke: l.staerke }); LS.set("rfLauf", null); dlg.close(); status(art === "verlangen" ? "Überstanden. Eingetragen." : "Eingetragen. Der Zähler läuft weiter."); }
-    catch (e) { knoepfe.forEach((b) => (b.disabled = false)); fehler(e); }
+    catch (e) { knoepfe.forEach((b) => (b.disabled = false)); fehler(e); if (e instanceof NichtAngemeldet) dlg.close(); }
   };
   $("#rfform").addEventListener("submit", (e) => { e.preventDefault(); fertig("verlangen"); });
   $("#rf-geraucht", dlg).addEventListener("click", () => fertig("zigarette"));
@@ -165,8 +165,8 @@ function rfVerlangen() {
 }
 
 /* ---------- Einstellungen ---------- */
-// „8.50“ meint 8,50 (zahl() liest den Punkt als Tausendertrennung)
-const rfKomma = (s) => s.replace(/^(\d+)\.(\d{1,2})$/, "$1,$2");
+// „8.50 €“ wird „8,50“ (zahl() liest den Punkt als Tausendertrennung); leer = keine lesbare Zahl
+const rfZahl = (s) => { const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(s.replace(/[\s€]/g, "")); return m ? m[1] + (m[2] ? "," + m[2] : "") : ""; };
 function rfEinstellungen() {
   const ich = wer(), r = rfVon(ich) || { proPackung: "20", freigabe: "" };
   const andere = ICH.find((p) => p !== ich);
@@ -178,20 +178,20 @@ function rfEinstellungen() {
     `<button type="button" class="knopf" data-zu>Abbrechen</button><button type="submit" class="knopf primaer">Sichern</button>`, "rfform"));
   $("#rfform").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const v = (k) => (["proTag", "preis", "proPackung"].includes(k) ? rfKomma : String)($(`#f-${k}`, dlg).value.trim()), halt = (k, t) => { $(`#f-${k}`, dlg).focus(); status(t, true); };
+    const v = (k) => (["proTag", "preis", "proPackung"].includes(k) ? rfZahl : String)($(`#f-${k}`, dlg).value.trim()), halt = (k, t) => { $(`#f-${k}`, dlg).focus(); status(t, true); };
     if (!v("start")) return halt("start", "Bitte den Starttag angeben.");
-    for (const [k, t] of [["proTag", "Zigaretten am Tag"], ["preis", "Preis je Packung"], ["proPackung", "Zigaretten je Packung"]]) if (!(zahl(v(k)) > 0)) return halt(k, `Bitte ausfüllen: ${t}`);
+    for (const [k, t] of [["proTag", "Zigaretten am Tag"], ["preis", "Preis je Packung"], ["proPackung", "Zigaretten je Packung"]]) if (!(zahl(v(k)) > 0)) return halt(k, `Bitte als Zahl angeben: ${t}`);
     const zeiten = rfZeiten(v("zeiten"));
     if (!zeiten || zeiten.length > 4) return halt("zeiten", zeiten ? "Höchstens 4 Uhrzeiten." : "Uhrzeiten bitte als 07:30, 12:45 eingeben.");
     const w = { start: v("start"), proTag: v("proTag"), preis: v("preis"), proPackung: v("proPackung"), wennDann: v("wennDann").split(/\r?\n/).map((s) => s.trim()).filter(Boolean), zeiten, freigabe: v("freigabe") };
-    const id = uid();
+    const id = "rf-" + ich.toLowerCase();   // fest je Person: zwei Geräte ohne Netz legen denselben Eintrag an, nicht zwei
     try {
       await speichern((d) => {
         d.rauchfrei = d.rauchfrei || [];
         const x = d.rauchfrei.find((y) => y.person === ich);
         if (x) Object.assign(x, w); else d.rauchfrei.push({ id, person: ich, ...w, ereignisse: [], angelegt: new Date().toISOString() });
       });
-      try { localStorage.removeItem("ka.cockpitTag"); } catch { /* der Kalender plant dann spätestens morgen neu */ }
+      if (!S.offline) await cockpitJetzt();   // sofort, damit der Kalender die neuen Zeiten schon vorfindet
       dlg.close(); status("Gesichert"); render();
     } catch (err) { fehler(err); }
   });

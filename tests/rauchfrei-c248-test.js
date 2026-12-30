@@ -86,18 +86,34 @@ const { chromium, devices } = require('playwright');
   });
   // 2b) Preis mit Punkt; ein altes, nie beendetes Verlangen zählt nicht weiter
   await lauf('Peter', basis([rec()]), async (p, k) => {
-    await p.click('[data-rf="einst"]'); await p.fill('#f-preis', '8.50'); await p.click('#rfform .primaer'); await p.waitForTimeout(900);
-    pr('Preis „8.50“ gilt als 8,50 € (120 × 8,50 / 20 = 51,00 €)', k.daten.rauchfrei[0].preis === '8,50' && (await text(p)).includes('51,00'), k.daten.rauchfrei[0].preis);
+    await p.click('[data-rf="einst"]'); await p.fill('#f-preis', 'acht'); await p.click('#rfform .primaer');
+    pr('Preis ohne Zahl: nichts gespeichert', await p.isVisible('#rfform') && k.daten.rauchfrei[0].preis === '6');
+    await p.fill('#f-preis', '8.50 €'); await p.click('#rfform .primaer'); await p.waitForTimeout(900);
+    pr('Preis „8.50 €“ gilt als 8,50 € (120 × 8,50 / 20 = 51,00 €)', k.daten.rauchfrei[0].preis === '8,50' && (await text(p)).includes('51,00'), k.daten.rauchfrei[0].preis);
     await p.evaluate(() => localStorage.setItem('fa.rfLauf', JSON.stringify({ id: 'alt', person: 'Peter', zeit: new Date(Date.now() - 5 * 3600e3).toISOString(), ausloeser: 'Auto', staerke: 3 })));
     await p.reload(); await p.waitForTimeout(1500);
     pr('Altes Verlangen: Knopf wieder „Verlangen“', (await p.innerText('[data-rf="verlangen"]')).trim() === 'Verlangen');
     await p.click('[data-rf="verlangen"]'); await p.waitForTimeout(300);
     pr('Altes Verlangen: Uhr beginnt neu', /^(10:00|09:5\d)$/.test(await p.innerText('#rf-uhr')), await p.innerText('#rf-uhr'));
   });
+  // 2c) Befunde der Gesamtprüfung: Übergabe sofort, feste Kennung, Meldung sichtbar, Verwerfen gesperrt, Anmeldung bleibt
+  await lauf('Peter', basis(), async (p, k) => {
+    await p.click('[data-rf="einst"]'); await p.fill('#f-start', tag(-10)); await p.fill('#f-proTag', '12'); await p.fill('#f-preis', '6'); await p.fill('#f-zeiten', '7:30');
+    await p.evaluate(() => localStorage.setItem('ka.cockpitTag', '"x"')); await p.click('#rfform .primaer'); await p.waitForTimeout(900);
+    pr('Übergabe sofort, dann plant der Kalender neu', k.cockpit?.erinnerungszeiten?.[0]?.zeiten?.[0] === '07:30' && await p.evaluate(() => localStorage.getItem('ka.cockpitTag')) === null, k.cockpit);
+    pr('Feste Kennung je Person', k.daten.rauchfrei[0].id === 'rf-peter', k.daten.rauchfrei[0].id);
+    const lage = await p.evaluate(() => { status('Probe'); const m = document.querySelector('#meldung').getBoundingClientRect(), l = document.querySelector('#rf-leiste .knopf.primaer').getBoundingClientRect(); return [m.bottom, l.top]; });
+    pr('Meldung über den Knöpfen', lage[0] <= lage[1] + 1, lage);
+    await p.click('[data-rf="verlangen"]');
+    const gesperrt = await p.evaluate(() => { document.querySelector('#rf-geraucht').click(); return document.querySelector('#rf-verwerfen').disabled; }); await p.waitForTimeout(900);
+    pr('Während des Speicherns kein Verwerfen', gesperrt && k.daten.rauchfrei[0].ereignisse.length === 1);
+    await p.click('[data-rf="verlangen"]'); await p.evaluate(() => { OD.jsonSchreiben = async () => { throw new NichtAngemeldet(); }; }); await p.click('#rfform .primaer'); await p.waitForTimeout(700);
+    pr('Anmeldung abgelaufen: Anmeldeknopf sichtbar, Verlangen gemerkt', await p.isVisible('#btn-login') && !(await p.isVisible('#rfform')) && await p.evaluate(() => !!JSON.parse(localStorage.getItem('fa.rfLauf'))));
+  });
   // 3) Andere Person: ohne Freigabe nichts, mit Freigabe nur der Zähler
   const auto = { ereignisse: [{ id: 'a', art: 'zigarette', zeit: um(-3), ausloeser: 'Stress', staerke: 8 }] };
   await lauf('Jana', basis([rec(auto)]), async (p) => { const t = await text(p); pr('Ohne Freigabe unsichtbar', !t.includes('Rauchfrei: Peter') && !t.includes('Tag 11'), t); }, '#gesundheit');
-  await lauf('Jana', basis([rec({ ...auto, freigabe: 'ja' })]), async (p) => { const t = await text(p); pr('Mit Freigabe nur Zähler', t.includes('Rauchfrei: Peter') && t.includes('Tag 11') && !t.includes('Stress') && !t.includes('Wenn A'), t); }, '#gesundheit');
+  await lauf('Jana', basis([rec({ ...auto, freigabe: 'ja' })]), async (p) => { const t = await text(p); pr('Mit Freigabe nur Zähler', t.includes('Rauchfrei: Peter') && t.includes('Tag 11') && !t.includes('Stress') && !t.includes('Wenn A') && !t.includes('Ausrutscher'), t); }, '#gesundheit');
   // 4) Kalender: eigene Zeiten neutral im Push-Plan, nur an die Person, bei Lesefehler letzter Stand
   { const ctx = await b.newContext({ locale: 'de-DE' }), p = await ctx.newPage(); await ctx.route('https://graph.microsoft.com/**', (r) => r.fulfill({ status: 404, body: '{}' }));
     await p.goto('http://localhost:8780/kalender/'); await p.waitForTimeout(800);
@@ -105,6 +121,10 @@ const { chromium, devices } = require('playwright');
       OD.jsonLesen = async () => ({ daten: { erinnerungszeiten: [{ person: 'Peter', zeiten: ['09:00'] }] } }); await eigeneZeitenLaden(); const da = LS.get('eigeneZeiten', []);
       OD.jsonLesen = async () => { throw new Error('Netz'); }; await eigeneZeitenLaden(); const nach = LS.get('eigeneZeiten', []); OD.jsonLesen = alt; return { l, da, nach }; });
     pr('14 Tage, nur Peter, neutraler Text', r.l.length === 14 && r.l.every((x) => x.an.join() === 'Peter' && !/rauch|zigar/i.test(JSON.stringify(x))), r.l[0]);
-    pr('Lesefehler: letzter Stand bleibt', r.da.length === 1 && r.nach.length === 1, r); await ctx.close(); }
+    pr('Lesefehler: letzter Stand bleibt', r.da.length === 1 && r.nach.length === 1, r);
+    const plan = await p.evaluate(async () => { let gesendet = []; LS.set('eigeneZeiten', []); planZuletzt = { text: '', zeit: 0 }; AUTH.token = async () => 'x';
+      OD.jsonLesen = async () => ({ daten: { erinnerungszeiten: [{ person: 'Peter', zeiten: ['09:00'] }] } }); RB_PUSH.konfiguriert = () => true; RB_PUSH.planen = async (t, x) => { gesendet = x; };
+      await erinnerungenPlanen({ eintraege: [] }); return gesendet.filter((x) => x.id.startsWith('zeit:')).length; });
+    pr('Gerät mit altem Stand löscht die eigenen Zeiten nicht aus dem Push-Plan', plan >= 13, plan); await ctx.close(); }
   await b.close(); console.log(ok ? 'RAUCHFREI: BESTANDEN' : 'RAUCHFREI: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();

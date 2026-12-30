@@ -493,12 +493,18 @@ addEventListener("hashchange", () => { offeneSeite = null; if (S.daten) render()
 
 /* ---------- Übergabe an die Startseite ---------- */
 const cockpitDaten = () => RB_TAGE_FAMILIE.uebersicht(S.daten);
+async function cockpitJetzt() {
+  clearTimeout(cockpitBald.t);
+  try {
+    const c = cockpitDaten(), zeiten = JSON.stringify(c.erinnerungszeiten || []);
+    await OD.ordnerSicher(CFG.cockpit.split("/").slice(0, -1).join("/")); await OD.dateiSchreiben(CFG.cockpit, JSON.stringify(c, null, 1), "application/json"); LS.set("cockpitTag", heute());
+    // C248: Push-Zeiten geändert: Der Kalender auf diesem Gerät plant beim nächsten Öffnen neu, auch nach dem Nachholen ohne Netz
+    if (LS.get("rfZeiten", "[]") !== zeiten) { localStorage.removeItem("ka.cockpitTag"); LS.set("rfZeiten", zeiten); }
+  } catch (e) { console.warn("Cockpit", e); }
+}
 function cockpitBald() {
   clearTimeout(cockpitBald.t);
-  cockpitBald.t = setTimeout(async () => {
-    try { await OD.ordnerSicher(CFG.cockpit.split("/").slice(0, -1).join("/")); await OD.dateiSchreiben(CFG.cockpit, JSON.stringify(cockpitDaten(), null, 1), "application/json"); LS.set("cockpitTag", heute()); }
-    catch (e) { console.warn("Cockpit", e); }
-  }, 3000);
+  cockpitBald.t = setTimeout(cockpitJetzt, 3000);
 }
 
 /* ---------- Meldungen, Start ---------- */
