@@ -8,9 +8,11 @@ const STRECKE = (function () {
     const s = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2;
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
-  const neu = (id, person, art, start) => ({ id, person, art, start, punkte: [], abschnitt: 0, meter: 0, km: [], luecken: 0, pausen: 0, pauseSeit: null, letzte: null });
+  const neu = (id, person, art, start) => ({ id, person, art, start, ab: start, punkte: [], abschnitt: 0, meter: 0, km: [], luecken: 0, pausen: 0, pauseSeit: null, letzte: null });
   // Laufzeit in Sekunden ohne Pausen
   const dauer = (l, jetzt = Date.now()) => Math.max(0, ((l.pauseSeit || jetzt) - l.start - l.pausen) / 1000);
+  // Zeit ohne brauchbaren Standort zählen, auch wenn man danach wieder am selben Ort steht
+  const luecke = (l, zeit) => { const s = zeit - (l.letzte || l.ab || l.start); if (s > LUECKE * 1000) l.luecken += Math.round(s / 1000); l.letzte = zeit; };
   // true = Punkt übernommen. Ungenaues, Zittern im Stand und Sprünge zählen nicht.
   function punkt(l, p, zeit) {
     if (l.pauseSeit || !(p.accuracy <= GENAU) || zeit < l.start) return false;
@@ -18,16 +20,15 @@ const STRECKE = (function () {
     const v = l.punkte.at(-1);
     if (v && v[4] === q[4]) {
       const dt = t - v[2], m = meter(v, q);
-      if (dt <= 0 || m < Math.max(SCHRITT, p.accuracy / 3)) { l.letzte = zeit; return false; }
+      if (dt <= 0 || m < Math.max(SCHRITT, p.accuracy / 3)) { luecke(l, zeit); return false; }
       if (m / dt > (TEMPO[l.art] || 9)) return false;
-      if (l.letzte && zeit - l.letzte > LUECKE * 1000) l.luecken += Math.round((zeit - l.letzte) / 1000);
       const vorher = l.meter; l.meter += m;
       for (let k = Math.floor(vorher / 1000) + 1; k * 1000 <= l.meter; k++) l.km.push(Math.round(v[2] + dt * (k * 1000 - vorher) / m));
     }
-    l.punkte.push(q); l.letzte = zeit; return true;
+    luecke(l, zeit); l.punkte.push(q); return true;
   }
-  const pause = (l, jetzt = Date.now()) => { if (!l.pauseSeit) l.pauseSeit = jetzt; };
-  const weiter = (l, jetzt = Date.now()) => { if (l.pauseSeit) { l.pausen += jetzt - l.pauseSeit; l.pauseSeit = null; l.abschnitt++; l.letzte = null; } };
+  const pause = (l, jetzt = Date.now()) => { if (!l.pauseSeit) { luecke(l, jetzt); l.pauseSeit = jetzt; } };
+  const weiter = (l, jetzt = Date.now()) => { if (l.pauseSeit) { l.pausen += jetzt - l.pauseSeit; l.pauseSeit = null; l.abschnitt++; l.letzte = null; l.ab = jetzt; } };
   // Anstieg mit 5 m Schwelle, sonst zählt das Rauschen der Höhe mit. null = keine Höhe vom Gerät
   function anstieg(punkte) {
     const h = punkte.map((p) => p[3]).filter((x) => x != null); if (h.length < 10) return null;

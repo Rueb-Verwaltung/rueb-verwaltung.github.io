@@ -7,7 +7,8 @@ window.SPEICHER = (function () {
   const fehler = (text, art) => Object.assign(new Error(text), { art });
   async function netz(adresse, opt = {}) {
     const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 30000);
-    try { return await fetch(adresse, { ...opt, signal: ab.signal }); } catch { throw fehler("Keine Verbindung.", "netz"); } finally { clearTimeout(uhr); }
+    // Die Zeitgrenze gilt bis zum letzten Byte, sonst blockiert eine hängende Antwort alles Weitere
+    try { const r = await fetch(adresse, { ...opt, signal: ab.signal }), inhalt = await r.arrayBuffer(); return new Response([204, 205, 304].includes(r.status) ? null : inhalt, { status: r.status, headers: r.headers }); } catch { throw fehler("Keine Verbindung.", "netz"); } finally { clearTimeout(uhr); }
   }
   let TOKEN = null;
   async function token() {
@@ -28,7 +29,7 @@ window.SPEICHER = (function () {
     if (res.status === 401) { TOKEN = null; throw fehler("Bitte zuerst auf der Startseite anmelden.", "anmelden"); }
     if (res.status === 412 || res.status === 409) throw fehler("Inzwischen geändert.", "konflikt");
     if (!res.ok) throw fehler(`OneDrive-Fehler (${res.status}). Es wurde nichts gespeichert.`);
-    return res.json();
+    return res.status === 204 ? {} : res.json();
   }
   async function ordnerSicher(p) {
     if (await ruf(`${url(p)}?$select=id`)) return;
@@ -88,5 +89,7 @@ window.SPEICHER = (function () {
     if (!res.ok) throw fehler(`Die Strecke konnte nicht geladen werden (${res.status}).`);
     return res.json();
   }
-  return { laden, aendern, streckeSchreiben, streckeLaden };
+  // Landet im Papierkorb des OneDrive; fehlt die Datei schon, ist es auch gut
+  async function streckeLoeschen(id) { await ORDNER.klaeren(await token()); if (ORDNER.stand().neu) await ruf(url(name(id)), { method: "DELETE" }); }
+  return { laden, aendern, streckeSchreiben, streckeLaden, streckeLoeschen };
 })();

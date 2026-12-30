@@ -11,9 +11,11 @@ const LAUFEN = (function () {
   /* ---------- Bildschirm an ---------- */
   async function wach() {
     if (!L || document.hidden || sperre) return;
-    try { sperre = await navigator.wakeLock.request("screen"); sperrFehler = false; sperre.addEventListener("release", () => { sperre = null; }); if (!L) schlaf(); } catch { sperre = null; sperrFehler = true; }
+    try { sperre = await navigator.wakeLock.request("screen"); sperrFehler = false; sperre.addEventListener("release", () => { sperre = null; if (L) setTimeout(wach, 500); }); if (!L) schlaf(); } catch { sperre = null; sperrFehler = true; }
     werte();
   }
+  // Alle 10 Sekunden nachsehen: Bildschirm noch wach, Standort wieder erlaubt?
+  setInterval(() => { if (!L || document.hidden) return; wach(); orten(); }, 10000);
   const schlaf = () => { sperre?.release?.().catch(() => {}); sperre = null; };
 
   /* ---------- Standort ---------- */
@@ -74,8 +76,8 @@ const LAUFEN = (function () {
     if (L || wache) { werte(); uhr = setInterval(werte, 1000); if (mitKarte()) karteBauen(L ? L.punkte : [], true); }
   }
   const nichtOrtenWennLeer = () => { if (gpsFehler && !wache) { const t = gpsFehler; gpsFehler = ""; setTimeout(() => melden(t, true)); } };
-  // Tempo der letzten rund 30 Sekunden
-  function aktuell() { const p = L.punkte, z = p.at(-1); if (!z || L.pauseSeit || STRECKE.dauer(L) - z[2] > 15) return "–"; let i = p.length - 1, m = 0; while (i > 0 && p[i - 1][4] === z[4] && z[2] - p[i - 1][2] <= 30) { m += STRECKE.meter(p[i - 1], p[i]); i--; } return STRECKE.tempo(z[2] - p[i][2], m); }
+  // Tempo der letzten rund 30 Sekunden, beim Gehen bis 90: Unter 50 m ist es zu ungenau
+  function aktuell() { const p = L.punkte, z = p.at(-1); if (!z || L.pauseSeit || STRECKE.dauer(L) - z[2] > 15) return "–"; let i = p.length - 1, m = 0; while (i > 0 && p[i - 1][4] === z[4] && (m < 60 || z[2] - p[i - 1][2] <= 30) && z[2] - p[i - 1][2] <= 90) { m += STRECKE.meter(p[i - 1], p[i]); i--; } return STRECKE.tempo(z[2] - p[i][2], m); }
   function werte() {
     const g = $("gps"); if (!g) return;
     const alt = gps && Date.now() - gps.zeit > 15000, gut = gps && !alt && gps.accuracy <= 30;
@@ -83,7 +85,7 @@ const LAUFEN = (function () {
     if ($("l-start")) $("l-start").disabled = !gps;
     if (!L) return; const s = STRECKE.dauer(L);
     $("w-km").textContent = STRECKE.kmText(L.meter); $("w-zeit").textContent = STRECKE.zeitText(s); $("w-tempo").textContent = STRECKE.tempo(s, L.meter); $("w-jetzt").textContent = aktuell();
-    const h = [L.pauseSeit ? "Pause. Die Strecke wird gerade nicht erfasst." : "", sperrFehler && !L.pauseSeit ? "Der Bildschirm kann ausgehen, weil das Handy es nicht erlaubt (oft der Energiesparmodus). Bitte Energiesparmodus ausschalten." : "", L.luecken ? `${STRECKE.zeitText(L.luecken)} min ohne GPS. Dort ist die Strecke eine gerade Linie.` : ""].filter(Boolean).map((t) => `<p class="warnung">${t}</p>`).join("");
+    const h = [L.pauseSeit ? "Pause. Die Strecke wird gerade nicht erfasst." : "", sperrFehler && !L.pauseSeit ? "Der Bildschirm kann ausgehen, weil das Handy es nicht erlaubt (oft der Energiesparmodus). Bitte Energiesparmodus ausschalten." : "", L.luecken ? `${STRECKE.zeitText(L.luecken)} min ohne GPS. Dort fehlt Strecke oder sie ist eine gerade Linie.` : ""].filter(Boolean).map((t) => `<p class="warnung">${t}</p>`).join("");
     if ($("hinweise").innerHTML !== h) $("hinweise").innerHTML = h;
     if (!$("tasche").hidden) { $("ta-km").textContent = STRECKE.kmText(L.meter); $("ta-zeit").textContent = STRECKE.zeitText(s) + (gpsFehler || alt ? " · kein GPS" : ""); }
   }
@@ -109,7 +111,8 @@ const LAUFEN = (function () {
   // Strecken ins OneDrive bringen; was nicht klappt, bleibt auf dem Gerät liegen
   async function nachreichen() {
     if (warteReicht) return; warteReicht = true;
-    try { for (const f of LS.get("fertig", [])) { await SPEICHER.streckeSchreiben(f.id, { format: "rueb-strecke", version: 1, id: f.id, felder: ["breite", "laenge", "sekunde", "hoehe", "abschnitt"], punkte: f.punkte }); const r = LS.get("fertig", []).filter((x) => x.id !== f.id); LS.set("fertig", r.length ? r : null); } } catch { clearTimeout(nachreichen.uhr); nachreichen.uhr = setTimeout(nachreichen, 60000); }
+    try { for (const [id, zeit] of Object.entries(LS.get("weg", {}))) { if (Date.now() - zeit < 9000) continue; if (!finde("laeufe", id)) { await SPEICHER.streckeLoeschen(id); const r = LS.get("fertig", []).filter((x) => x.id !== id); LS.set("fertig", r.length ? r : null); } const w = LS.get("weg", {}); delete w[id]; LS.set("weg", Object.keys(w).length ? w : null); }
+      for (const f of LS.get("fertig", []).filter((x) => finde("laeufe", x.id))) { await SPEICHER.streckeSchreiben(f.id, { format: "rueb-strecke", version: 1, id: f.id, felder: ["breite", "laenge", "sekunde", "hoehe", "abschnitt"], punkte: f.punkte }); const r = LS.get("fertig", []).filter((x) => x.id !== f.id); LS.set("fertig", r.length ? r : null); } } catch { clearTimeout(nachreichen.uhr); nachreichen.uhr = setTimeout(nachreichen, 60000); }
     warteReicht = false;
   }
   async function einzeln(ziel, l) {
@@ -117,11 +120,11 @@ const LAUFEN = (function () {
     ziel.innerHTML = `<div class="tagkopf"><h2>${STRECKE.kmText(l.meter)} km</h2><p>${ART[l.art] || "Lauf"} · ${tagText(l.datum)}, ${new Date(l.start).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr</p></div>
       ${mitKarte() ? '<div id="map" class="karte-map" aria-label="Karte mit Laufstrecke"></div>' : ""}<p class="hinweis" id="s-fehler" hidden></p>
       <div class="zahlen drei"><div><b class="num">${STRECKE.zeitText(l.dauer)}</b><span>Zeit</span></div><div><b class="num">${STRECKE.tempo(l.dauer, l.meter)}</b><span>Ø min/km</span></div><div><b class="num">${l.anstieg == null ? "–" : "ca. " + l.anstieg + " m"}</b><span>Anstieg</span></div></div>
-      ${l.luecken ? `<p class="warnung">${STRECKE.zeitText(l.luecken)} min ohne GPS. Dort ist die Strecke eine gerade Linie, die Kilometer sind eher zu wenig.</p>` : ""}
+      ${l.luecken ? `<p class="warnung">${STRECKE.zeitText(l.luecken)} min ohne GPS. Dort fehlt Strecke oder sie ist eine gerade Linie, die Kilometer sind eher zu wenig.</p>` : ""}
       ${km.length ? `<h3 class="gruppen-titel">Zeit je Kilometer</h3><div class="karte">${km.map((s, i) => `<div class="km-zeile"><span>km ${i + 1}</span><meter min="0" max="${max}" value="${s}"></meter><b class="num">${STRECKE.zeitText(s)}</b></div>`).join("")}</div>` : ""}
       <button type="button" class="knopf" id="k-schalter">${mitKarte() ? "Karte ausblenden" : "Karte einblenden"}</button><button type="button" class="knopf gefahr" id="l-weg">Lauf löschen</button>`;
     $("k-schalter").onclick = () => { LS.set("karte", !mitKarte()); window.zeichnen(); };
-    $("l-weg").onclick = () => { const alt = kopie(l); setzen("laeufe", l.id, null); offenId = null; window.zeichnen(); melden("Lauf gelöscht", false, () => setzen("laeufe", alt.id, alt)); };
+    $("l-weg").onclick = () => { const alt = kopie(l); setzen("laeufe", l.id, null); LS.set("weg", { ...LS.get("weg", {}), [l.id]: Date.now() }); setTimeout(nachreichen, 10000); offenId = null; window.zeichnen(); melden("Lauf und Strecke gelöscht", false, () => setzen("laeufe", alt.id, alt)); };
     aktion([["l-zu", "Alle Läufe", "", () => { offenId = null; window.zeichnen(); scrollTo(0, 0); }]]);
     if (!mitKarte()) return;
     try { const f = LS.get("fertig", []).find((x) => x.id === l.id) || einzeln.zuletzt?.id === l.id && einzeln.zuletzt || await SPEICHER.streckeLaden(l.id); einzeln.zuletzt = { id: l.id, punkte: f.punkte }; if (offenId === l.id && $("map")) karteBauen(f.punkte, false); }
