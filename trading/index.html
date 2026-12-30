@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://graph.microsoft.com https://login.microsoftonline.com https://*.sharepoint.com https://rueb-kurse.rueb-verwaltung.workers.dev; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trading</title>
+  <script src="/thema.js?v=1"></script>
+  <meta name="theme-color" content="#0b0b0b">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+  <header class="kopf">
+    <a class="logo-link" href="/" aria-label="Zum Hauptmenü" title="Zum Hauptmenü">←</a>
+    <h1>Trading</h1>
+    <span id="stand" class="stand"></span>
+  </header>
+  <main id="inhalt" tabindex="-1"><p class="leise">Laden …</p></main>
+  <div class="unten" id="unten" hidden></div>
+  <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
+  <dialog id="dlg" class="blatt" aria-labelledby="dlg-titel"></dialog>
+  <script src="/ordner.js?v=3"></script>
+  <script src="/laden.js?v=1"></script>
+  <script src="regel.js?v=1"></script>
+  <script src="speicher.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

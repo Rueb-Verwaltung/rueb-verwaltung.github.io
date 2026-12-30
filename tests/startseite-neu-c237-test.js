@@ -48,7 +48,7 @@ const { chromium } = require('playwright');
   pruef('Alle Bereiche: Handy zu, PC offen', !(await pe.isVisible('#bereiche-liste')) && await pc.isVisible('#bereiche-liste'));
   await pe.click('#bereiche summary'); await pe.waitForTimeout(200); await pe.start(); pruef('Gerät merkt sich „Alle Bereiche“', await pe.isVisible('#bereiche-liste'));
   const ziele = await pe.$$eval('#bereiche-liste a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })));
-  pruef('20 Bereiche, gut antippbar, keine doppelten Ziele', ziele.length === 20 && new Set(ziele.map((z) => z.u)).size === 20 && ziele.every((z) => z.h >= 44), ziele);
+  pruef('21 Bereiche, gut antippbar, keine doppelten Ziele', ziele.length === 21 && new Set(ziele.map((z) => z.u)).size === 21 && ziele.every((z) => z.h >= 44), ziele);
   pruef('Nichts breiter als das Display', (await Promise.all([j, pe, pc].map((x) => x.evaluate(() => document.documentElement.scrollWidth <= innerWidth)))).every(Boolean));
   for (const h of ['#ki', '#mehr']) { await pe.evaluate((x) => { location.hash = x; }, h); await pe.waitForTimeout(300); pruef(`${h}: Startseite ausgeblendet`, !(await pe.isVisible('.module')) && !(await pe.isVisible('#bereiche')) && !(await pe.isVisible('#tag'))); }
   liste = [e('spaet', 9, 'aufgabe', 'Jana')]; await pc.start(); pruef('Nichts fällig: ruhige Karte mit Ausblick', /Heute und morgen steht nichts an/.test(await pc.innerText('.h-leer')) && /weitere in den nächsten 14 Tagen/.test(await pc.innerText('.h-leer')), await pc.innerText('#tag'));
