@@ -150,7 +150,7 @@ function render() {
   const b = aktuellerBereich();
   $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === b ? "page" : "false"));
   $("#titel").textContent = BEREICHE.find(([x]) => x === b)[1];
-  $(".nav").hidden = false; $(".plus").hidden = false;
+  $(".nav").hidden = false; $(".plus").hidden = rfAktiv();   // C248: dort liegt „Verlangen“ in der Daumenzone
   const main = $("#inhalt");
   main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki, karten: viewKarten }[b])();
   kartenMerken();
@@ -277,12 +277,13 @@ function md(text) {
 }
 const G_ARTEN = [["Vorsorge", "Vorsorge / Check-up"], ["Impfung", "Impfung"], ["Befund", "Befund / Arztbrief"], ["Medikament", "Medikament / Ergänzung"], ["Arzt", "Arzt / Praxis"], ["Allergie", "Allergie / Unverträglichkeit"]];
 function viewGesundheit() {
+  if (rfAktiv()) return viewRauchfrei();
   const h = heute(), G = S.daten.gesundheit || [];
   const zeile = (x) => `<li><button class="zeile" data-gesundheit="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span>
     <span class="zeile-sub">${x.person ? `<span class="chip chip-person" style="--pf:${PERSON_VAR[x.person] || "var(--p-ohne)"}">${esc(x.person)}</span>` : ""}${x.datum ? `<span>${datumDe(x.datum)}</span>` : ""}${x.naechste ? `<span class="${x.naechste < h ? "neg" : x.naechste <= plusTage(h, 60) ? "bald" : ""}">nächste ${datumDe(x.naechste)}</span>` : ""}${x.dosis ? `<span>${esc(x.dosis)}</span>` : ""}${x.datei ? `<a class="foto-link" href="${esc(x.datei)}" data-foto target="_blank" rel="noopener">${ic("foto")}Dokument</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   const faellig = G.filter((x) => x.naechste && x.naechste <= plusTage(h, 60)).sort((a, b) => a.naechste.localeCompare(b.naechste));
   const gruppe = (art, titel) => { const l = G.filter((x) => x.art === art).sort((a, b) => (b.datum || "").localeCompare(a.datum || "")); return l.length ? `<div class="karte"><div class="karte-kopf"><h2>${titel}</h2><span class="neben">${l.length}</span></div><ul class="liste">${l.map(zeile).join("")}</ul></div>` : ""; };
-  return `${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
+  return `${rfLinks()}${faellig.length ? `<div class="karte"><div class="karte-kopf"><h2>Fällig in 60 Tagen</h2><span class="neben">${faellig.length}</span></div><ul class="liste">${faellig.map(zeile).join("")}</ul></div>` : ""}
     ${G.length ? G_ARTEN.map(([a, t]) => gruppe(a, t)).join("") : leerKarte("Noch nichts erfasst. Mit + anlegen: Vorsorge (mit nächstem Termin), Impfungen (mit Auffrischung), Medikamente, Befunde, Ärzte.")}
     <p class="fuss">Gesundheitsdaten liegen nur in eurem OneDrive. Fällige Vorsorge und Auffrischungen erscheinen auf „Heute“.</p>`;
 }
@@ -442,6 +443,7 @@ function neuWahl() {
 /* ---------- Ereignisse ---------- */
 const finde = (s, id) => S.daten[s].find((x) => x.id === id);
 function binde(main) {
+  rauchfreiBinden(main);
   listenBinden(main);
   $$("[data-vs-ok]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsOk, true)));
   $$("[data-vs-weg]", main).forEach((b) => b.addEventListener("click", () => vorschlagErledigen(b.dataset.vsWeg, false)));
@@ -508,7 +510,7 @@ function status(t, istFehler = false) {
 }
 function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLogin("Bitte erneut anmelden."); else status(e.message || String(e), true); }
 function zeigeLogin(text) {
-  $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true;
+  $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true; rfLeiste().hidden = true;
   $("#inhalt").innerHTML = `<div class="login"><img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
     <h2>Anmelden</h2><p>${esc(text || "Mit dem Microsoft-Konto anmelden. Listen, Routinen, Verträge und Hausdaten liegen in eurem OneDrive.")}</p>
     <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
