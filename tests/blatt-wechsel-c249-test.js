@@ -45,6 +45,27 @@ const WANN = ['gleich', 'imClose', 0, 2, 5, 40];   // Zeitpunkt: vor, im oder ms
       }, [ziele, neu, tot, wie]).catch((e) => ({ fehler: false, text: e.message.slice(0, 80) }));
       n++; if (!Object.values(r).every(Boolean)) { ok = false; console.log(`FEHL ${url || 'Startseite'}, ${name}, ${wie}`, JSON.stringify(r)); } await p.close();
     }
+    // Zwei Blätter übereinander, zugleich geschlossene Blätter, blockierte Seite
+    for (const fall of ['gestapelt', 'zugleich', 'blockiert']) for (const wie of ['hash', 'reiter']) {
+      const p = await c.newPage(); await p.goto('http://localhost:8780/' + url); await p.waitForFunction(() => window.RB_MELDUNG); await p.waitForTimeout(150);
+      const r = await p.evaluate(async ([fall, wie]) => {
+        const w = (ms) => new Promise((f) => setTimeout(f, ms)), blatt = () => { const d = document.createElement('dialog'); document.body.append(d); d.showModal(); return d; }, zu = (d) => { const f = new Promise((g) => d.addEventListener('close', g, { once: true })); d.close(); return f; };
+        const nav = document.createElement('div'); nav.className = 'reiter'; nav.innerHTML = '<a href="#ziel">x</a>'; document.body.append(nav);
+        const los = () => { if (wie === 'hash') location.hash = '#ziel'; else nav.firstChild.click(); };
+        location.hash = '#bereich'; await w(80); const x = {}, a = blatt(); await w(60);
+        if (fall === 'gestapelt') {
+          const b = blatt(); await w(60); await zu(b); await w(150); await zu(a); los(); await w(350);
+          x.ziel = location.hash === '#ziel'; history.back(); await w(250); x.zurueckInDenBereich = (location.hash === '#bereich') === (wie === 'hash');   // Reiter ersetzen den Eintrag
+        } else if (fall === 'zugleich') {
+          const b = blatt(); await w(60); b.close(); await zu(a); los(); await w(350); x.ziel = location.hash === '#ziel';
+          await w(1700); const d = blatt(); await w(60); await zu(d); const e = blatt(); await w(500); x.neuesBlattOffen = e.open; x.bleibt = location.hash === '#ziel';
+        } else {
+          await zu(a); los(); const e = blatt(); const bis = performance.now() + 2600; while (performance.now() < bis); await w(900); x.neuesBlattOffen = e.open; x.ziel = location.hash === '#ziel';
+        }
+        return x;
+      }, [fall, wie]).catch((e) => ({ fehler: false, text: e.message.slice(0, 80) }));
+      n++; if (!Object.values(r).every(Boolean)) { ok = false; console.log(`FEHL ${url || 'Startseite'}, ${fall}, ${wie}`, JSON.stringify(r)); } await p.close();
+    }
     // Startseite: Musik direkt nach dem Schließen geöffnet bleibt offen; ← schließt sie ohne den Hinweis „schon auf der Startseite“
     if (!url) for (const wie of ['adresse', 'knopf']) for (const wann of ['imClose', 0, 3, 10]) {
       const p = await c.newPage(); await p.goto('http://localhost:8780/'); await p.waitForFunction(() => window.RB_MELDUNG && window.RB_MUSIK); await p.waitForTimeout(150);

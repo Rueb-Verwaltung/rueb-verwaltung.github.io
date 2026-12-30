@@ -149,27 +149,38 @@
     var a = e.target.closest && e.target.closest(".nav a[href^='#'], .reiter a[href^='#']");
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    if (location.hash !== a.getAttribute("href")) location.replace(a.getAttribute("href"));
+    if (location.hash !== a.getAttribute("href")) ersetzen(a.getAttribute("href"));
   }, true);
 
   // Blätter (Dialoge): öffnen legt einen Eintrag an, Zurück schließt das Blatt
   // C249: Wechselt der Nutzer den Bereich, während der Schritt zurück noch läuft, hebt der Browser den Wechsel wieder auf.
   // Deshalb den Wechsel merken und danach wiederholen. Angekommen ist der Schritt, sobald der Eintrag einen Zustand trägt:
   // Einträge unter und von Blättern haben immer einen (rbUnter, rbBlatt), ein Bereichswechsel über die Adresse nie.
-  var zurueckLaeuft = false, wartend = [], ziel = null, laenge = 0, notUhr = 0, schieben = history.pushState;
+  var zurueckLaeuft = false, wartend = [], ziel = null, nochmal = 0, ersetzt = false, notUhr = 0, schieben = history.pushState;
   function eintragFuer(dlg) {
     if (zurueckLaeuft) { wartend.push(dlg); return; }
     history.replaceState(Object.assign({}, history.state, { rbUnter: true }), "");
     schieben.call(history, { rbBlatt: true }, "");
   }
   function zurueckGehen() {
-    zurueckLaeuft = true; ziel = null; laenge = history.length;
-    notUhr = setTimeout(zurueckFertig, 2000);   // falls ein Browser den Schritt zurück wegen des Wechsels verwirft
-    history.back();
+    if (zurueckLaeuft) { nochmal++; return; }   // mehrere Blätter zugleich geschlossen: Schritt für Schritt
+    zurueckLaeuft = true; ziel = null; history.back();
   }
-  function zielMerken(zustand, neu) { ziel = { hash: location.hash, zustand: zustand, neu: neu || history.length > laenge }; }
+  function angekommen() {
+    if (nochmal && history.state.rbBlatt) { nochmal--; history.back(); } else zurueckFertig();
+  }
+  function zielMerken(zustand, neu) {
+    if (ziel && ziel.hash === location.hash) return;   // derselbe Wechsel, noch einmal gemeldet
+    ziel = { hash: location.hash, zustand: zustand, neu: neu || !!(ziel && ziel.neu) };
+    // Falls ein Browser den Schritt zurück wegen des Wechsels verwirft. Zweimal warten: War die Seite nur blockiert, kommt er dazwischen an.
+    clearTimeout(notUhr); notUhr = setTimeout(function () { notUhr = setTimeout(zurueckFertig, 500); }, 1500);
+  }
+  function ersetzen(adresse) {
+    ersetzt = true; location.replace(adresse); ersetzt = false;
+    if (zurueckLaeuft) zielMerken(null, false);
+  }
   function zurueckFertig() {
-    var z = ziel, s = history.state; zurueckLaeuft = false; ziel = null; clearTimeout(notUhr);
+    var z = ziel, s = history.state; zurueckLaeuft = false; ziel = null; nochmal = 0; clearTimeout(notUhr);
     if (z && location.hash !== z.hash) {   // zeichnen lässt es das hashchange, das der Browser gleich danach meldet
       var adresse = z.hash || location.pathname + location.search;
       if (z.neu && !(s && s.rbBlatt && !s.rbUnter)) schieben.call(history, z.zustand, "", adresse);
@@ -177,7 +188,7 @@
     }
     wartend.splice(0).forEach(function (d) { if (d.open) eintragFuer(d); });
   }
-  addEventListener("hashchange", function () { if (zurueckLaeuft && !history.state) zielMerken(null, ziel && ziel.neu); });
+  addEventListener("hashchange", function () { if (zurueckLaeuft && !history.state) zielMerken(null, true); });
   // Ordneransichten (medien.js) wechseln ohne Ereignis
   history.pushState = function (zustand) { schieben.apply(history, arguments); if (zurueckLaeuft) zielMerken(zustand, true); };
   if (window.HTMLDialogElement) {
@@ -192,13 +203,13 @@
         dlg.removeEventListener("close", zu);
         var i = wartend.indexOf(dlg);
         if (i >= 0) { wartend.splice(i, 1); return; }
-        if (!dlg.rbPerZurueck && history.state && history.state.rbBlatt) zurueckGehen();
+        if (!dlg.rbPerZurueck && (zurueckLaeuft || (history.state && history.state.rbBlatt))) zurueckGehen();
         dlg.rbPerZurueck = false;
       });
     };
   }
   addEventListener("popstate", function (e) {
-    if (zurueckLaeuft) { if (history.state) zurueckFertig(); else zielMerken(null, ziel && ziel.neu); return; }   // auch ein Bereichswechsel meldet popstate
+    if (zurueckLaeuft) { if (history.state) angekommen(); else zielMerken(null, !ersetzt); return; }   // auch ein Bereichswechsel meldet popstate
     var offen = document.querySelectorAll("dialog[open]");
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
@@ -427,7 +438,7 @@
       e.preventDefault();
       var s = document.getElementById("suche");
       if (s && s.value) { s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); }
-      if (location.hash && location.hash !== "#heute") location.replace("#heute");
+      if (location.hash && location.hash !== "#heute") ersetzen("#heute");
       scrollTo(0, 0);
     });
   })();
