@@ -59,6 +59,8 @@ async function lauf(b, m, artName) {
     // Alter Merker, aber inzwischen gesichert (z. B. im zweiten Fenster): kein falscher Hinweis
     await p.evaluate((n) => TAGESSICHERUNG.fehlt(n, 'Test'), m.name); if (m.k !== 'rc') await p.evaluate(() => { OD._gesichert = {}; }); art = 'vorhanden';
     await p.evaluate(m.tun, 7); await p.waitForTimeout(500); x.keinFalscher = !(await hinweis());
+    // Gleiches Fenster: ein gleichzeitiges Speichern hat schon gesichert, das andere scheiterte
+    await p.evaluate((n) => TAGESSICHERUNG.fehlt(n, 'Test'), m.name); await p.evaluate(m.tun, 8); await p.waitForTimeout(500); x.keinFalscherParallel = !(await hinweis());
   }
   // Gibt es die Sicherung des Tages schon, wird sie nicht bei jedem Speichern erneut hochgeladen
   if (artName === 'vorhanden') { await p.evaluate(m.tun, 2); await p.waitForTimeout(300); x.nurEinVersuch = sich === 1 && haupt === 2; }
