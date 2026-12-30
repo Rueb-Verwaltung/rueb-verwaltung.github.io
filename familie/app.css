@@ -654,3 +654,29 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-deco
 .kachel-haupt:disabled { opacity: .5; }
 .kachel-mehr { position: absolute; top: 0; right: 0; width: 44px; height: 40px; padding: 0; border: 0; background: none; color: inherit; font-size: 20px; line-height: 1; }
 .kachel button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---------- Rauchfrei-Begleiter (C248) ---------- */
+.rf-gross { margin: 6px 0 4px; text-align: center; font-size: 40px; font-weight: 600; line-height: 1.1; }
+.rf-mitte { text-align: center; }
+.rf-schmal { width: auto; margin: 0; }
+.rf-raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.rf-feld { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: var(--r-klein); background: var(--flaeche-2); text-align: center; }
+.rf-feld b { font-size: 20px; font-weight: 600; }
+.rf-feld span { font-size: 13px; color: var(--text-2); }
+.rf-saetze { margin: 0; padding: 0 0 0 20px; }
+.rf-saetze li { margin: 6px 0; font-size: 16px; }
+.unten > .rf-leiste { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); display: flex; gap: 10px; max-width: 720px; margin: 0 auto; padding: 0 16px; pointer-events: none; }
+.unten > .rf-leiste[hidden] { display: none; }
+.unten.mit-rf .meldung { bottom: calc(100% + 82px); }
+.rf-leiste .knopf { pointer-events: auto; min-height: 60px; margin: 0; font-size: 16px; box-shadow: var(--schatten); }
+.rf-leiste .knopf:not(.primaer) { flex: 0 0 36%; }
+.rf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rf-chips button, .rf-staerke button { min-height: 44px; border: 1px solid var(--linie); border-radius: var(--r-klein); background: var(--flaeche-2); color: var(--text); font-size: 15px; font-weight: 500; }
+.rf-chips button { padding: 0 14px; }
+.rf-staerke { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.rf-staerke button { padding: 0; }
+.rf-chips button[aria-pressed="true"], .rf-staerke button[aria-pressed="true"] { background: var(--akzent); color: var(--auf-akzent); border-color: transparent; }
+.rf-atem { display: flex; flex-direction: column; align-items: center; padding: 14px 0 4px; }
+.rf-kreis { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-an); border: 1px solid var(--linie); font-size: 16px; font-weight: 600; margin: 14px 0; transform: scale(.85); transition: transform 6s ease-in-out; }
+.rf-kreis.ein { transform: scale(1.12); transition-duration: 4s; }
+@media (prefers-reduced-motion: reduce) { .rf-kreis, .rf-kreis.ein { transform: none; transition: none; } }

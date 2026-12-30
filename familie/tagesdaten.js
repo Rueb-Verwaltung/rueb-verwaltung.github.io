@@ -42,7 +42,10 @@ function uebersicht(d) {
   const saldo = {};
   for (const x of d.darlehen || []) { const k = `${x.richtung === "verliehen" ? "verliehen" : "geliehen"}|${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
   const darlehen = Object.entries(saldo).filter(([, b]) => Math.abs(b) >= 0.005).map(([k, betrag]) => { const [richtung, person] = k.split("|"); return { richtung, person, saldo: Math.round(betrag * 100) / 100 }; });
+  // C248: selbst gewählte Uhrzeiten für eine neutrale Push-Mitteilung; der Kalender nimmt sie in seinen Plan auf. Ohne Anlass, nur Person und Zeit.
+  const zeiten = (d.rauchfrei || []).filter((r) => r.person && Array.isArray(r.zeiten) && r.zeiten.length).map((r) => ({ person: r.person, zeiten: r.zeiten }));
   return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e,
+    ...(zeiten.length ? { erinnerungszeiten: zeiten } : {}),
     ...(darlehen.length ? { kennzahlen: { darlehen } } : {}) };
 }
 // Für Leser außerhalb von Familie: null = nicht brauchbar, dann gilt familie.json
