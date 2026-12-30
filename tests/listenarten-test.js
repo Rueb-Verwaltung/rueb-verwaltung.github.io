@@ -16,6 +16,7 @@ const { chromium, devices } = require('playwright');
     if (q.method() === 'OPTIONS') return r.fulfill({ headers: cors });
     if (q.method() === 'PUT') { if (/familie-daten\.json:\/content/.test(u)) fam = JSON.parse(q.postData()); return r.fulfill({ headers: cors, json: { id: 'x', eTag: 'e' + ++etag } }); }
     if (/familie-daten\.json/.test(u)) return r.fulfill({ headers: cors, json: { id: 'x', eTag: 'e' + etag, '@microsoft.graph.downloadUrl': 'https://daten.test/f' } });
+    if (/\/Sicherung(\?|$)/.test(u)) return r.fulfill({ headers: cors, json: { id: 'si', folder: {} } });   // Ordner der Tagessicherung (C245)
     return r.fulfill({ status: 404, headers: cors, json: {} });
   });
   await ctx.addInitScript(() => { localStorage.setItem('fa.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.person', '"Peter"'); });

@@ -20,6 +20,7 @@ const AUS = process.env.BILDER;
       if (m !== 'GET') { puts.push({ u, body: r.request().postData() }); return json({ id: 'f', eTag: 'x' }); }
       const d = Object.keys(daten).find((k) => u.includes(k + '?')); if (d) return json({ id: d, eTag: 'e1', '@microsoft.graph.downloadUrl': 'https://dl.test/' + d });
       if (u.includes('/children') || u.includes('search(')) return json({ value: [] });
+      if (/\/Sicherung(\?|$)/.test(u)) return json({ id: 'si', folder: {} });   // Ordner der Tagessicherung (C245)
       return json({}, 404);
     });
     await ctx.route('https://dl.test/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(daten[r.request().url().split('/').pop()]) }));
