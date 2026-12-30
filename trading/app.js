@@ -3,7 +3,7 @@
 (function () {
   const KURSE = "https://rueb-kurse.rueb-verwaltung.workers.dev/ndx";
   const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const euro = (x) => x.toLocaleString("de-DE", { style: "currency", currency: "EUR" }), pkt = (x) => Math.round(x).toLocaleString("de-DE"), tagText = (d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const euro = (x) => Number(x).toLocaleString("de-DE", { style: "currency", currency: "EUR" }), pkt = (x) => Math.round(x).toLocaleString("de-DE"), tagText = (d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
   const heute = () => new Date().toLocaleDateString("sv"), zahl = (id) => { const s = $(id).value.trim().replace(/\s/g, ""); return s === "" ? NaN : Number(s.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "").replace(",", ".") : s); };
   let D = null, L = null, kursFehler = "", arbeitet = false, lauf = 0, zuletzt = 0;
   function melden(t, f) { const m = $("meldung"); m.textContent = t; m.className = "meldung an" + (f ? " fehler" : ""); clearTimeout(melden.uhr); melden.uhr = setTimeout(() => { m.className = "meldung"; }, f ? 7000 : 2500); }
@@ -23,7 +23,7 @@
     $("stand").textContent = D.echt ? "Echtes Geld" : "Probe";
     $("inhalt").innerHTML = `
     <section class="signal ${a.was}" aria-live="polite"><h2>${a.titel}</h2><p>${esc(a.grund)}</p>
-      ${a.was === "kaufen" ? `<p class="gross">Einsatz ${euro(k.einsatz)}</p><p>Knock-out Call auf den Nasdaq 100, Hebel etwa ${D.hebel}. Kauf nach 16 Uhr, nur einmal.</p>${k.einsatz < 40 ? `<p>Achtung: ${euro(2 * REGEL.GEBUEHR)} Gebühren sind bei diesem Einsatz ${Math.round(200 * REGEL.GEBUEHR / Math.max(1, k.einsatz))} %.</p>` : ""}` : ""}
+      ${a.was === "kaufen" ? `<p class="gross">Einsatz ${euro(k.einsatz)}</p><p>Knock-out Call auf den Nasdaq 100, Hebel etwa ${esc(D.hebel)}. Kauf nach 16 Uhr, nur einmal.</p>${k.einsatz < 40 ? `<p>Achtung: ${euro(2 * REGEL.GEBUEHR)} Gebühren sind bei diesem Einsatz ${Math.round(200 * REGEL.GEBUEHR / Math.max(1, k.einsatz))} %.</p>` : ""}` : ""}
       ${kursFehler ? `<p>${esc(kursFehler)}</p>` : alt() ? `<p>Letzter Schlusskurs: ${tagText(L.tag)}. Neuere fehlen.</p>` : `<p class="hinweis">Schluss ${tagText(L.tag)}: ${pkt(L.schluss)}. ${o ? `Verkaufen, wenn der nächste Schluss unter ${pkt(L.verkaufUnter)} liegt.` : a.was === "kaufen" ? "" : L.kaufAb ? `Kaufsignal, wenn der nächste Schluss über ${pkt(L.kaufAb)} liegt.` : "Am nächsten Handelstag ist kein Kaufsignal möglich."}</p>`}
     </section>
     ${o ? `<div class="karte offen"><p><b>Offener Trade</b> seit ${tagText(o.auf)}, Einsatz ${euro(o.einsatz)}, Hebel ${esc(o.hebel)}</p></div>` : ""}
