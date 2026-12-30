@@ -29,7 +29,7 @@ const H = require('./musik-hilfe.js'), lied = H.ton(60);
     await start('T1'); pruef('Android: lautlose Spur läuft neben der Musik', await bis(() => !__stille.paused));
     await bis(() => RB_MUSIK.stand().vorgeladen.length === 3);
     await p.evaluate(() => { __lage.length = 0; window.__luecke = 0; window.__stille.addEventListener('pause', () => __luecke++); __ton.currentTime = __ton.duration - 0.8; });
-    pruef('Android: vorgeladener Titel folgt', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && __ton.src.startsWith('blob:')));
+    pruef('Android: vorgeladener Titel folgt', await bis(() => RB_MUSIK.stand().i === 1 && RB_MUSIK.laeuft() && __ton.src.startsWith('blob:') && __ton.currentTime > 0.3));
     await p.evaluate(() => { __ton.currentTime = __ton.duration - 0.8; }); await bis(() => RB_MUSIK.stand().i === 2 && RB_MUSIK.laeuft() && __ton.currentTime > 0.3);
     const s = await lage(); pruef('Android: zwei Titelwechsel ohne Lücke', s.i === 2 && !s.lage.includes('paused') && await p.evaluate(() => __luecke === 0 && !__stille.paused), s);
     await p.evaluate(() => { __stille.pause(); __ton.pause(); }); await p.waitForTimeout(300); pruef('Android: Anruf hält beides an', !(await lage()).laeuft && await still(p));
