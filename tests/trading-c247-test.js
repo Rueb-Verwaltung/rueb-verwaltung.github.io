@@ -97,8 +97,13 @@ pr('Alte Kurse: nie ein Kaufsignal', R.anweisung(D(), kauf, true).was === 'keine
   od.datei = JSON.stringify({ version: 1, ...R.STANDARD, echt: false, trades: [] }); od.etag++; await auf(); await p.click('#einst'); od.datei = JSON.stringify({ version: 1, ...R.STANDARD, echt: true, entnahme: 40, trades: [] }); od.etag++;
   await p.fill('#f-hebel', '50'); await p.click('#dlg [type=submit]'); await weg(); s = JSON.parse(od.datei); pr('Nur geänderte Einstellungen werden geschrieben', s.hebel === 50 && s.echt === true && s.entnahme === 40, s);
   // Seite bleibt sichtbar offen: neue Kurse kommen von selbst
-  start0(); od.kurse = reihe(97); const q = await ctx.newPage(); await q.clock.install(); await q.goto('http://localhost:8780/trading/'); await q.waitForSelector('.signal'); const erst = await q.innerText('.signal h2'); od.kurse = reihe(91); await q.clock.runFor(12 * 60000); await q.waitForTimeout(800);
-  pr('Offene Seite lädt nach 10 Minuten neu', erst === 'Kaufen' && (await q.innerText('.signal h2')) === 'Nicht kaufen', erst); await q.close();
+  start0(); od.kurse = reihe(97); const q = await ctx.newPage(); await q.clock.install(); await q.goto('http://localhost:8780/trading/'); await q.waitForSelector('.signal'); const erst = await q.innerText('.signal h2'); od.kurse = reihe(91); 
+  // Nur bis zum Abruf vorspulen (C251): Darüber hinaus liefe auch dessen 20-Sekunden-Grenze im Zeitraffer ab und die App bräche zu Recht ab
+  let abruf = false; q.on('request', (r) => { if (r.url().endsWith('/ndx')) abruf = true; });
+  await q.clock.runFor(9 * 60000); await new Promise((r) => setTimeout(r, 300)); const zuFrueh = abruf;
+  for (let i = 0; i < 40 && !abruf; i++) { await q.clock.runFor(5000); await new Promise((r) => setTimeout(r, 50)); }
+  const neu = await q.waitForFunction(() => document.querySelector('.signal h2')?.innerText === 'Nicht kaufen', null, { timeout: 15000 }).then(() => true, () => false);
+  pr('Offene Seite lädt nach 10 Minuten neu', erst === 'Kaufen' && !zuFrueh && neu, [erst, zuFrueh, abruf, neu]); await q.close();
   pr('Nichts läuft seitlich über', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); pr('Keine Skriptfehler', !errs.length, errs);
   await b.close(); console.log(ok ? 'ALLES OK' : 'FEHLER'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
