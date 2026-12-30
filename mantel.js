@@ -7,7 +7,7 @@
      RB_MANTEL.heim(hash)            Rahmen schließen · .offen() · .fenster() = Fenster des Moduls */
 (function () {
   "use strict";
-  var MODULE = /^\/(kalender|scan-eingang|realcash|familie)\//, huelle = null, rahmen = null, still = [], vv = window.visualViewport;
+  var MODULE = /^\/(kalender|scan-eingang|realcash|familie|gesundheit)\//, huelle = null, rahmen = null, still = [], vv = window.visualViewport;
   function musikDa() { return !!(window.RB_MUSIK && window.RB_MUSIK.stand().i >= 0); }
   function fenster() { try { return rahmen && rahmen.contentWindow.location.href ? rahmen.contentWindow : null; } catch (e) { return null; } }
   function stil() {
@@ -24,7 +24,7 @@
     if (u.origin !== location.origin || !MODULE.test(u.pathname) || !(huelle || musikDa())) return false;
     if (huelle) { rahmen.contentWindow.location.href = u.href; if (fertig) rahmen.addEventListener("load", fertig, { once: true }); return true; }
     stil(); huelle = document.createElement("div"); huelle.className = "rb-mantel";
-    rahmen = document.createElement("iframe"); rahmen.title = "Modul"; rahmen.allow = "camera; microphone; clipboard-read; clipboard-write; fullscreen; web-share; autoplay";
+    rahmen = document.createElement("iframe"); rahmen.title = "Modul"; rahmen.allow = "camera; microphone; clipboard-read; clipboard-write; fullscreen; geolocation; screen-wake-lock; web-share; autoplay";
     var fuss = document.createElement("div"); fuss.setAttribute("data-mu-leiste", "");
     rahmen.addEventListener("load", geladen); if (fertig) rahmen.addEventListener("load", fertig, { once: true });
     rahmen.src = u.href; huelle.appendChild(rahmen); huelle.appendChild(fuss);

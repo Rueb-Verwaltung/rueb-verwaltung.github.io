@@ -55,9 +55,9 @@
     .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
     /* C237: Die ersten vier Module groß mit Stand, die übrigen klein in einer Reihe. Wer per Festhalten umsortiert (C180), bestimmt damit auch, was groß ist. */
-    .module { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-    .module > a.modul { grid-column: span 3; }
-    .module > a.modul:nth-child(n+5) { grid-column: span 2; }
+    .module { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 8px; }
+    .module > a.modul { grid-column: span 6; }
+    .module > a.modul:nth-child(n+5) { grid-column: span 3; }
     a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
       color: inherit; text-decoration: none; }
@@ -75,12 +75,13 @@
     .module .zweck, .module .stand { display: block; font-size: 14px; line-height: 1.3; color: var(--text-2); }
     .module .stand { color: var(--text); font-weight: 600; }
     .module .stand:empty, .module .stand:not(:empty) + .zweck { display: none; }
-    .module > a.modul:nth-child(n+5) { min-height: 92px; padding: 10px; align-items: center; justify-content: flex-start; text-align: center; }
+    .module > a.modul:nth-child(n+5) { min-height: 92px; padding: 10px 2px; align-items: center; justify-content: flex-start; text-align: center; }
     .module > a.modul:nth-child(n+5) .symbol { width: 32px; height: 32px; border-radius: 10px; }
     .module > a.modul:nth-child(n+5) .symbol svg { width: 20px; height: 20px; }
-    .module > a.modul:nth-child(n+5) .name { font-size: 15px; }
+    .module > a.modul:nth-child(n+5) .name { font-size: 14px; }
     .module > a.modul:nth-child(n+5) .stand { font-size: 13px; }
-    @media (max-width: 350px) { .module > a.modul:nth-child(n+5) { padding: 10px 4px; } .module > a.modul:nth-child(n+5) .name { font-size: 14px; } }
+    @media (max-width: 380px) { .module > a.modul:nth-child(n+5) .name { font-size: 13px; } }
+    @media (max-width: 350px) { .module { column-gap: 6px; } .module > a.modul:nth-child(n+5) { padding: 10px 0; } .module > a.modul:nth-child(n+5) .name { font-size: 12px; } }
     .module > a.modul:nth-child(n+5) .zweck { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .module .pfeil { display: none; }
     .name { display: block; font-size: 17px; font-weight: 600; }
@@ -191,7 +192,8 @@
       body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) main { max-width: 1000px; }
       body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) .unten > * { max-width: 1000px; }
       .module { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-      .module > a.modul:nth-child(n+5) { grid-column: span 4; flex-direction: row; min-height: 64px; padding: 10px 14px; text-align: left; }
+      .module > a.modul { grid-column: span 3; }
+      .module > a.modul:nth-child(n+5) { grid-column: span 3; flex-direction: row; min-height: 64px; padding: 10px 14px; text-align: left; }
       .module > a.modul:nth-child(n+5) .text { flex: 1; width: auto; }
       #bereiche-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
     }
@@ -344,6 +346,11 @@
         <span class="text"><span class="name">Familie</span><span class="zweck">Listen, Karten, Haus</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
+      <a class="modul" href="gesundheit/">
+        <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10zM7.500 12h2.500l1.500-2.500 1.500 4 1-1.500h2.500"/></svg></span>
+        <span class="text"><span class="name">Gesundheit</span><span class="zweck">Sport, Vorsorge</span></span>
+        <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
       <a class="modul" href="#chat">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H11l-4.500 3.500v-3.500H4zM8 9.500h8M8 12.500h5"/></svg></span>
         <span class="text"><span class="name">Chat</span><span class="stand" id="chat-info"></span><span class="zweck">Nachrichten</span></span>
@@ -423,10 +430,10 @@
   <script src="musik-bestand.js?v=8"></script>
   <script src="musik-werkstatt.js?v=8"></script>
   <script src="musik.js?v=11"></script>
-  <script src="mantel.js?v=2"></script>
+  <script src="mantel.js?v=3"></script>
   <script src="kalender/tagesdaten.js?v=1"></script>
   <script src="familie/tagesdaten.js?v=2"></script>
-  <script src="cockpit.js?v=55"></script>
+  <script src="cockpit.js?v=56"></script>
   <script src="familie/nachholen.js?v=3"></script>
   <script src="chat.js?v=8"></script>
   <script src="gemeinsam.js?v=22" defer></script>

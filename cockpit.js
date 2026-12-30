@@ -494,7 +494,7 @@ const ZIELE = [
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["trading", "Trading", "trading/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
-  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Gesundheit", "familie/#gesundheit"],
+  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "familie/#gesundheit"], ["kraft", "Krafttraining", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "familie/#gesundheit/rauchfrei"],
   ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
 // Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
@@ -508,7 +508,7 @@ function favoritenRender() {
 }
 // „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
 const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "trading"]],
-  ["Familie", ["listen", "karten", "routinen", "haus", "darlehen", "gesundheit", "wiki"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
+  ["Familie", ["listen", "karten", "routinen", "haus", "darlehen", "wiki"]], ["Gesundheit", ["kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
 function bereicheRender() {
   const box = $("#bereiche"), link = (z) => { const [t, u] = Array.isArray(z) ? z : ZIELE.find(([k]) => k === z).slice(1); return `<a href="${esc(u)}">${esc(t)}</a>`; };
   box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<div class="b-zeile"><b>${esc(n)}</b><div class="b-ziele">${l.map(link).join("")}</div></div>`).join("")}</div>`;
@@ -928,7 +928,7 @@ function render(module) {
    Ohne Pflege von Hand: Version = Summe aller ?v= auf der Startseite und den Modulseiten (steigt mit jeder Änderung,
    LIVEBETRIEB.md Regel 4), Stand = jüngste Veröffentlichung davon. Die Startseite zählt so, wie sie gerade läuft.
    Ohne Netz bleibt der zuletzt ermittelte Wert stehen. */
-const APP_SEITEN = ["kalender/", "scan-eingang/", "realcash/", "familie/", "passwoerter/", "trading/"];
+const APP_SEITEN = ["kalender/", "scan-eingang/", "realcash/", "familie/", "passwoerter/", "trading/", "gesundheit/"];
 const versionSumme = (doc) => [...doc.querySelectorAll("script[src], link[rel=stylesheet][href]")]
   .reduce((n, e) => n + Number((e.getAttribute("src") || e.getAttribute("href")).match(/[?&]v=(\d+)/)?.[1] || 0), 0);
 function appStandZeigen() {
