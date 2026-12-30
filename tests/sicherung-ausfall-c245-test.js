@@ -1,4 +1,4 @@
-// C245: Schlägt die Tagessicherung fehl, wird trotzdem gespeichert und der Ausfall gemeldet (Real Cash, Kalender, Familie).
+// C245/C246: Schlägt die Tagessicherung fehl, wird trotzdem gespeichert und der Ausfall gemeldet (Real Cash, Kalender, Familie, Büro).
 // Start: Testserver auf 8780 (siehe datenerhalt-test.js), dann: node tests/sicherung-ausfall-c245-test.js. Daten erfunden.
 const { chromium } = require('playwright');
 const tag = new Date().toLocaleDateString('sv');
@@ -9,6 +9,7 @@ const MODULE = [
   { name: 'Real Cash', url: 'realcash/#heute', datei: 'realcash-daten.json', k: 'rc', daten: RC, tun: (n) => aendern((d) => { d.posten[0].betrag = 800 + n; }) },
   { name: 'Kalender', url: 'kalender/#aufgaben', datei: 'kalender-daten.json', k: 'ka', daten: KAL, tun: (n) => speichern((d) => { d.aufgaben[0].titel = 'Nr ' + n; }).then(() => status('Gespeichert')) },
   { name: 'Familie', url: 'familie/#listen', datei: 'familie-daten.json', k: 'fa', daten: FAM, tun: (n) => speichern((d) => { d.listen[0].name = 'Nr ' + n; }).then(() => status('Gespeichert')) },
+  { name: 'Büro', url: 'scan-eingang/', datei: 'status.json', k: 'se', daten: { version: 1, testmodus: true, todos: {}, protokoll: [] }, tun: (n) => statusAendern((d) => { d.probe = n; }).then(() => status('Gespeichert')) },
 ];
 // art: was OneDrive auf die Tagessicherung antwortet
 const ARTEN = {
@@ -33,6 +34,7 @@ async function lauf(b, m, artName) {
     if (u.endsWith('/items/d/contentStream')) return json(akt);
     if (u.includes(m.datei + '?')) return json({ id: 'd', eTag: 'e' + etag, '@microsoft.graph.downloadUrl': 'https://dl.test/d' });
     if (u.includes('/children') || u.includes('search(')) return json({ value: [] });
+    if (m.k === 'se' && !/\/Sicherung(\?|$)/.test(u)) return u.includes('/mailFolders') ? json({ value: [] }) : json({}, 404);   // Büro: weitere Dateien gibt es nicht
     return u.includes('/items/') ? json({}, 404) : m.k === 'rc' ? json({}, 404) : json({ id: 'x', folder: {} });
   });
   await ctx.addInitScript((k) => { const t = JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 }); for (const x of [k, 'rb']) localStorage.setItem(x + '.token', t); localStorage.setItem('rb.person', '"Peter"'); localStorage.setItem(k + '.ich', '"Peter"'); localStorage.setItem('ka.export', '"0"'); }, m.k);
@@ -46,7 +48,7 @@ async function lauf(b, m, artName) {
     x.bleibt = await hinweis(); x.erneutVersucht = sich === 2;
     // Startseite (anderes Fenster, gleicher Gerätespeicher) zeigt ihn auch; Bestätigen dort schließt ihn hier
     const s = await ctx.newPage(); s.on('pageerror', (e) => errs.push(e.message)); await s.goto('http://localhost:8780/'); await s.waitForTimeout(1200);
-    x.start = await hinweis(s); await s.click('#rb-sicherung button'); await p.waitForTimeout(300);
+    x.start = await hinweis(s); await s.click('#rb-sicherung button', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300);
     x.bestaetigt = !(await hinweis()) && !(await hinweis(s));
     await p.evaluate(m.tun, 3); await p.waitForTimeout(500); x.nichtNochmal = !(await hinweis());
     // Kommt der Ausfall in einem unsichtbaren Fenster dazu, erscheint er auf der offenen Startseite von selbst
@@ -58,12 +60,19 @@ async function lauf(b, m, artName) {
     await p.evaluate((n) => TAGESSICHERUNG.fehlt(n, 'Test'), m.name); if (m.k !== 'rc') await p.evaluate(() => { OD._gesichert = {}; }); art = 'vorhanden';
     await p.evaluate(m.tun, 7); await p.waitForTimeout(500); x.keinFalscher = !(await hinweis());
   }
+  // Gibt es die Sicherung des Tages schon, wird sie nicht bei jedem Speichern erneut hochgeladen
+  if (artName === 'vorhanden') { await p.evaluate(m.tun, 2); await p.waitForTimeout(300); x.nurEinVersuch = sich === 1 && haupt === 2; }
   await ctx.close();
   return { erste, hauptNach1, x, errs };
 }
 (async () => {
   const b = await chromium.launch(); let ok = true;
   const pruef = (n, bed, info) => { console.log((bed ? 'OK   ' : 'FEHL ') + n); if (!bed) { ok = false; console.log('     ', JSON.stringify(info)); } };
+  // Startseite und Büro laden die Fassung der Familie: überall dieselbe Versionsnummer, sonst bleibt auf den Handys die alte Datei
+  const W = process.env.WURZEL || require('path').join(__dirname, '../..');
+  const nr = (f) => (require('fs').readFileSync(f, 'utf8').match(/nachholen\.js\?v=(\d+)/) || [])[1];
+  const nrn = [__dirname + '/../index.html', __dirname + '/../familie/index.html', ...['kalender', 'realcash', 'scan-eingang'].map((m) => `${W}/${m}/index.html`)].map(nr);
+  pruef('nachholen.js überall mit gleicher Versionsnummer', !!nrn[0] && nrn.every((x) => x === nrn[0]), nrn);
   await Promise.all(MODULE.map(async (m) => {
     for (const a of Object.keys(ARTEN)) {
       const r = await lauf(b, m, a);
