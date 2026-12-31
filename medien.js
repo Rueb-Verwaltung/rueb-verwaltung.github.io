@@ -2,6 +2,7 @@
    Aufbau wie im Kalender (C229): unten die Leiste Musik (musik.js), Erinnerungen (erinnerungen.js), Filme & Serien (hier, Adresse weiter #dateien; C235).
    „#medien“ ist der Einstieg und öffnet den ersten Bereich, die Musik. Dazu ein gemeinsamer Betrachter für alle Module:
      RB_MEDIEN.zeigen(liste, i, { mehr })   Fotos/Videos groß, blättern, weiterschauen
+     dazu { diashow: true, ende }           läuft von selbst weiter (C252); ende() beim Schließen
      RB_MEDIEN.abspielen(liste, i)          beliebige Mischung; Ton geht an den Musikplayer (musik.js)
    Dazu gilt für Musik und Videos gemeinsam: Es spielt immer nur einer, und geht ein Mikrofon an, pausiert er (C202).
    Ein Eintrag ist eine OneDrive-Datei (id, name …), { name, typ, url } für eine Datei vom Gerät,
@@ -274,19 +275,26 @@
       .med-gross .nah img { flex: none; margin: auto; max-width: none; max-height: none; }
       .med-gross img { -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
       .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
-      .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; }`;
+      .med-gross .hinweis { padding: 20px; text-align: center; line-height: 1.5; }
+      .med-gross:not(.lauf) [data-tempo], .med-gross.lauf [data-sichern], .med-gross.lauf [data-zoom] { display: none; }
+      .med-gross .tasten [data-show] { flex: 2; font-size: 16px; } .med-gross .tasten [data-tempo] { font-size: 16px; }
+      .med-gross.lauf .leiste, .med-gross.lauf .tasten { position: absolute; left: 0; right: 0; z-index: 1; background: rgba(0,0,0,.6); transition: opacity .3s; }
+      .med-gross.lauf .leiste { top: 0; } .med-gross.lauf .tasten { bottom: 0; }
+      .med-gross.lauf.ruhig .leiste, .med-gross.lauf.ruhig .tasten { opacity: 0; pointer-events: none; }
+      @media (prefers-reduced-motion: no-preference) { .med-gross.lauf .buehne img { animation: med-ein .7s ease-out; } }
+      @keyframes med-ein { from { opacity: 0; } }`;
     document.head.appendChild(st);
   }
 
   /* ---------- Betrachter (Fotos, Videos, einzelne Tondateien) ---------- */
   let B = null;   // { el, liste, i, mehr, sichern, urls, stand, bilder, abmelden }
-  function zeigen(liste, i = 0, { mehr } = {}) {
+  function zeigen(liste, i = 0, { mehr, diashow, ende } = {}) {
     stil(); if (B) schliessen();
     const el = document.createElement("dialog"); el.className = "med-gross"; el.setAttribute("aria-label", "Großansicht");
     el.innerHTML = `<div class="leiste"><button type="button" data-zu aria-label="Zurück">←</button><span></span><button type="button" data-zoom hidden></button><button type="button" data-tv hidden>TV</button><a data-od target="_blank" rel="noopener">OneDrive</a></div>
-      <div class="buehne"></div><div class="tasten"><span class="marke" role="status" hidden></span><div class="tafel" role="alert" hidden></div><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-sichern hidden>Original sichern</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
+      <div class="buehne"></div><div class="tasten"><span class="marke" role="status" hidden></span><div class="tafel" role="alert" hidden></div><button type="button" data-vor aria-label="Vorheriges">‹</button><button type="button" data-show hidden></button><button type="button" data-tempo hidden></button><button type="button" data-sichern hidden>Original sichern</button><button type="button" data-nach aria-label="Nächstes">›</button></div>`;
     document.body.appendChild(el);
-    B = { el, liste, i, mehr, sichern: null, ohneStrom: new Set(), urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null };
+    B = { el, liste, i, mehr, sichern: null, ohneStrom: new Set(), urls: new Map(), stand: new Map(), bilder: new Map(), abmelden: null, stufe: 1, breite: 0, orig: null, sicher: null, finger: 0, nachFinger: null, ende, scharf: null, show: diashow ? { an: true, uhr: 0, leiste: 0, pech: 0, wach: null } : null };
     el.addEventListener("close", () => { if (B?.el === el) beendet(); });   // auch über die Zurück-Geste (gemeinsam.js); kommt verspätet, darf keinen neueren Betrachter treffen
     el.querySelector("[data-zu]").addEventListener("click", schliessen);
     el.querySelector("[data-vor]").addEventListener("click", () => blaettern(-1));
@@ -296,19 +304,23 @@
     if (window.RB_FERNSEHER) { const t = el.querySelector("[data-tv]"); t.hidden = false; t.addEventListener("click", () => RB_FERNSEHER.oeffnen()); tvKnopf(el); }
     el.querySelector(".buehne").addEventListener("dblclick", (e) => { if (e.target.tagName === "IMG") zoom(undefined, e.clientX, e.clientY); });
     el.addEventListener("keydown", (e) => {
+      if (B?.show?.an) leisteZeigen(B);
       if (e.target.closest("video, audio, input")) return;   // Pfeile spulen im Video
+      if (e.key === " " && B?.show && !e.target.closest("button, a")) { e.preventDefault(); showSetzen(B, !B.show.an); }
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
     gesten(el, el.querySelector(".buehne"));
+    if (diashow) showEinrichten(B);
     el.showModal(); malen();
   }
-  function beendet() { if (!B) return; const b = B; raeumen(); window.RB_FERNSEHER?.leeren(); B = null; bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
+  function beendet() { if (!B) return; const b = B; raeumen(); window.RB_FERNSEHER?.leeren(); B = null; if (b.show) { clearTimeout(b.show.leiste); b.show.an = false; wachHalten(b); } b.ende?.(); bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
   function schliessen() { if (!B) return; B.el.close(); beendet(); }
   // Foto stufenlos vergrößern (Knopf, Doppeltipp, zwei Finger), z. B. um ein abfotografiertes Schreiben zu lesen.
   // (mx, my) ist die Stelle, die unter dem Finger stehen bleibt.
   function zoom(s = B.stufe > 1 ? 1 : 2.5, mx, my) {
     const f = B.el.querySelector(".buehne"), k = B.el.querySelector("[data-zoom]"), img = f.querySelector("img");
     s = img ? Math.max(1, Math.min(6, s)) : 1;
+    if (s > 1 && B.show?.an) showSetzen(B, false);   // wer genauer hinsieht, dem läuft das Bild nicht weg
     const r = f.getBoundingClientRect(), vor = img?.getBoundingClientRect(); mx ??= r.left + r.width / 2; my ??= r.top + r.height / 2;
     if (img && B.stufe === 1) B.breite = vor.width;
     const ax = img && (mx - vor.left) / vor.width, ay = img && (my - vor.top) / vor.height;
@@ -355,6 +367,7 @@
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
+    clearTimeout(B.show?.uhr); B.scharf = null;
     B.sichern?.(); B.sichern = null; B.abmelden?.(); B.abmelden = null;
     B.fotoAb?.abort(); originalWeg(B); sichernEnde(B); marke(B, "");
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
@@ -368,14 +381,15 @@
     // Anhänge lassen sich bei unbekanntem Format herunterladen; Dateien aus OneDrive dort öffnen
     const hinweis = (t) => {
       if (!aktuell()) return;
+      if (b.show?.an) { if (++b.show.pech >= 5) showSetzen(b, false); else takt(b, 3); }   // nicht abspielbar: weiter, nach fünf Fehlern in Folge anhalten
       const u = b.urls.get(x); knoepfe();
       buehne.innerHTML = `<p class="hinweis">${escH(t)}${u ? `<br><a href="${escH(u)}" download="${escH(x.name)}">Datei herunterladen</a>` : ""}</p>`;
       if (u) buehne.querySelector("a").addEventListener("click", (e) => sichernAufGeraet(e, u, x.name));
     };
     const knoepfe = () => { q("[data-od]").hidden = !x.webUrl; if (x.webUrl) q("[data-od]").href = x.webUrl; q("[data-zoom]").hidden = !buehne.querySelector("img"); };
-    q(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + (b.liste.length > 1 ? `  (${i + 1}/${b.liste.length})` : "");
+    q(".leiste span").textContent = [datumText(x), x.name].filter(Boolean).join(" · ") + (b.liste.length > 1 && !b.show ? `  (${i + 1}/${b.liste.length})` : "");
     q("[data-vor]").disabled = i === 0; q("[data-nach]").disabled = i === b.liste.length - 1; for (const k of ["[data-vor]", "[data-nach]"]) q(k).hidden = b.liste.length < 2;
-    q("[data-sichern]").hidden = !((x.id || x.finden || x.holen) && (istBild(x) || istVideo(x))); q(".tasten").hidden = b.liste.length < 2 && q("[data-sichern]").hidden;
+    q("[data-sichern]").hidden = !((x.id || x.finden || x.holen) && (istBild(x) || istVideo(x))); q(".tasten").hidden = !b.show && b.liste.length < 2 && q("[data-sichern]").hidden;
     buehne.innerHTML = `<p class="hinweis">Wird geladen …</p>`; knoepfe();
     // Nächste Seite nachladen; die Liste gehört dem Aufrufer und wächst mit
     if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) vorladen(b); if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
@@ -383,6 +397,7 @@
       if (!x.id && x.finden) { x.id = await x.finden(); if (!aktuell()) return; }
       const tv = window.RB_FERNSEHER?.verbunden(); if (tv && istBild(x)) RB_FERNSEHER.zeigen(x, { api, angaben, adresse });
       await (istBild(x) ? foto : tv && istVideo(x) ? fernbedienung : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
+      if (aktuell() && b.show && buehne.querySelector("img")) { b.show.pech = 0; if (b.show.an) takt(b, sekunden()); }
     } catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.status === 404 ? "Datei nicht gefunden – evtl. verschoben oder gelöscht." : e.message); }
   }
   /* Vorladen (C203): die nächsten 5 Fotos und das vorherige, in der verkleinerten Fassung der Großansicht, einzeln
@@ -418,10 +433,12 @@
   async function foto(x, buehne, aktuell, hinweis) {
     // GIF im Original, damit es sich bewegt; sonst zuerst Microsofts Vorschaubild, das auch HEIC und TIFF anzeigbar macht
     const b = B, { signal } = b.fotoAb = new AbortController();
+    // Laufende Diashow: Die Fassung mit 2048 px genügt, das Original (oft 5 bis 10 MB) kommt erst beim Anhalten
+    b.scharf = () => { b.scharf = null; original(x, b, aktuell); }; const scharf = () => { if (!b.show?.an) b.scharf?.(); };
     const orig = async () => { const a = await angaben(x); try { return await originalHolen(x, { signal, max: ORIGINAL_MAX, alt: a.url }); } catch (e) { if (a.url && e.name === "TypeError") return a.url; throw e; } };
     const liste = async () => vorschau(x, "large"), quellen = !x.id ? [() => adresse(x)] : /\.gif$/i.test(x.name) ? [orig, liste] : [() => gross(x, signal), liste, orig];
     const v = b.bilder.get(x);
-    if (v && await v.fertig) { if (aktuell()) { vorschauZeigen(x, buehne, v.img); b.gezeigt = true; vorladen(b); original(x, b, aktuell); } return; }
+    if (v && await v.fertig) { if (aktuell()) { vorschauZeigen(x, buehne, v.img); b.gezeigt = true; vorladen(b); scharf(); } return; }
     if (!aktuell()) return;
     for (const hole of quellen) {
       let url = ""; try { url = await hole(); } catch (e) { if (e.offline || !x.id || hole === quellen[quellen.length - 1]) throw e; }
@@ -435,7 +452,7 @@
         if (klein) vorschauZeigen(x, buehne, img); else buehne.replaceChildren(img);
         b.gezeigt = true;
         if (klein) b.bilder.set(x, { img, da: true, ende() {}, fertig: Promise.resolve(true) });   // für den Weg zurück
-        vorladen(b); if (klein) original(x, b, aktuell); return;
+        if (!klein) b.scharf = null; vorladen(b); if (klein) scharf(); return;
       }
     }
     hinweis(!x.id ? "Dieses Bildformat kann der Browser nicht direkt öffnen (z. B. HEIC). Aus OneDrive wird es angezeigt." : "Keine Vorschau. Oben auf „OneDrive“ tippen.");
@@ -575,15 +592,24 @@
 
   const FRISCH = 45 * 60e3;   // alte Abruf-Links von OneDrive laufen nach etwa einer Stunde ab, der Weg über den Service Worker nicht
   async function abspieler(x, buehne, aktuell, hinweis) {
-    window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
+    // Läuft zur Diashow Musik, bleibt sie an und das Video stumm
+    const show = B.show, leise = !!(show?.an && window.RB_MUSIK?.laeuft?.()); if (!leise) window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
+    if (show?.an) takt(B, STILLSTAND);
     const url = await adresse(x); if (!aktuell()) return;
     if (!url) return hinweis("Datei nicht abrufbar.");
-    const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = true; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
+    const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = !show?.an; v.muted = leise; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
     if (x.id && istVideo(x)) window.RB_LADEN.bild(x.id, "large").then((p) => { if (!aktuell() || !v.isConnected) return; const u = URL.createObjectURL(p); b.poster = u; v.poster = u; }, () => { if (aktuell() && vorschau(x, "large")) v.poster = vorschau(x, "large"); });
     // ab = Stelle, die nach dem Laden angesteuert wird; stelle = zuletzt gesehene
-    let ab = b.stand.get(x) ?? (stellen()[x.id] || 0), stelle = 0, seit = Date.now(), erneuert = 0, gesichert = 0, laedt = false;
-    b.sichern = () => { if (v.currentTime > 0) merken(x, v.currentTime, v.duration); };
-    b.abmelden = anmelden({ el: v, halt: () => v.pause() });
+    let ab = b.stand.get(x) ?? (show ? 0 : stellen()[x.id] || 0), stelle = 0, seit = Date.now(), erneuert = 0, gesichert = 0, laedt = false;
+    if (!show) b.sichern = () => { if (v.currentTime > 0) merken(x, v.currentTime, v.duration); };   // die Diashow lässt gemerkte Stellen in Ruhe
+    const spielt = { el: v, halt: () => v.pause() };
+    if (!leise) b.abmelden = anmelden(spielt);
+    else v.addEventListener("volumechange", () => { if (aktuell() && !v.muted && !b.abmelden) { b.abmelden = anmelden(spielt); anhalten(spielt); } });   // Ton eingeschaltet: Musik aus
+    if (show) {
+      v.addEventListener("timeupdate", () => { if (!aktuell() || !show.an || v.paused) return; show.pech = 0; if (v.currentTime >= FILM_MAX) weiter(b); else takt(b, STILLSTAND); });
+      // Angehalten vom Mikrofon, Telefon oder Kopfhörer: Diashow steht, die Knöpfe sind da. Im Hintergrund läuft es später weiter (sichtbar)
+      v.addEventListener("pause", () => { if (aktuell() && show.an && !v.ended && !v.error && !laedt && !document.hidden) showSetzen(b, false); });
+    }
     // Neuen Link holen und an gleicher Stelle bereitstehen; gespielt wird nur, wenn es vorher lief
     async function erneuern(spielte) {
       if (laedt) return; laedt = true; seit = erneuert = Date.now(); ab = ab || stelle; const vor = pausen;
@@ -607,7 +633,7 @@
     v.addEventListener("pause", () => b.sichern?.());
     // Nach langer Pause ist der Link abgelaufen: vor dem Weiterspielen einen neuen holen
     v.addEventListener("play", () => { if (x.id && !x.url && stelle > 0 && !/^blob:/.test(v.src) && !window.RB_LADEN.istStrom(v.src) && Date.now() - seit > FRISCH) { v.pause(); erneuern(true); } });
-    v.addEventListener("ended", () => { merken(x, 0, v.duration); if (aktuell() && istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); });
+    v.addEventListener("ended", () => { if (show?.an) return void (aktuell() && weiter(b)); if (!show) merken(x, 0, v.duration); if (aktuell() && istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); });
     v.addEventListener("error", () => {
       if (!aktuell() || !v.getAttribute("src") || laedt) return;
       // Neuer Weg gelingt nicht: einmal ohne ihn versuchen. Lief der Film schon, zählt das erst nach einem vergeblichen zweiten Anlauf
@@ -616,20 +642,71 @@
       hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses ${istTon(x) ? "Tonformat" : "Videoformat"} kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in ${istTon(x) ? "MP3" : "MP4 (H.264)"} umwandeln.`);
     });
     v.src = url; buehne.replaceChildren(v); window.RB_MUSIK?.sitzung?.();
-    if (ruhe === pausen) v.play().catch(() => {});   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
+    // iPhone erlaubt Ton nur nach einem Tipp: In der Diashow dann stumm
+    if (ruhe === pausen) v.play().catch((e) => { if (e.name === "NotAllowedError" && show?.an && aktuell()) { v.muted = true; v.play().catch(() => {}); } });   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
   }
+
+  /* ---------- Diashow (C252) ----------
+     Fotos stehen 6 Sekunden (am Knopf umstellbar, je Gerät gemerkt), Videos laufen bis zum Ende, höchstens eine Minute.
+     Die Leisten verschwinden nach kurzer Zeit, Antippen holt sie zurück. Anhalten macht daraus die gewöhnliche Großansicht. */
+  const TEMPO = [4, 6, 8, 10, 15], TEMPO_ORT = "rb.diashow.sek", FILM_MAX = 60, STILLSTAND = 20;   // STILLSTAND: So lange darf ein Video laden oder hängen
+  const sekunden = () => { let s = 0; try { s = +localStorage.getItem(TEMPO_ORT); } catch {} return TEMPO.includes(s) ? s : 6; };
+  const takt = (b, sek) => { clearTimeout(b.show.uhr); b.show.uhr = setTimeout(() => weiter(b), sek * 1000); };
+  async function weiter(b) {
+    if (B !== b || !b.show.an) return;
+    if (document.hidden || navigator.onLine === false) return takt(b, 2);   // Bild bleibt stehen, bis es weitergehen kann
+    const i = b.i; if (!b.liste[i + 1]) await b.mehr?.();
+    const n = b.liste[i + 1], v = n && b.bilder.get(n);
+    if (v && !v.da) await Promise.race([v.fertig, new Promise((f) => setTimeout(f, 8000))]);   // lieber etwas länger stehen als ein leeres Bild
+    if (B !== b || !b.show.an || b.i !== i) return;
+    if (n) blaettern(1); else takt(b, 2);
+  }
+  function leisteZeigen(b, zeigen = true) {
+    clearTimeout(b.show.leiste); b.el.classList.toggle("ruhig", !zeigen);
+    if (zeigen && b.show.an) b.show.leiste = setTimeout(() => { if (b.show.an) b.el.classList.add("ruhig"); }, 3500);
+  }
+  // Bildschirm anlassen, solange die Diashow läuft
+  function wachHalten(b) {
+    const s = b.show; if (!s.an) { s.wach?.release().catch(() => {}); s.wach = null; return; }
+    if (!document.hidden) navigator.wakeLock?.request("screen").then((w) => { if (s.an && (!s.wach || s.wach.released)) s.wach = w; else w.release(); }, () => {});
+  }
+  function showSetzen(b, an) {
+    const s = b.show, k = b.el.querySelector("[data-show]"), v = b.el.querySelector("video"), img = b.el.querySelector(".buehne img");
+    s.an = an; clearTimeout(s.uhr); b.el.classList.toggle("lauf", an); k.textContent = an ? "Pause" : "▶ Weiter"; k.setAttribute("aria-label", an ? "Diashow anhalten" : "Diashow fortsetzen");
+    leisteZeigen(b); wachHalten(b); if (v) v.controls = !an;
+    if (!an) { v?.pause(); if (img) b.scharf?.(); return; }
+    s.pech = 0; if (b.stufe > 1) zoom(1);
+    if (v && !v.ended && !v.error) { takt(b, STILLSTAND); v.play().catch(() => {}); } else if (b.el.querySelector(".fern")) takt(b, STILLSTAND); else takt(b, img ? sekunden() : 5);   // noch nichts da: malen() stellt die Uhr neu, sobald das Bild steht
+  }
+  function showEinrichten(b) {
+    const k = b.el.querySelector("[data-show]"), t = b.el.querySelector("[data-tempo]"), text = () => { t.textContent = sekunden() + " s"; t.setAttribute("aria-label", `${sekunden()} Sekunden je Foto, ändern`); };
+    k.hidden = t.hidden = false; text(); b.el.setAttribute("aria-label", "Diashow");
+    k.addEventListener("click", () => showSetzen(b, !b.show.an));
+    t.addEventListener("click", () => {
+      try { localStorage.setItem(TEMPO_ORT, TEMPO[(TEMPO.indexOf(sekunden()) + 1) % TEMPO.length]); } catch {}
+      text(); leisteZeigen(b); if (b.show.an && b.el.querySelector(".buehne img")) takt(b, sekunden());
+    });
+    b.el.querySelector(".tasten").addEventListener("click", () => { if (b.show.an) leisteZeigen(b); });
+    b.el.querySelector(".buehne").addEventListener("click", (e) => { if (b.show.an && !e.target.closest("a, button, input")) leisteZeigen(b, b.el.classList.contains("ruhig")); });
+    showSetzen(b, true);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!B?.show?.an || document.hidden) return; wachHalten(B);
+    const v = B.el.querySelector("video"); if (v?.paused && !v.ended) v.play().catch(() => {});
+  });
 
   /* ---------- Fernseher (C211): Das Video läuft dort, hier nur die Bedienung ---------- */
   function tvKnopf(el) { const t = el.querySelector("[data-tv]"), an = RB_FERNSEHER.verbunden(); t.textContent = an ? "TV ✓" : "TV"; t.setAttribute("aria-label", an ? "Fernseher verbunden" : "Auf dem Fernseher zeigen"); }
   function fernbedienung(x, buehne, aktuell, hinweis) {
     window.RB_MUSIK?.anhalten?.();
-    const b = B, zeit = (s) => dauer(Math.max(1, s * 1000)) || "0:00"; let stelle = b.stand.get(x) ?? (stellen()[x.id] || 0), laenge = 0, laeuft = true, zieht = false, gesichert = 0;
+    const b = B, zeit = (s) => dauer(Math.max(1, s * 1000)) || "0:00"; let stelle = b.stand.get(x) ?? (b.show ? 0 : stellen()[x.id] || 0), laenge = 0, laeuft = true, zieht = false, gesichert = 0;
     buehne.innerHTML = `<div class="fern"><p>Läuft auf dem Fernseher</p><input type="range" min="0" max="1" step="1" value="0" disabled aria-label="Stelle im Video"><div class="zeit"><span>0:00</span><span></span></div>
       <div class="steuer"><button type="button" data-um="-10" aria-label="10 Sekunden zurück">−10 s</button><button type="button" data-spiel>Pause</button><button type="button" data-um="10" aria-label="10 Sekunden vor">+10 s</button></div></div>`;
     const q = (s) => buehne.querySelector(s), balken = q("input"), [links, rechts] = buehne.querySelectorAll(".zeit span");
     const malenZeit = () => { balken.disabled = !laenge; balken.max = Math.floor(laenge) || 1; if (!zieht) balken.value = stelle; links.textContent = zeit(zieht ? +balken.value : stelle); rechts.textContent = laenge ? zeit(laenge) : ""; q("[data-spiel]").textContent = laeuft ? "Pause" : "Abspielen"; };
     const spulen = (s) => { stelle = Math.max(0, Math.min(s, laenge || s)); RB_FERNSEHER.senden({ t: "spulen", s: stelle }); malenZeit(); };
-    b.sichern = () => { if (stelle > 0 && laenge) { b.stand.set(x, stelle); merken(x, stelle, laenge); } };
+    if (b.show?.an) takt(b, STILLSTAND);
+    if (!b.show) b.sichern = () => { if (stelle > 0 && laenge) { b.stand.set(x, stelle); merken(x, stelle, laenge); } };
     balken.addEventListener("input", () => { zieht = true; malenZeit(); }); balken.addEventListener("change", () => { zieht = false; spulen(+balken.value); });
     for (const k of buehne.querySelectorAll("[data-um]")) k.addEventListener("click", () => spulen(stelle + +k.dataset.um));
     q("[data-spiel]").addEventListener("click", () => { laeuft = !laeuft; RB_FERNSEHER.senden({ t: laeuft ? "play" : "pause" }); malenZeit(); });
@@ -639,7 +716,8 @@
       if (s.fehler) { b.sichern = null; return hinweis(s.fehler); }
       if (!q(".fern")) return;
       stelle = s.zeit || 0; laenge = s.dauer || 0; laeuft = s.laeuft; malenZeit();
-      if (s.ende) { b.sichern = null; b.stand.delete(x); merken(x, 0, laenge); if (istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); }
+      if (b.show?.an) { b.show.pech = 0; if (s.ende || stelle >= FILM_MAX) return void weiter(b); if (laeuft) takt(b, STILLSTAND); else clearTimeout(b.show.uhr); return; }
+      if (s.ende) { b.sichern = null; b.stand.delete(x); if (!b.show) merken(x, 0, laenge); if (istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); }
       else if (Date.now() - gesichert > 5000) { gesichert = Date.now(); b.sichern?.(); }
     } });
   }
@@ -648,6 +726,7 @@
     if (!B) return; tvKnopf(B.el); const b = B, x = b.liste[b.i], v = b.el.querySelector("video");
     if (an) { if (v?.currentTime > 0) b.stand.set(x, v.currentTime); return void malen(); }
     if (!istVideo(x)) return;
+    if (b.show?.an) return void malen();
     b.sichern?.(); b.sichern = null; const buehne = b.el.querySelector(".buehne");
     buehne.innerHTML = `<p class="hinweis">Der Fernseher ist nicht mehr verbunden.<br><button type="button" data-weiter>Hier weiterschauen</button></p>`;
     buehne.querySelector("button").addEventListener("click", () => malen());
