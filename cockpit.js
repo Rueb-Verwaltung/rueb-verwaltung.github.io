@@ -844,7 +844,7 @@ function starthilfeRender() {
     <li><b>Gesundheit</b>: Routinen, Training, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
-    <li><b>Finanzen</b>: Geld, Konten und Immobilien.</li>
+    <li><b>Finanzen</b>: Geld, Konten, Darlehen und Immobilien.</li>
     <li><b>Mikrofon neben dem Suchfeld</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>
   <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer && (pushAn || !mitPush) ? "Fertig" : "Später"} – ausblenden</button>`;
