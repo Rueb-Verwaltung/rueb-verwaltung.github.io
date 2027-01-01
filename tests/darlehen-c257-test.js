@@ -14,14 +14,16 @@ const fs = require('fs');
   grund.vermoegen = [{ id: 'i1', typ: 'immobilie', name: 'Haus A', wert: 300000, nutzung: 'selbst' }, { id: 'k1', typ: 'kredit', name: 'Haus A - Kredit 1', restschuld: 100000, zins: 3, stichtag: heute, objekt: 'i1' },
     { id: 'k2', typ: 'kredit', name: 'Autokredit', restschuld: 8000, zins: 5, stichtag: heute }, { id: 't1', typ: 'depot', name: 'Tagesgeld', wert: 5000, stichtag: heute }];
   delete grund.darlehen;
-  const neu = async (geraet = 'Pixel 7', { kaputt = false, rc = structuredClone(grund) } = {}) => {
+  const neu = async (geraet = 'Pixel 7', { kaputt = false, rc = structuredClone(grund), fam = familie, eingang = [] } = {}) => {
     const z = { rc, put: [], kaputt }; let v = 1;
     const ctx = await b.newContext({ ...devices[geraet], locale: 'de-DE', serviceWorkers: 'block' });
     await ctx.addInitScript(() => { if (origin === 'null') return; const t = JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 }); for (const k of ['rc', 'rb', 'fa']) localStorage.setItem(k + '.token', t); localStorage.setItem('rb.person', '"Peter"'); localStorage.setItem('rb.starthilfeFertig', 'true'); });
     await ctx.route((u) => u.hostname !== 'localhost', async (r) => {
       const u = decodeURIComponent(r.request().url()), m = r.request().method(), json = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
       if (u.endsWith('/$batch')) return json({ responses: JSON.parse(r.request().postData()).requests.map((q) => ({ id: q.id, status: 404, body: {} })) });
-      if (u === 'https://dl.test/r') return json(z.rc); if (u === 'https://dl.test/f') return json(familie);
+      if (u === 'https://dl.test/r') return json(z.rc); if (u === 'https://dl.test/f') return json(fam);
+      if (u.startsWith('https://dl.test/v')) return json(eingang[Number(u.slice(17))]);
+      if (/Familie App\/Eingang/.test(u) && m === 'GET') return json({ value: eingang.map((_, i) => ({ id: 'v' + i, name: `v${i}.json`, file: {}, '@microsoft.graph.downloadUrl': 'https://dl.test/v' + i })) });
       if (m !== 'GET') z.put.push(u.replace(/^.*root:/, ''));
       if (/realcash-daten\.json:\/content/.test(u) && m === 'PUT') { z.rc = JSON.parse(r.request().postData()); return json({ eTag: 'e' + (++v) }); }
       if (m === 'PUT') return json({ eTag: 'x', id: 'x' });
@@ -69,12 +71,41 @@ const fs = require('fs');
   await p.auf('familie/#geld'); pruef('Alte Adresse in Familie führt hierher', /\/realcash\/#darlehen$/.test(p.url()), p.url());
   pruef('Keine JS-Fehler', !z.errs.length, z.errs);
 
-  // Erste Änderung ohne Knopf übernimmt alles mit
+  // Erste Änderung ohne Knopf übernimmt nur diese Buchung; die übrigen zählen weiter mit
   const [q, y] = await neu('iPhone 13'); await q.auf('realcash/#darlehen'); await q.click('[data-pd="d2"]'); await q.fill('#pd-betrag', '4000'); await q.click('#pdform [type=submit]'); await q.waitForTimeout(900);
-  pruef('Ändern vor dem Übernehmen: nichts doppelt, nichts verloren', y.rc.darlehen?.length === 3 && y.rc.darlehen.find((x) => x.id === 'd2').betrag === -4000 && /Geliehen von Oma 16\.000/.test(await q.text()), y.rc.darlehen);
+  pruef('Ändern vor dem Übernehmen: nichts doppelt, nichts verloren, nur die eine kopiert', y.rc.darlehen?.length === 1 && y.rc.darlehen[0].betrag === -4000 && y.rc.einstellungen.darlehenAusFamilie.join() === 'd2' && /Geliehen von Oma 16\.000/.test(await q.text()), y.rc.darlehen);
   // Familie nicht lesbar
   const [f, w] = await neu('iPhone 13', { kaputt: true }); await f.auf('realcash/#darlehen'); pruef('Familie nicht lesbar: deutlicher Hinweis statt stiller Lücke', /nicht lesbar/.test(await f.text()), await f.text());
   w.kaputt = false; await f.auf('realcash/#darlehen'); w.kaputt = true; await f.auf('realcash/#darlehen'); pruef('Später gestört: letzter Stand gilt', /Geliehen von Oma 15\.000/.test(await f.text()), await f.text());
+  // Lücken überall sichtbar, Monats-Excel wartet
+  const [g, v] = await neu('Pixel 7', { kaputt: true }); await g.auf('realcash/#vermoegen');
+  pruef('Familie nicht lesbar: auch Vermögen und Selbstauskunft sagen es', /nicht lesbar/.test(await g.text()) && (await g.evaluate(() => saRechnung().fehlt.join())).includes('nicht lesbar'), await g.text());
+  pruef('Monats-Excel wird ohne private Darlehen nicht geschrieben', !v.put.some((x) => /xlsx/.test(x)), v.put);
+  v.kaputt = false; await g.auf('realcash/#vermoegen'); await g.waitForTimeout(1200); pruef('Danach wird sie nachgeholt', v.put.some((x) => /xlsx/.test(x)), v.put);
+  // Freier Text als Betrag, nur private Darlehen, frischer Stand beim Übernehmen, Doppelzählung in der Selbstauskunft
+  const text = { ...familie, darlehen: [{ id: 't1', richtung: 'geliehen', person: 'Oma', betrag: '5000 Euro', datum: '2026-01-01' }, { id: 't2', richtung: 'geliehen', person: 'Oma', betrag: '20.000,-', datum: '2026-02-01' }, { id: 't3', richtung: 'geliehen', person: 'Oma', betrag: '-1.234,50', datum: '2026-03-01' }] };
+  const nurPrivat = structuredClone(grund); nurPrivat.vermoegen = [];
+  const [h, x] = await neu('Pixel 7', { fam: text, rc: nurPrivat }); await h.auf('realcash/#vermoegen');
+  pruef('Textbeträge zählen, Vermögen auch nur mit privaten Darlehen', /Nettovermögen heute −23\.766/i.test(await h.text()), await h.text());
+  const sf = await h.evaluate(() => { S.daten.selbstauskunft = { sonstSchulden: [{ text: 'Privatdarlehen Oma', betrag: 1 }, { text: 'Leasing', betrag: 2 }] }; const r = [...saRechnung().fehlt]; delete S.daten.selbstauskunft; return r.join(); });
+  pruef('Selbstauskunft warnt vor doppeltem Privatdarlehen', /zählt es doppelt/.test(sf) && !/Leasing/.test(sf), sf);
+  await h.auf('#heute'); await h.fill('#suche', 'Oma'); await h.waitForTimeout(1500); const st = await h.innerText('#treffer');
+  pruef('Suche zeigt Textbeträge richtig', /-1\.234,50 €/.test(st) && /5000 Euro/.test(st) && !/NaN/.test(st), st);
+  await h.auf('realcash/#darlehen'); text.darlehen[0].betrag = 6000; text.darlehen.push({ id: 't4', richtung: 'geliehen', person: 'Oma', betrag: 'offen', datum: '2026-04-01' });
+  await h.click('[data-pd-uebernehmen]'); await h.waitForTimeout(1200);
+  pruef('Übernehmen liest frisch', x.rc.darlehen?.length === 4 && x.rc.darlehen[0].betrag === 6000 && x.rc.einstellungen.darlehenVollstaendig === true, x.rc.darlehen);
+  pruef('Unlesbarer Betrag bleibt erhalten und wird gemeldet', x.rc.darlehen[3]?.betrag === 'offen' && /Betrag nicht lesbar/.test(await h.text()), await h.text());
+  // Offline geändert, während das andere Handy übernimmt, löscht und ändert
+  const zus = await h.evaluate(() => { const f = S.familieDarlehen; S.familieDarlehen = { liste: [1, 2, 3].map((i) => ({ id: 'd' + i, richtung: 'geliehen', person: 'P', datum: '', betrag: i * 100, bemerkung: '' })) };
+    const basis = { einstellungen: {} }, lokal = structuredClone(basis); privatUebernehmen(lokal, 'd1'); lokal.darlehen[0].betrag = 111;
+    const fern = { darlehen: [{ ...S.familieDarlehen.liste[0] }, { ...S.familieDarlehen.liste[1], betrag: 222 }], einstellungen: { darlehenAusFamilie: ['d1', 'd2', 'd3'], darlehenVollstaendig: true } };
+    const r = NACHHOLEN.zusammen(basis, lokal, fern, [], []); S.familieDarlehen = f; return r.darlehen.map((e) => e.id + e.betrag).join() + '|' + r.einstellungen.darlehenAusFamilie.length; });
+  pruef('Offline-Änderung holt nichts Gelöschtes zurück und überschreibt nichts Fremdes', zus === 'd1111,d2222|3', zus);
+  // Vorschläge und alte Verträge in Familie
+  const [e, ez] = await neu('Pixel 7', { eingang: [{ format: 'rueb-vorschlag', version: 1, sammlung: 'vertraege', titel: 'V', eintraege: [{ name: 'Strom' }] }, { format: 'rueb-vorschlag', version: 1, sammlung: 'darlehen', titel: 'D', eintraege: [{ person: 'Oma', bemerkung: 'Rate' }] }] });
+  await e.auf('familie/#listen'); pruef('Darlehensvorschlag verweist auf Finanzen, statt ins Leere zu schreiben', await e.isVisible('.vorschlag a[href="/realcash/#darlehen"]') && !(await e.$('[data-vs-ok="v1.json"]')));
+  await e.click('a[href="#geld"]'); await e.waitForTimeout(500); pruef('Vertragsvorschlag bleibt erreichbar', /\/familie\/#geld$/.test(e.url()) && await e.isVisible('[data-vs-ok="v0.json"]'), e.url());
+  pruef('Keine JS-Fehler (3)', ![v, x, ez].some((a) => a.errs.length), [v.errs, x.errs, ez.errs]);
   // Schmales Handy
   await f.setViewportSize({ width: 320, height: 700 }); await f.waitForTimeout(200);
   pruef('320 px: sechs Reiter passen, nichts läuft über', await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.nav a')].every((a) => { const r = document.createRange(); r.selectNodeContents(a.querySelector('span')); return r.getBoundingClientRect().width <= a.getBoundingClientRect().width; })));

@@ -66,9 +66,9 @@ async function vorschlaegeLaden() {
 function vorschlagHtml(bereich) {
   return (S.vorschlaege || []).filter((v) => SAMMLUNG_BEREICH[v.sammlung] === bereich).map((v) => `<div class="karte vorschlag">
     <div class="karte-kopf"><h2>Vorschlag von Claude</h2><span class="neben">${v.eintraege.length} ${SAMMLUNG_TEXT[v.sammlung]}</span></div>
-    <p class="hinweis" style="margin:0 0 10px">${esc(v.titel || "")}</p>
+    <p class="hinweis" style="margin:0 0 10px">${esc(v.titel || "")}${v.sammlung === "darlehen" ? " Darlehen stehen jetzt in Finanzen. Bitte dort eintragen und den Vorschlag danach verwerfen." : ""}</p>
     <ul class="vorschau-liste">${v.eintraege.slice(0, 8).map((e) => `<li>${esc(e.titel || e.text || e.name || e.bemerkung || "")}</li>`).join("")}${v.eintraege.length > 8 ? `<li>… und ${v.eintraege.length - 8} weitere</li>` : ""}</ul>
-    <div class="knopf-reihe"><button type="button" class="knopf" data-vs-weg="${esc(v.datei)}">Verwerfen</button><button type="button" class="knopf primaer" data-vs-ok="${esc(v.datei)}">Übernehmen</button></div>
+    <div class="knopf-reihe"><button type="button" class="knopf" data-vs-weg="${esc(v.datei)}">Verwerfen</button>${v.sammlung === "darlehen" ? `<a class="knopf primaer" href="/realcash/#darlehen">Zu den Darlehen</a>` : `<button type="button" class="knopf primaer" data-vs-ok="${esc(v.datei)}">Übernehmen</button>`}</div>
   </div>`).join("");
 }
 async function vorschlagErledigen(datei, uebernehmen) {
@@ -130,8 +130,8 @@ async function sofortAnwenden() {
 /* ---------- Ansichten ---------- */
 function render() {
   const b = aktuellerBereich();
-  // C257: Darlehen stehen in Finanzen. „#geld“ zeigt nur noch eine alte Vertragsliste, falls darin etwas steht (erst nach dem Laden entscheidbar)
-  if (b === "geld" && (S.etag || S.offline) && !S.daten.vertraege.length) { location.replace("/realcash/#darlehen"); return; }
+  // C257: Darlehen stehen in Finanzen. „#geld“ zeigt nur noch eine alte Vertragsliste, falls darin etwas steht oder ein Vorschlag dafür wartet (erst nach dem Laden entscheidbar)
+  if (b === "geld" && S.vorschlaege && !alteVertraege()) { location.replace("/realcash/#darlehen"); return; }
   $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === (rfAktiv() ? "rauchfrei" : b) ? "page" : "false"));
   $("#titel").textContent = GESUND ? "Gesundheit" : BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = rfAktiv();   // C248: dort liegt „Verlangen“ in der Daumenzone
@@ -145,7 +145,10 @@ function render() {
 }
 const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
 
-const KARTEN_LINK = () => `<a class="karten-link" href="#karten"><span>Kundenkarten</span><span class="neben">${(S.daten.karten || []).length || "anlegen"}</span>${ic("pfeil", "pfeil")}</a>`;
+// C257: Die alte Vertragsliste hat keinen Reiter mehr; solange sie gebraucht wird, führt ein Link unter Listen hin
+const alteVertraege = () => S.daten.vertraege.length + (S.vorschlaege || []).filter((v) => v.sammlung === "vertraege").length;
+const VERTRAG_LINK = () => (alteVertraege() ? `<a class="karten-link" href="#geld"><span>Alte Vertragsliste</span><span class="neben">${alteVertraege()}</span>${ic("pfeil", "pfeil")}</a>` : "");
+const KARTEN_LINK = () => VERTRAG_LINK() + `<a class="karten-link" href="#karten"><span>Kundenkarten</span><span class="neben">${(S.daten.karten || []).length || "anlegen"}</span>${ic("pfeil", "pfeil")}</a>`;
 function viewListen() {
   let l = S.daten.listen, kopf = KARTEN_LINK();
   const nur = aktuellerBereich() === "listen" ? nurListe() : "";

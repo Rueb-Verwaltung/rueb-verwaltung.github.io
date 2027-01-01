@@ -415,7 +415,9 @@ async function suchdatenLaden() {
   for (const x of rc?.vermoegen || []) z.push({ g: "Finanzen", t: x.name || "Vermögen", s: [{ kredit: "Kredit", bauspar: "Bausparvertrag", immobilie: "Immobilie", depot: "Depot" }[x.typ] || x.typ, x.notiz].filter(Boolean).join(" · "), u: x.typ === "kredit" ? "realcash/#darlehen" : "realcash/#vermoegen" });
   // Private Darlehen (C257): Finanzen führt sie; was dort noch nicht übernommen ist, steht in der Familie-Datei
   const da = new Set([...(rc?.darlehen || []).map((x) => x.id), ...(rc?.einstellungen?.darlehenAusFamilie || [])]);
-  for (const x of [...(rc?.darlehen || []), ...(f?.darlehen || []).filter((y) => !da.has(y.id))]) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), eu(x.betrag)].filter(Boolean).join(" · "), u: "realcash/#darlehen" });
+  // In Familie ist der Betrag freier deutscher Text („1.234,50“); Unlesbares wird gezeigt, wie es dasteht
+  const betrag = (b) => { if (typeof b === "number") return eu(b); const s = String(b ?? "").replace(/−/g, "-").replace(/\s|€/g, ""), n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : /^-?\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s); return s && Number.isFinite(n) ? eu(n) : String(b ?? ""); };
+  for (const x of [...(rc?.darlehen || []), ...(f?.darlehen || []).filter((y) => !da.has(y.id))]) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), betrag(x.betrag)].filter(Boolean).join(" · "), u: "realcash/#darlehen" });
   if (window.RB_CHAT) z.push(...(await RB_CHAT.suchdaten().catch((e) => { console.warn("Chat-Suche", e); return []; })));   // alle Monate (C96)
   for (const p of AUSBAU?.punkte || []) z.push({ g: "Ausbauplan", t: p.titel, s: [p.id, p.status, p.modul].filter(Boolean).join(" · "), u: "#ki" });
   SUCHDATEN = z; SUCHE_ZEIT = Date.now();

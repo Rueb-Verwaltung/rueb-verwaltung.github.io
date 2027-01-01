@@ -54,7 +54,7 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 | Eingang | sammlung | Felder je Eintrag |
 |---|---|---|
 | `Kalender App/Eingang` | `eintraege` | titel, datum, zeit, person, bereich, notiz, mitHaken (false = Termin) |
-| `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `darlehen`, `wiki` | wie im Modul |
+| `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `wiki` | wie im Modul (`darlehen` wird seit C257 nur noch angezeigt, eingetragen wird in Finanzen) |
 
 Im Eingang des Kalenders liegt daneben das Format `rueb-ergaenzung` 1 (C204): Es ergänzt eine bestehende Aufgabe über ihre `id`, statt eine neue anzulegen. Aufbau siehe `ergaenzen.js` im Kalender.
 
