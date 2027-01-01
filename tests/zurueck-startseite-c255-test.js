@@ -1,7 +1,7 @@
 // C255: Aufgeklapptes gilt nur, solange man in der Ansicht ist; Zurück führt immer eine Ebene höher, der Hinweis zum Schließen kommt nur auf „Start“.
 // Alles gemockt, Daten erfunden. Start: Testserver auf 8780, dann: node tests/zurueck-startseite-c255-test.js   (Bilder nach $BILDER)
 const { chromium, devices } = require('playwright');
-const B = 'http://localhost:8780/';
+const B = process.env.SEITE || 'http://localhost:8780/';
 (async () => {
   const b = await chromium.launch(); let ok = true;
   const pr = (n, c, i) => { console.log((c ? 'OK   ' : 'FEHL ') + n); if (!c) { ok = false; console.log('     ', JSON.stringify(i ?? null)); } };
@@ -82,6 +82,27 @@ const B = 'http://localhost:8780/';
       pr('Rahmen: Zurück schließt das Modul, ohne Hinweis', !(await p.evaluate(() => RB_MANTEL.offen())) && !(await hinweis(p)), await hinweis(p));
       await p.evaluate(() => RB_MANTEL.oeffnen('familie/')); await p.waitForTimeout(1500); await zurueck(p, 1500);
       pr('Rahmen, echter Verlauf: Zurück führt auf Start, ohne Hinweis', !(await p.evaluate(() => RB_MANTEL.offen())) && !(await hinweis(p)) && daheim(p), [wo(p), await hinweis(p)]); await ende(p);
+    })(),
+    (async () => {   // Funde der Gesamtprüfung
+      const p = await neu(); await p.click('#bereiche > summary'); await p.click('.b-zeile:nth-child(4) > summary'); await p.click('#bereiche a[href="familie/#wiki"]'); await p.waitForTimeout(1500);
+      await p.evaluate(() => { window.speichern = speichern = async (f) => { f(S.daten); }; F.wiki(); }); await p.waitForTimeout(300); await p.fill('#f-titel', 'Neue Seite Test'); await p.click('#fform button[type="submit"]'); await p.waitForTimeout(900);
+      pr('Neue Wiki-Seite bleibt nach dem Sichern offen', await p.isVisible('#w-zurueck') && /Neue Seite Test/.test(await p.innerText('main')), (await p.innerText('main')).slice(0, 80));
+      await zurueck(p); pr('Neue Wiki-Seite: Zurück führt zur Liste', wo(p) === '/familie/#wiki' && await p.isVisible('[data-seite="w1"]'), wo(p));
+      await p.click('[data-seite="w1"]'); await p.waitForTimeout(300); await p.click('.nav a[href="#listen"]'); await p.waitForTimeout(900); pr('Aus der Wiki-Seite zu Listen', wo(p) === '/familie/#listen' && !(await p.isVisible('#w-zurueck')), wo(p));
+      await zurueck(p, 1500); pr('Danach genügt ein Zurück bis Start', daheim(p) && !(await hinweis(p)), wo(p));
+      await p.fill('#suche', 'Test'); await p.waitForTimeout(500); await p.evaluate(() => { location.href = 'familie/'; }); await p.waitForTimeout(1500); await p.click('.logo-link'); await p.waitForTimeout(1500);
+      pr('←-Taste nach einer Suche: Hauptmenü statt alter Treffer', daheim(p) && !(await p.inputValue('#suche')) && await p.isVisible('.module'), [wo(p), await p.inputValue('#suche')]); await ende(p);
+    })(),
+    (async () => {
+      const p = await neu(); await p.evaluate(() => { document.querySelector('#tag').insertAdjacentHTML('afterbegin', '<p class="fehler tag-meldung">Störung</p><button class="tag-meldung" id="anmelden">Erneut anmelden</button>'); document.querySelector('#anmelden').onclick = () => { window.geklickt = 1; }; });
+      for (const h of ['ki', 'heute']) { await p.click(`.reiter a[href="#${h}"]`); await p.waitForTimeout(300); }
+      await p.click('#anmelden', { timeout: 1500 }).catch(() => {}); pr('Störung und „Erneut anmelden“ überstehen den Wechsel', await p.evaluate(() => window.geklickt === 1 && !!document.querySelector('#tag .hinweis')));
+      // Neu laden in einem Unterordner: alte Einträge passen nicht mehr, ← muss trotzdem sofort schließen
+      await p.evaluate(() => { history.pushState(null, '', '#ki'); history.pushState({ rbTiefe: 2 }, ''); history.pushState({ rbTiefe: 3 }, ''); }); await p.reload(); await p.waitForTimeout(1300);
+      pr('Nach Neuladen im Unterordner: Verlauf neu aufgesetzt', await p.evaluate(() => history.state?.rbEbene) === 'start', await p.evaluate(() => history.state)); await ende(p);
+      // Android ohne vorheriges Antippen: Chrome übergeht „wurzel“, der CloseWatcher (hier Esc) fängt die Geste ab
+      const q = await neu(); for (let n = 1; n < 3; n++) { await q.keyboard.press('Escape'); await q.waitForTimeout(500); pr('Android-Geste auf Start kündigt das Schließen an (' + n + ')', /Noch einmal zurück schließt/.test(await hinweis(q)), await hinweis(q)); await q.waitForTimeout(3400); }
+      await q.click('.reiter a[href="#ki"]'); await q.waitForTimeout(300); await q.keyboard.press('Escape'); await q.waitForTimeout(500); pr('In KI ist der Wächter aus', wo(q) === '/#ki' && !(await hinweis(q)), wo(q)); await ende(q);
     })(),
   ]);
   pr('Keine JS-Fehler', !errs.filter((e) => !/Failed to fetch|NichtAngemeldet|ViewTransition opt-in disabled/.test(e)).length, errs);

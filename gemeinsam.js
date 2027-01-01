@@ -149,7 +149,9 @@
     var a = e.target.closest && e.target.closest(".nav a[href^='#'], .reiter a[href^='#']");
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    if (location.hash !== a.getAttribute("href")) ersetzen(a.getAttribute("href"));
+    if (location.hash === a.getAttribute("href")) return;
+    if (history.state && history.state.wikiSeite) zurueckGehen();   // eigene Ebene unter dem Reiter zuerst verlassen, sonst bleibt sie im Verlauf (C255)
+    ersetzen(a.getAttribute("href"));
   }, true);
 
   // Blätter (Dialoge): öffnen legt einen Eintrag an, Zurück schließt das Blatt
@@ -194,13 +196,13 @@
   if (window.HTMLDialogElement) {
     var zeigen = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = function () {
-      var war = this.open;
+      var war = this.open; wache(true);   // das Blatt hat seinen eigenen
       zeigen.apply(this, arguments);
       if (war) return;
       var dlg = this;
       eintragFuer(dlg);
       dlg.addEventListener("close", function zu() {
-        dlg.removeEventListener("close", zu);
+        dlg.removeEventListener("close", zu); setTimeout(function () { wache(); }, 400);
         var i = wartend.indexOf(dlg);
         if (i >= 0) { wartend.splice(i, 1); return; }
         if (!dlg.rbPerZurueck && (zurueckLaeuft || (history.state && history.state.rbBlatt))) zurueckGehen();
@@ -214,13 +216,14 @@
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
     if (e.state && e.state.rbEbene === "hub") return heimwaerts();
     if (istHub && e.state && e.state.rbEbene === "wurzel") wurzelErreicht();
-    gesehen = location.hash;
+    gesehen = location.hash; wache();
   });
 
   /* Eine Ebene höher, auch aus dem Modul (C255): zurück auf den vorhandenen Eintrag der Startseite statt auf einen neuen.
      Sonst wächst der Verlauf mit jedem Modul, und hinter der Startseite liegen alte Seiten statt des Endes der App.
      haupt: die ←-Taste führt immer ins Hauptmenü, die Geste zur Ansicht, aus der das Modul geöffnet wurde. */
   function heimwaerts(haupt) {
+    if (haupt) try { sessionStorage.setItem("rb.hauptmenue", "1"); } catch (e) {}   // Startseite: alte Suche beenden
     var n = window.navigation, l = [];
     try { if (top === self && n && n.entries && n.currentEntry) l = n.entries().slice(0, n.currentEntry.index); } catch (e) {}
     for (var i = l.length - 1; i >= 0; i--) {
@@ -237,10 +240,22 @@
   /* Startseite ist die oberste Ebene. Der Hinweis kommt nur, wenn sie beim Zurück wirklich zu sehen war (C255):
      Aus KI, Mehr, Suche, einer Ansicht darüber oder einem Modul im Rahmen führt Zurück zuerst auf „Start“. */
   var gesehen = location.hash, schlussUhr = 0;
-  addEventListener("hashchange", function () { gesehen = location.hash; });
+  addEventListener("hashchange", function () { gesehen = location.hash; wache(); });
   function absichern() {
     clearTimeout(schlussUhr); schlussUhr = 0;
     if (history.state && history.state.rbEbene === "wurzel") history.pushState({ rbEbene: "start" }, "");
+    wache();
+  }
+  /* Chrome überspringt beim Zurück Einträge, die ohne Antippen entstanden sind: Nach der Rückkehr auf „Start“ ginge die App
+     mit der nächsten Geste ohne Hinweis zu. Ein CloseWatcher bekommt die Geste am Android vorher und geht den Schritt selbst. */
+  var waechter = null;
+  function wache(aus) {
+    var soll = !aus && istHub && window.CloseWatcher && /android/i.test(navigator.userAgent) && history.state && history.state.rbEbene === "start" &&
+      !document.querySelector("dialog[open]") && !(window.RB_MANTEL && window.RB_MANTEL.offen());
+    if (!soll) { if (waechter) { var w = waechter; waechter = null; w.onclose = null; w.destroy(); } return; }
+    if (waechter) return;
+    try { waechter = new CloseWatcher(); } catch (e) { return; }
+    waechter.onclose = function () { waechter = null; history.back(); };
   }
   function wurzelErreicht() {
     var feld = document.getElementById("suche"), mantel = window.RB_MANTEL && window.RB_MANTEL.offen();
@@ -259,8 +274,14 @@
     obenHinweis("Noch einmal zurück schließt die App.", 3000);
   }
   if (istHub) {
-    document.addEventListener("click", function () { if (schlussUhr) absichern(); }, true);   // vor jedem Link: sonst fehlt danach die Ebene „Start“
-    addEventListener("pageshow", function () { setTimeout(absichern, 0); });
+    document.addEventListener("click", function () { if (schlussUhr) absichern(); setTimeout(function () { wache(); }, 0); }, true);   // vor jedem Link: sonst fehlt danach die Ebene „Start“
+    addEventListener("pagehide", function () { wache(true); });
+    addEventListener("pageshow", function () {
+      setTimeout(absichern, 0);
+      var haupt = null, feld = document.getElementById("suche");
+      try { haupt = sessionStorage.getItem("rb.hauptmenue"); sessionStorage.removeItem("rb.hauptmenue"); } catch (e) {}
+      if (haupt && feld && feld.value) { feld.value = ""; feld.dispatchEvent(new Event("input", { bubbles: true })); }
+    });
   }
   // Hinweis oben, damit Suche und Favoriten frei bleiben
   function obenHinweis(wort, dauer) {
@@ -501,7 +522,9 @@
   }
   // Auf der Startseite: Sperre gegen „Zurück“ in frühere Seiten (Microsoft-Anmeldung, zuletzt geschlossenes Modul)
   // Ausnahme: Chat, Medien, KI nach der Rückkehr aus einem Modul neu geladen – „Start“ liegt schon darunter (C255)
+  // (nicht in Unterordnern und offenen Blättern: Deren Einträge passen nach dem Neuladen nicht mehr zur Ansicht)
   function startDarunter() {
+    var s = history.state; if (s && (s.rbTiefe || s.rbBlatt)) return false;
     try { var n = window.navigation, v = n.entries()[n.currentEntry.index - 1]; return !!v && v.url.split("#")[0] === location.href.split("#")[0]; } catch (e) { return false; }
   }
   if (istHub && !(history.state && history.state.rbEbene) && !startDarunter()) {

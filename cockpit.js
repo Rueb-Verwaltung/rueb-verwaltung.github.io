@@ -253,7 +253,9 @@ function allesZuklappen() {
   KLAPP = {}; hinweisOffen = false; alleUeber = false; pushOffen.clear();
   bereicheRender();
   document.querySelectorAll("main details[open]:not(#tag details)").forEach((d) => { d.open = false; });
-  if (gezeigt) render(gezeigt);
+  if (!gezeigt) return;
+  const melden = [...document.querySelectorAll("#tag > .tag-meldung")];   // „Offline“ und „Erneut anmelden“ gelten weiter
+  render(gezeigt); $("#tag").prepend(...melden);
 }
 const WER_TEXT = { Sie: "Ihre Schritte", Entscheidung: "Zu entscheiden", Claude: "Baut Claude" };
 function ausbauHtml(a) {
@@ -1020,11 +1022,11 @@ async function start() {
     const vorher = LS.get("cache", null);
     if (vorher && (e instanceof TypeError || navigator.onLine === false)) {   // ohne Netz: letzter Stand, keine Anmeldung
       render(vorher); abzeichen(vorher);
-      ziel.insertAdjacentHTML("afterbegin", `<p class="leise">Offline · letzter Stand. Eingaben in Kalender, Familie und Real Cash werden später nachgetragen.</p>`);
+      ziel.insertAdjacentHTML("afterbegin", `<p class="leise tag-meldung">Offline · letzter Stand. Eingaben in Kalender, Familie und Real Cash werden später nachgetragen.</p>`);
       addEventListener("online", () => start(), { once: true });
       return;
     }
-    const fehler = `<p class="fehler">Tagesansicht nicht ${vorher ? "aktualisiert" : "verfügbar"}: ${esc(e.message || e)}</p><button class="knopf" id="anmelden">Erneut anmelden</button>`;
+    const fehler = `<p class="fehler tag-meldung">Tagesansicht nicht ${vorher ? "aktualisiert" : "verfügbar"}: ${esc(e.message || e)}</p><button class="knopf tag-meldung" id="anmelden">Erneut anmelden</button>`;
     if (vorher && LS.get("token", null)) { render(vorher); abzeichen(vorher); ziel.insertAdjacentHTML("afterbegin", fehler); }   // letzter Stand statt leerer Seite
     else ziel.innerHTML = fehler;
     $("#anmelden").onclick = () => AUTH.anmelden();

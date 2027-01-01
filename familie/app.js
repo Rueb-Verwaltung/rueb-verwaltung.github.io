@@ -251,7 +251,7 @@ function viewGesundheit() {
     ${G.length ? G_ARTEN.map(([a, t]) => gruppe(a, t)).join("") : leerKarte("Noch nichts erfasst. Mit + anlegen: Vorsorge (mit nächstem Termin), Impfungen (mit Auffrischung), Medikamente, Befunde, Ärzte.")}
     <p class="fuss">Gesundheitsdaten liegen nur in eurem OneDrive. Fällige Vorsorge und Auffrischungen erscheinen auf „Heute“.</p>`;
 }
-let offeneSeite = null;
+let offeneSeite = null, neueSeite = null;   // neueSeite: gerade angelegt, ihre Ebene im Verlauf folgt, sobald das Formular zu ist
 function viewWiki() {
   const w = [...S.daten.wiki].sort((a, b) => a.titel.localeCompare(b.titel, "de"));
   const seite = w.find((x) => x.id === offeneSeite);
@@ -368,7 +368,7 @@ const F = {
   karte: (x = {}) => formular({ titel: x.id ? "Kundenkarte" : "Neue Kundenkarte", sammlung: "karten", pflicht: "name", werte: { format: "code128", farbe: KARTEN_FARBEN[0][0], person: x.id ? "" : "Familie", ...x },
     felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["logo", "Logo (optional, Bild vom Handy – z. B. Ausschnitt vom App-Symbol)", "logo"], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
     nachSpeichern: (id) => setTimeout(() => karteZeigen(id), 80) }),
-  wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; if (!x.id) setTimeout(() => { if (offeneSeite === id && !history.state?.wikiSeite && !$("#dlg").open) history.pushState({ wikiSeite: true }, ""); }, 400); } }),
+  wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; if (!x.id) neueSeite = id; } }),
 };
 function neuWahl() {
   const b = aktuellerBereich();
@@ -425,10 +425,14 @@ $(".plus").addEventListener("click", neuWahl);
 $$(".nav [data-weg]").forEach((a) => a.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.replace(a.href); }));   // Reiter der Nachbarseite: kein Verlaufseintrag
 // Eine Wiki-Seite ist eine eigene Ebene (C255): Zurück führt zur Liste der Seiten, erst danach ins Hauptmenü
 addEventListener("popstate", () => {
+  if (neueSeite) {   // Schritt zurück vom Formular
+    const id = neueSeite; neueSeite = null;
+    setTimeout(() => { if (offeneSeite === id) history.pushState({ wikiSeite: true }, ""); }, 0); return;
+  }
   if (history.state?.wikiSeite) { if (!offeneSeite) setTimeout(() => history.back(), 0); return; }   // Seite wurde gelöscht
   if (offeneSeite && !history.state?.rbBlatt) { offeneSeite = null; if (S.daten) render(); }
 });
-addEventListener("hashchange", () => { offeneSeite = null; if (!GESUND && /^#(gesundheit|routinen)(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : /routinen/.test(location.hash) ? "#routinen" : "")); if (S.daten) render(); });
+addEventListener("hashchange", () => { offeneSeite = neueSeite = null; if (!GESUND && /^#(gesundheit|routinen)(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : /routinen/.test(location.hash) ? "#routinen" : "")); if (S.daten) render(); });
 
 /* ---------- Übergabe an die Startseite ---------- */
 const cockpitDaten = () => RB_TAGE_FAMILIE.uebersicht(S.daten);
