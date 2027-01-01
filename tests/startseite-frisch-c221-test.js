@@ -119,7 +119,7 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
     pruef('(d) Kinderfarbe und Wiedervorlage enthalten', kd.eintraege.some((x) => x.id === 'a4' && x.farbe === '#2fb5a0' && x.person === 'Kinder') && kd.eintraege.some((x) => /^Wiedervorlage: Unterlagen Jana/.test(x.titel)), kd.eintraege);
     await k.goto('http://localhost:8780/familie/#listen'); await k.waitForTimeout(1800);
     const fd = JSON.parse(await k.evaluate(() => JSON.stringify(cockpitDaten())));
-    pruef('(d) Familie: Startseite und cockpitDaten() identisch', ohne(start.familie) === ohne(fd) && fd.kennzahlen.darlehen[0].saldo === 100.5, { start: start.familie, modul: fd });
+    pruef('(d) Familie: Startseite und cockpitDaten() identisch', ohne(start.familie) === ohne(fd) && !fd.kennzahlen, { start: start.familie, modul: fd });
     // Der Kalender schreibt kalender.json weiter
     await k.goto('http://localhost:8780/kalender/#kalender'); await k.waitForTimeout(1500); await k.evaluate(() => cockpitSchreiben());
     pruef('(d) kalender.json wird weiter geschrieben', ohne(JSON.parse(w.dateien[KJ].inhalt)) === ohne(kd));
