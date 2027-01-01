@@ -45,9 +45,11 @@ const { chromium } = require('playwright');
   pruef('Auffrischen lässt sie offen', await j.isVisible('text=Test neu'));
   await j.start(); pruef('Neu geöffnet: wieder zu', !(await j.isVisible('#tag .eintrag')));
   await j.evaluate(() => personSetzen('Peter')); pruef('Person gewechselt: Zahlen folgen sofort', /^3 überfällig/.test(await zahlen(j)), await zahlen(j));
-  pruef('Alle Bereiche: Handy zu, PC offen', !(await pe.isVisible('#bereiche-liste')) && await pc.isVisible('#bereiche-liste'));
-  await pe.click('#bereiche summary'); await pe.waitForTimeout(200); await pe.start(); pruef('Gerät merkt sich „Alle Bereiche“', await pe.isVisible('#bereiche-liste'));
-  const ziele = await pe.$$eval('#bereiche-liste a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })));
+  pruef('Alle Bereiche: Handy und PC zu (C254)', !(await pe.isVisible('#bereiche-liste')) && !(await pc.isVisible('#bereiche-liste')));
+  await pe.click('#bereiche summary'); await pe.waitForTimeout(200); pruef('„Alle Bereiche“ klappt auf', await pe.isVisible('#bereiche-liste')); await pe.start(); pruef('Neu geöffnet: wieder zu (C254)', !(await pe.isVisible('#bereiche-liste')));
+  await pe.evaluate(() => { document.querySelector('#bereiche').open = true; });
+  const ziele = [];
+  for (const z of await pe.$$('.b-zeile')) { await (await z.$('summary')).click(); await pe.waitForTimeout(80); ziele.push(...await z.$$eval('a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })))); }
   pruef('23 Bereiche, gut antippbar, keine doppelten Ziele', ziele.length === 23 && new Set(ziele.map((z) => z.u)).size === 23 && ziele.every((z) => z.h >= 44), ziele);
   pruef('Nichts breiter als das Display', (await Promise.all([j, pe, pc].map((x) => x.evaluate(() => document.documentElement.scrollWidth <= innerWidth)))).every(Boolean));
   for (const h of ['#ki', '#mehr']) { await pe.evaluate((x) => { location.hash = x; }, h); await pe.waitForTimeout(300); pruef(`${h}: Startseite ausgeblendet`, !(await pe.isVisible('.module')) && !(await pe.isVisible('#bereiche')) && !(await pe.isVisible('#tag'))); }

@@ -22,12 +22,13 @@ const { chromium } = require('playwright');
   await ctx.route('https://dl.test/**', (r) => { const k = /k\.json/.test(r.request().url()); if (!k) geladen++;
     return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: k ? JSON.stringify(kalender) : kaputt ? '{"format":' : JSON.stringify(plan()) }); });
   await p.clock.install();
-  await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 36000e3 })); localStorage.setItem('rb.starthilfeFertig', 'true');
-    localStorage.setItem('rb.klapp', JSON.stringify({ ausbau: true, 'ausbau-Sie': true, 'ausbau-Claude': true })); });
+  await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 36000e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); });
+  // Seit C254 ist nach jedem Öffnen von „KI“ alles zu; beim Auffrischen muss der aufgeklappte Plan dagegen offen bleiben
+  const auf = () => p.evaluate(() => document.querySelectorAll('#ki-plan details[data-klapp^="ausbau"]').forEach((d) => { d.open = true; }));
   const text = () => p.innerText('#ki-plan'), warte = async (ms = 0) => { if (ms) await p.clock.runFor(ms); await p.waitForTimeout(400); };
   await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await warte(1500);
   // „Alle zeigen“ zeichnet mit gefilterter Liste neu: der Plan darf dabei nicht verschwinden
-  stoerung = 503; await p.evaluate(() => { document.querySelector('.hinweis').open = true; }); await p.click('#alle-ueber'); await p.evaluate(() => { location.hash = '#ki'; }); await warte(200); let t = await text();
+  stoerung = 503; await p.evaluate(() => { document.querySelector('.hinweis').open = true; }); await p.click('#alle-ueber'); await p.evaluate(() => { location.hash = '#ki'; }); await warte(200); await auf(); await warte(); let t = await text();
   pruef('Plan bleibt nach „Alle zeigen“ erhalten', t.includes('Punkt Fassung 1'), t);
   pruef('Störung wird genannt, mit Knopf', /Nicht aktualisiert.*503/.test(t) && /Erneut laden/.test(t), t);
   stoerung = 0; await p.click('#plan-neu'); await warte(); t = await text();
@@ -39,7 +40,9 @@ const { chromium } = require('playwright');
   fassung = 2; await warte(61e3); t = await text();
   pruef('Geändert: erscheint ohne Zutun binnen einer Minute', t.includes('Punkt Fassung 2') && !t.includes('Fassung 1'), t);
   await p.evaluate(() => { location.hash = '#heute'; }); await warte(100); fassung = 3;
-  await p.evaluate(() => { location.hash = '#ki'; }); await warte(100); t = await text();
+  await p.evaluate(() => { location.hash = '#ki'; }); await warte(100);
+  pruef('Nach erneutem Öffnen zugeklappt', await p.evaluate(() => !document.querySelector('#ki-plan details[open]')));
+  await auf(); await warte(); t = await text();
   pruef('Öffnen von „KI“ lädt sofort neu', t.includes('Punkt Fassung 3'), t);
   fassung = 4; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await warte(100); t = await text();
   pruef('Zurückkehren lädt sofort neu', t.includes('Punkt Fassung 4'), t);

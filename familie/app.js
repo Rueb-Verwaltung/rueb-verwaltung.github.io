@@ -368,7 +368,7 @@ const F = {
   karte: (x = {}) => formular({ titel: x.id ? "Kundenkarte" : "Neue Kundenkarte", sammlung: "karten", pflicht: "name", werte: { format: "code128", farbe: KARTEN_FARBEN[0][0], person: x.id ? "" : "Familie", ...x },
     felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["logo", "Logo (optional, Bild vom Handy – z. B. Ausschnitt vom App-Symbol)", "logo"], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
     nachSpeichern: (id) => setTimeout(() => karteZeigen(id), 80) }),
-  wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; } }),
+  wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; if (!x.id) setTimeout(() => { if (offeneSeite === id && !history.state?.wikiSeite && !$("#dlg").open) history.pushState({ wikiSeite: true }, ""); }, 400); } }),
 };
 function neuWahl() {
   const b = aktuellerBereich();
@@ -413,17 +413,22 @@ function binde(main) {
   $$("[data-darlehen]", main).forEach((b) => b.addEventListener("click", () => F.darlehen(finde("darlehen", b.dataset.darlehen))));
   $$("[data-gesundheit]", main).forEach((b) => b.addEventListener("click", () => F.gesundheit(finde("gesundheit", b.dataset.gesundheit))));
   $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
-  $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
+  $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; history.pushState({ wikiSeite: true }, ""); render(); scrollTo(0, 0); }));
   $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
   $$("[data-ang-gewerk]", main).forEach((b) => b.addEventListener("click", () => angebotVergleichZeigen(b.dataset.angGewerk)));
   $$("[data-vorlage]", main).forEach((b) => b.addEventListener("click", () => vorlageOeffnen(b.dataset.vorlage)));
   $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
-  $("#w-zurueck", main)?.addEventListener("click", () => { offeneSeite = null; render(); });
+  $("#w-zurueck", main)?.addEventListener("click", () => { if (history.state?.wikiSeite) return history.back(); offeneSeite = null; render(); });
   $$("#m-ich button", main).forEach((b) => b.addEventListener("click", () => { LS.set("ich", b.dataset.w); render(); }));
   $("#m-ab", main)?.addEventListener("click", () => AUTH.abmelden());
 }
 $(".plus").addEventListener("click", neuWahl);
 $$(".nav [data-weg]").forEach((a) => a.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.replace(a.href); }));   // Reiter der Nachbarseite: kein Verlaufseintrag
+// Eine Wiki-Seite ist eine eigene Ebene (C254): Zurück führt zur Liste der Seiten, erst danach ins Hauptmenü
+addEventListener("popstate", () => {
+  if (history.state?.wikiSeite) { if (!offeneSeite) setTimeout(() => history.back(), 0); return; }   // Seite wurde gelöscht
+  if (offeneSeite && !history.state?.rbBlatt) { offeneSeite = null; if (S.daten) render(); }
+});
 addEventListener("hashchange", () => { offeneSeite = null; if (!GESUND && /^#(gesundheit|routinen)(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : /routinen/.test(location.hash) ? "#routinen" : "")); if (S.daten) render(); });
 
 /* ---------- Übergabe an die Startseite ---------- */
@@ -543,6 +548,6 @@ document.addEventListener("rb-sprachbefehl", async (e) => {
   try { await vorschlaegeLaden(); await sofortAnwenden(); } catch (err) { fehler(err); }
 });
 // Von Kraft oder Laufen zurück: Der Eintrag darunter steht für das Hauptmenü (gemeinsam.js), nicht noch einmal für die Vorsorge
-if (GESUND) addEventListener("pageshow", () => { if (history.state?.rbEbene === "hub") location.replace("/"); });
+if (GESUND) addEventListener("pageshow", () => { if (history.state?.rbEbene === "hub") setTimeout(() => (window.RB_HEIM ? RB_HEIM() : location.replace("/")), 0); });
 if (!GESUND && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 start();

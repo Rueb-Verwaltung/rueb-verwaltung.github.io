@@ -235,17 +235,26 @@ function zeileLink(e) {
   </a>`;
 }
 /* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
-   Nur unter „KI“, nicht mehr auf „Heute“ (C181). Alles ist klappbar und startet zugeklappt;
-   was offen war, merkt sich das Gerät (C140). Stand = Änderungszeit der Datei im OneDrive; „Als Nächstes“ entsteht aus den
+   Nur unter „KI“, nicht mehr auf „Heute“ (C181). Alles ist klappbar und startet zugeklappt. Stand = Änderungszeit der Datei im OneDrive; „Als Nächstes“ entsteht aus den
    Wiedervorlagen, nicht aus dem Freitext „naechste“ der Datei, der veraltet (C197). */
-const klapp = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] ? " open" : ""}`;
-// Tagesliste (C151): startet offen, damit nichts Fälliges übersehen wird; die Anzahl steht auch zugeklappt da
-const klappOffen = (k) => `data-klapp="${k}"${LS.get("klapp", {})[k] === false ? "" : " open"}`;
+/* Aufgeklappt bleibt etwas nur, solange man in der Ansicht ist (C254): Auffrischen und Abhaken ändern nichts, nach jedem
+   Wechsel (Modul, Chat, Medien, KI, Mehr) ist wieder alles zu. Deshalb nur im Speicher der Seite, nicht mehr auf dem Gerät. */
+let KLAPP = {};
+LS.del("klapp");   // bis C253 dauerhaft gemerkt
+const klapp = (k) => `data-klapp="${k}"${KLAPP[k] ? " open" : ""}`;
+// Gruppen der Tagesliste (C151): offen, sobald man den Hinweis aufklappt, damit nichts Fälliges übersehen wird
+const klappOffen = (k) => `data-klapp="${k}"${KLAPP[k] === false ? "" : " open"}`;
 const tagGruppe = (k, titel, anzahl, inhalt, zusatz = "") => `<details class="gruppe tag-gruppe g-${k}" ${klappOffen("tag-" + k)}><summary><h2>${titel} <span>${anzahl}</span>${zusatz ? `<small>${zusatz}</small>` : ""}</h2></summary>${inhalt}</details>`;
 document.addEventListener("toggle", (e) => {
   const k = e.target.dataset?.klapp; if (!k) return;
-  LS.set("klapp", { ...LS.get("klapp", {}), [k]: e.target.open });
+  KLAPP[k] = e.target.open;
 }, true);
+function allesZuklappen() {
+  KLAPP = {}; hinweisOffen = false; alleUeber = false; pushOffen.clear();
+  bereicheRender();
+  document.querySelectorAll("main details[open]:not(#tag details)").forEach((d) => { d.open = false; });
+  if (gezeigt) render(gezeigt);
+}
 const WER_TEXT = { Sie: "Ihre Schritte", Entscheidung: "Zu entscheiden", Claude: "Baut Claude" };
 function ausbauHtml(a) {
   if (!a) return "";
@@ -502,13 +511,16 @@ function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
-// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
+// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln. Seit C254 eine Zeile je Modul, von denen höchstens eine offen ist
 const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "trading"]],
   ["Familie", ["listen", "karten", "darlehen", "wiki"]], ["Gesundheit", ["routinen", "kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
 function bereicheRender() {
   const box = $("#bereiche"), link = (z) => { const [t, u] = Array.isArray(z) ? z : ZIELE.find(([k]) => k === z).slice(1); return `<a href="${esc(u)}">${esc(t)}</a>`; };
-  box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<div class="b-zeile"><b>${esc(n)}</b><div class="b-ziele">${l.map(link).join("")}</div></div>`).join("")}</div>`;
-  box.open = LS.get("klapp", {}).bereiche ?? matchMedia("(min-width: 900px)").matches;
+  const name = (z) => (Array.isArray(z) ? z[0] : ZIELE.find(([k]) => k === z)[1]);
+  box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<details class="b-zeile"><summary><b>${esc(n)}</b><span>${l.map((z) => esc(name(z))).join(", ")}</span></summary><div class="b-ziele">${l.map(link).join("")}</div></details>`).join("")}</div>`;
+  const zeilen = [...box.querySelectorAll(".b-zeile")];
+  zeilen.forEach((d) => d.addEventListener("toggle", () => { if (d.open) zeilen.forEach((x) => { if (x !== d) x.open = false; }); }));
+  box.open = false;
 }
 bereicheRender();
 // Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
@@ -732,7 +744,7 @@ function ansicht() {
   if (mehr) mehrRender();
   if (ki) { kiRender(); planAktualisieren(); if (!GEDAECHTNIS) gedaechtnisLaden().catch((e) => console.warn("Gedächtnis", e)); }
 }
-addEventListener("hashchange", ansicht);
+addEventListener("hashchange", () => { allesZuklappen(); ansicht(); });
 
 /* ---------- Person auf diesem Gerät und Starthilfe ---------- */
 const PERSONEN = ["Peter", "Jana"];
@@ -907,7 +919,7 @@ function render(module) {
   planUebernehmen(ausbau);   // fehlt er (Abhaken, „Alle zeigen“, Ladefehler), bleibt der letzte Plan stehen
   planRender();
   ziel.innerHTML = html;
-  $(".hinweis", ziel)?.addEventListener("toggle", (e) => { hinweisOffen = e.target.open; });
+  $(".hinweis", ziel)?.addEventListener("toggle", (e) => { if (e.target.isConnected) hinweisOffen = e.target.open; });
   const mehr = $("#alle-ueber");
   if (mehr) mehr.onclick = () => { alleUeber = true; render(module); };
   ziel.querySelectorAll("[data-ab]").forEach((b) => b.addEventListener("click", async () => {
@@ -982,12 +994,12 @@ async function auffrischen() {
   try { const m = await cockpitLaden(); if (m && abdruckVon(m) !== gezeigtAbdruck) { merken(m); render(m); abzeichen(m); } else if (m) merken(m); } catch { geladenUm = 0; }   // Stand bleibt stehen, nächstes Mal neu
 }
 document.addEventListener("visibilitychange", auffrischen);
-addEventListener("pageshow", (e) => { if (e.persisted) auffrischen(); });
+addEventListener("pageshow", (e) => { if (e.persisted) { allesZuklappen(); auffrischen(); } });
 addEventListener("online", auffrischen);
 setInterval(() => { if (navigator.onLine !== false && !document.body.classList.contains("ansicht-ki")) auffrischen(); }, 60 * 1000);
 
 // Aus einem Modul zurück, das im Rahmen lag (mantel.js): Die Startseite wurde nicht neu geladen, also gleich auffrischen
-document.addEventListener("rb-heim", () => { postZaehlen(); geladenUm = 0; auffrischen(); });
+document.addEventListener("rb-heim", () => { allesZuklappen(); postZaehlen(); geladenUm = 0; auffrischen(); });
 
 // Kalender hat im Hintergrund übernommen (C39): neuen Stand zeigen
 document.addEventListener("rb-uebernommen", () => { geladenUm = 0; auffrischen(); });

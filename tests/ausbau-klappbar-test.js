@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   await start('#ki'); const k = p.locator('#ki details.ausbau');
   pruef('KI: zugeklappt', await k.count() === 1 && !(await k.evaluate((d) => d.open)));
   await k.locator('> summary').click(); await p.waitForTimeout(200); let t = await k.innerText();
-  await start('#ki'); pruef('KI: offen bleibt nach Neustart offen', await k.evaluate((d) => d.open)); t = await k.innerText();
+  pruef('KI: klappt auf', await k.evaluate((d) => d.open)); await start('#ki'); pruef('KI: nach Neustart wieder zu (C254)', !(await k.evaluate((d) => d.open))); await k.locator('> summary').click(); await p.waitForTimeout(200); t = await k.innerText();
   pruef('KI: Gruppen einzeln klappbar, zu', /Jetzt dran/.test(t) && /Ihre Schritte/.test(t) && /Baut Claude/.test(t) && !t.includes('Punkt Claude'), t);
   await bild('ki'); await k.locator('summary', { hasText: 'Ihre Schritte' }).click(); await p.waitForTimeout(200); t = await k.innerText();
   pruef('Punkte für „Peter“ erscheinen unter Ihre Schritte, Erledigtes nicht', t.includes('Punkt faellig') && !t.includes('Punkt fertig'), t);

@@ -212,20 +212,67 @@
     if (zurueckLaeuft) { if (history.state) angekommen(); else zielMerken(null, !ersetzt); return; }   // auch ein Bereichswechsel meldet popstate
     var offen = document.querySelectorAll("dialog[open]");
     if (offen.length) { var d = offen[offen.length - 1]; d.rbPerZurueck = true; d.close(); return; }
-    if (e.state && e.state.rbEbene === "hub") location.replace(HUB);
-    // Startseite ist die oberste Ebene: Zurück bleibt hier, statt in alten Seiten (z. B. Microsoft-Anmeldung) zu landen
-    if (istHub && e.state && e.state.rbEbene === "wurzel") { history.pushState({ rbEbene: "start" }, ""); obenHinweis(); }
+    if (e.state && e.state.rbEbene === "hub") return heimwaerts();
+    if (istHub && e.state && e.state.rbEbene === "wurzel") wurzelErreicht();
+    gesehen = location.hash;
   });
+
+  /* Eine Ebene höher, auch aus dem Modul (C254): zurück auf den vorhandenen Eintrag der Startseite statt auf einen neuen.
+     Sonst wächst der Verlauf mit jedem Modul, und hinter der Startseite liegen alte Seiten statt des Endes der App.
+     haupt: die ←-Taste führt immer ins Hauptmenü, die Geste zur Ansicht, aus der das Modul geöffnet wurde. */
+  function heimwaerts(haupt) {
+    var n = window.navigation, l = [];
+    try { if (top === self && n && n.entries && n.currentEntry) l = n.entries().slice(0, n.currentEntry.index); } catch (e) {}
+    for (var i = l.length - 1; i >= 0; i--) {
+      var u = new URL(l[i].url || HUB + "x");
+      if (u.pathname !== "/" && u.pathname !== "/index.html") continue;
+      if (haupt && u.hash && u.hash !== "#heute") continue;
+      var t = n.traverseTo(l[i].key); t.committed.catch(function () { location.replace(HUB); }); t.finished.catch(function () {});
+      return;
+    }
+    if (haupt) location.href = HUB; else location.replace(HUB);
+  }
+  window.RB_HEIM = heimwaerts;
+
+  /* Startseite ist die oberste Ebene. Der Hinweis kommt nur, wenn sie beim Zurück wirklich zu sehen war (C254):
+     Aus KI, Mehr, Suche, einer Ansicht darüber oder einem Modul im Rahmen führt Zurück zuerst auf „Start“. */
+  var gesehen = location.hash, schlussUhr = 0;
+  addEventListener("hashchange", function () { gesehen = location.hash; });
+  function absichern() {
+    clearTimeout(schlussUhr); schlussUhr = 0;
+    if (history.state && history.state.rbEbene === "wurzel") history.pushState({ rbEbene: "start" }, "");
+  }
+  function wurzelErreicht() {
+    var feld = document.getElementById("suche"), mantel = window.RB_MANTEL && window.RB_MANTEL.offen();
+    var war = gesehen && gesehen !== "#heute", sucht = feld && feld.value;
+    if (war || sucht || mantel) {
+      if (mantel) window.RB_MANTEL.heim("");
+      if (sucht) { feld.value = ""; feld.dispatchEvent(new Event("input", { bubbles: true })); }
+      if (location.hash && location.hash !== "#heute") {   // App direkt mit #ki oder #mehr gestartet
+        history.replaceState(history.state, "", "#heute"); dispatchEvent(new HashChangeEvent("hashchange"));
+      }
+      return absichern();
+    }
+    // Android: Liegt nichts mehr dahinter, schließt das nächste Zurück die App. Sonst (iPhone, Anmeldeseite dahinter) bleibt es hier
+    if (!(history.state.rbBoden && /android/i.test(navigator.userAgent))) { absichern(); return obenHinweis("Sie sind schon auf der Startseite.", 1800); }
+    clearTimeout(schlussUhr); schlussUhr = setTimeout(absichern, 3000);
+    obenHinweis("Noch einmal zurück schließt die App.", 3000);
+  }
+  if (istHub) {
+    document.addEventListener("click", function () { if (schlussUhr) absichern(); }, true);   // vor jedem Link: sonst fehlt danach die Ebene „Start“
+    addEventListener("pageshow", function () { setTimeout(absichern, 0); });
+  }
   // Hinweis oben, damit Suche und Favoriten frei bleiben
-  function obenHinweis() {
+  function obenHinweis(wort, dauer) {
     var h = document.getElementById("rb-oben");
     if (!h) {
       h = document.createElement("div"); h.id = "rb-oben"; h.setAttribute("role", "status");
       h.style.cssText = "position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:9999;box-sizing:border-box;min-height:48px;padding:14px 52px;border-radius:14px;background:#f2f2ef;color:#111;font:500 15px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center";
-      var text = document.createElement("span"); text.textContent = "Sie sind schon auf der Startseite.";
+      var text = document.createElement("span");
       h.appendChild(text); document.body.appendChild(h);
     }
-    h.hidden = false; kurz(h, { dauer: 1800, weg: function () { h.hidden = true; } });
+    h.querySelector("span").textContent = wort;
+    h.hidden = false; kurz(h, { dauer: dauer, weg: function () { h.hidden = true; } });
   }
 
   /* ---------- 6. Kurze Meldungen: Kreuz, seitlich wegwischen, von selbst ----------
@@ -432,6 +479,10 @@
       + (istHub ? ".logo-link{border-radius:12px;-webkit-tap-highlight-color:transparent}.logo-link:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}@media (hover:hover){.logo-link:hover{background:var(--flaeche)}}" : "");
     document.head.appendChild(stil);
     var logo = document.querySelector(".kopf .logo-link");
+    if (!istHub && logo && window.navigation && top === self) logo.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); heimwaerts(true);
+    });
     if (!istHub || !logo) return;
     logo.addEventListener("click", function (e) {
       if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -449,8 +500,12 @@
     history.pushState({ rbEbene: "modul" }, "");
   }
   // Auf der Startseite: Sperre gegen „Zurück“ in frühere Seiten (Microsoft-Anmeldung, zuletzt geschlossenes Modul)
-  if (istHub && !(history.state && history.state.rbEbene)) {
-    history.replaceState({ rbEbene: "wurzel" }, "");
+  // Ausnahme: Chat, Medien, KI nach der Rückkehr aus einem Modul neu geladen – „Start“ liegt schon darunter (C254)
+  function startDarunter() {
+    try { var n = window.navigation, v = n.entries()[n.currentEntry.index - 1]; return !!v && v.url.split("#")[0] === location.href.split("#")[0]; } catch (e) { return false; }
+  }
+  if (istHub && !(history.state && history.state.rbEbene) && !startDarunter()) {
+    history.replaceState({ rbEbene: "wurzel", rbBoden: history.length === 1 }, "");   // rbBoden: Davor liegt nichts mehr
     history.pushState({ rbEbene: "start" }, "");
   }
 })();
