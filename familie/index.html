@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Familie</title>
   <script src="/thema.js?v=1"></script>
-  <script>if (/^#gesundheit(\/|$)/.test(location.hash)) location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : ""));</script>
+  <script>if (/^#(gesundheit|routinen)(\/|$)/.test(location.hash)) location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : /routinen/.test(location.hash) ? "#routinen" : ""));</script>
   <script>
     (function () {
       var t = "dunkel";
@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://graph.microsoft.com" crossorigin>
   <link rel="icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=17">
+  <link rel="stylesheet" href="app.css?v=18">
 </head>
 <body>
   <header class="kopf">
@@ -42,9 +42,8 @@
   <div class="unten" id="unten">
     <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
     <button type="button" class="plus" aria-label="Neu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <nav class="nav fuenf" aria-label="Bereiche" hidden>
+    <nav class="nav vier" aria-label="Bereiche" hidden>
       <a href="#listen" data-b="listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8.5 5M11 7h9M4 12.5l1.5 1.5 3-3M11 13h9M11 19h9M5.5 19h.01"/></svg><span>Listen</span></a>
-      <a href="#routinen" data-b="routinen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg><span>Routinen</span></a>
       <a href="#geld" data-b="geld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6M9 12.5h6M9 16h3"/></svg><span>Darlehen</span></a>
       <a href="#haus" data-b="haus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4zM10 20v-5h4v5"/></svg><span>Haus</span></a>
       <a href="#wiki" data-b="wiki"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5zM8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span>Wiki</span></a>
@@ -69,9 +68,9 @@
   <script src="listen.js?v=2"></script>
   <script src="tagesdaten.js?v=3"></script>
   <script src="rauchfrei.js?v=2"></script>
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
   <script src="/gemeinsam.js?v=22" defer></script>
   <script src="/suchleiste.js?v=1" defer></script>
-  <script src="/sprachbefehl.js?v=27" defer></script>
+  <script src="/sprachbefehl.js?v=28" defer></script>
 </body>
 </html>

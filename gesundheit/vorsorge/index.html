@@ -25,11 +25,11 @@
   <link rel="preconnect" href="https://graph.microsoft.com" crossorigin>
   <link rel="icon" href="/familie/icons/icon-192.png">
   <link rel="preload" href="/familie/fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/familie/app.css?v=17">
+  <link rel="stylesheet" href="/familie/app.css?v=18">
   <link rel="stylesheet" href="/gesundheit/vorsorge/app.css?v=1">
 </head>
 <body>
-  <!-- Vorsorge und Rauchfrei im Modul Gesundheit. Oberfläche und Daten kommen aus der Familie (familie/app.js, GESUND). Skripte und Nummern wie in familie/index.html halten. -->
+  <!-- Routinen, Vorsorge und Rauchfrei im Modul Gesundheit. Oberfläche und Daten kommen aus der Familie (familie/app.js, GESUND). Skripte und Nummern wie in familie/index.html halten. -->
   <header class="kopf">
     <a class="logo-link" href="/" aria-label="Zum Hauptmenü" title="Zum Hauptmenü">←</a>
     <h1 id="titel">Gesundheit</h1>
@@ -42,7 +42,8 @@
     <div id="meldung" class="meldung" role="status" aria-live="polite"></div>
     <button type="button" class="plus" aria-label="Neu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <nav class="nav" aria-label="Gesundheit" hidden>
-      <a href="/gesundheit/#kraft" data-weg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6 8v8M9 6v12M15 6v12M18 8v8"/></svg><span>Kraft</span></a>
+      <a href="#routinen" data-b="routinen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg><span>Routinen</span></a>
+      <a href="/gesundheit/#kraft" data-weg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M6 8v8M9 6v12M15 6v12M18 8v8"/></svg><span>Training</span></a>
       <a href="/gesundheit/#laufen" data-weg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c4 0 3-5 7-5s3-5 7-5M5 19m-1.500 0a1.500 1.500 0 1 0 3 0 1.500 1.500 0 1 0-3 0M19 9V4l-3.500 1.500"/></svg><span>Laufen</span></a>
       <a href="#vorsorge" data-b="gesundheit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg><span>Vorsorge</span></a>
       <a href="#rauchfrei" data-b="rauchfrei"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h12v3H3zM18 14v3M21 14v3M4 5l16 15"/></svg><span>Rauchfrei</span></a>
@@ -67,9 +68,9 @@
   <script src="/familie/listen.js?v=2"></script>
   <script src="/familie/tagesdaten.js?v=3"></script>
   <script src="/familie/rauchfrei.js?v=2"></script>
-  <script src="/familie/app.js?v=31"></script>
+  <script src="/familie/app.js?v=32"></script>
   <script src="/gemeinsam.js?v=22" defer></script>
   <script src="/suchleiste.js?v=1" defer></script>
-  <script src="/sprachbefehl.js?v=27" defer></script>
+  <script src="/sprachbefehl.js?v=28" defer></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Familie – Oberfläche. Bereiche: Listen · Routinen · Darlehen (Verträge stehen seit C102 im Büro) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
+/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
    Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
@@ -8,10 +8,10 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z" };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-// Dieselbe Datei trägt auch Vorsorge und Rauchfrei im Modul Gesundheit (/gesundheit/vorsorge/). Die Daten bleiben in der Familien-Datei.
+// Dieselbe Datei trägt auch Routinen (C253), Vorsorge und Rauchfrei im Modul Gesundheit (/gesundheit/vorsorge/). Die Daten bleiben in der Familien-Datei.
 const GESUND = /^\/gesundheit\//.test(location.pathname);
-const BEREICHE = [["listen", "Listen"], ["routinen", "Routinen"], ["geld", "Darlehen"], ["haus", "Haus"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
-const aktuellerBereich = () => { if (GESUND) return "gesundheit"; const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+const BEREICHE = [["listen", "Listen"], ["geld", "Darlehen"], ["haus", "Haus"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
+const aktuellerBereich = () => { if (GESUND) return location.hash === "#routinen" ? "routinen" : "gesundheit"; const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 // C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
 const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
 const ICH = ["Peter", "Jana"];
@@ -158,7 +158,7 @@ function render() {
   kartenMerken();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
-  $("#stand").textContent = [offlineText(), o && !GESUND ? `${o} Routinen offen` : ""].filter(Boolean).join(" · ");
+  $("#stand").textContent = [offlineText(), o && GESUND ? `${o} Routinen offen` : ""].filter(Boolean).join(" · ");
   document.documentElement.style.setProperty("--nav-h", $(".nav").offsetHeight + "px");
 }
 const leerKarte = (t) => `<div class="karte"><p class="leer">${t}</p></div>`;
@@ -492,7 +492,7 @@ function binde(main) {
 }
 $(".plus").addEventListener("click", neuWahl);
 $$(".nav [data-weg]").forEach((a) => a.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.replace(a.href); }));   // Reiter der Nachbarseite: kein Verlaufseintrag
-addEventListener("hashchange", () => { offeneSeite = null; if (!GESUND && /^#gesundheit(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : "")); if (S.daten) render(); });
+addEventListener("hashchange", () => { offeneSeite = null; if (!GESUND && /^#(gesundheit|routinen)(\/|$)/.test(location.hash)) return location.replace("/gesundheit/vorsorge/" + (/rauchfrei/.test(location.hash) ? "#rauchfrei" : /routinen/.test(location.hash) ? "#routinen" : "")); if (S.daten) render(); });
 
 /* ---------- Übergabe an die Startseite ---------- */
 const cockpitDaten = () => RB_TAGE_FAMILIE.uebersicht(S.daten);
@@ -521,7 +521,7 @@ function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLo
 function zeigeLogin(text) {
   $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true; rfLeiste().hidden = true;
   $("#inhalt").innerHTML = `<div class="login"><img src="/familie/icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
-    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Gesundheitsdaten" : "Listen, Routinen, Verträge und Hausdaten"} liegen in eurem OneDrive.`)}</p>
+    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Routinen und Gesundheitsdaten" : "Listen, Verträge und Hausdaten"} liegen in eurem OneDrive.`)}</p>
     <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
   $("#btn-login").addEventListener("click", () => { if (GESUND) location.href = "/"; else AUTH.anmelden(); });   // Microsoft kennt nur die Adressen der Hauptmodule
 }
@@ -531,10 +531,10 @@ function zeigeLogin(text) {
 })();
 // Sprachbefehl (C60): „Neue Routine jeden Montag Altpapier“ → Formular vorausgefüllt, Sichern tippt der Mensch
 function auftragAusfuehren() {
-  if (GESUND) return;   // Routinen, Listen und Fristen gehören in die Familie
   let a = null;
   try { a = JSON.parse(sessionStorage.getItem("rb.auftrag") || "null"); } catch { a = null; }
   if (!a || a.modul !== "familie" || !S.daten || Date.now() - (a.zeit || 0) > 10 * 60e3) return;
+  if (GESUND !== (a.art === "routine")) { if (!GESUND) location.replace("/gesundheit/vorsorge/#routinen"); return; }   // C253: Routinen stehen in Gesundheit, Listen und Fristen in der Familie; der Auftrag bleibt liegen
   sessionStorage.removeItem("rb.auftrag");
   if (a.art === "routine") {
     F.routine({ text: a.text || "", wann: WANN.some(([w]) => w === a.wann) ? a.wann : "taeglich", zeit: TAGESZEIT.some(([z]) => z === a.tageszeit) ? a.tageszeit : "morgen", person: wer() });

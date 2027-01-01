@@ -392,7 +392,7 @@ async function suchdatenLaden() {
   for (const a of k?.aufgaben || []) if (!a.erledigt) z.push({ g: "Aufgaben", t: a.titel, s: [dd(a.faellig), a.person, a.bereich, a.notiz].filter(Boolean).join(" · "), u: a.id ? aufgabeLink(a.id) : "kalender/#aufgaben" });
   for (const t of k?.termine || []) z.push({ g: "Termine", t: t.titel, s: [dd(t.datum), t.zeit, t.ort, t.person, t.notiz].filter(Boolean).join(" · "), u: "kalender/#kalender" });
   for (const l of f?.listen || []) { z.push({ g: "Listen", t: l.name, s: `${l.punkte.filter((p) => !p.erledigt).length} offen`, u: "familie/#listen" }); for (const p of l.punkte) if (!p.erledigt) z.push({ g: "Listen", t: p.text, s: `auf „${l.name}“`, u: "familie/#listen" }); }
-  for (const r of f?.routinen || []) z.push({ g: "Routinen", t: r.text, s: r.person || "", u: "familie/#routinen" });
+  for (const r of f?.routinen || []) z.push({ g: "Routinen", t: r.text, s: r.person || "", u: "gesundheit/vorsorge/#routinen" });
   for (const v of f?.vertraege || []) z.push({ g: "Verträge", t: v.name, s: [v.art, v.anbieter, v.vertragsnummer, v.kategorie, v.notiz].filter(Boolean).join(" · "), u: "familie/#geld" });
   for (const x of f?.darlehen || []) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), x.betrag + " €"].join(" · "), u: "familie/#geld" });
   for (const x of f?.fristen || []) z.push({ g: "Fristen", t: x.titel, s: [dd(x.datum), x.objekt, x.notiz].filter(Boolean).join(" · "), u: "familie/#haus" });
@@ -491,10 +491,10 @@ document.getElementById("suche")?.addEventListener("input", (e) => { clearTimeou
 /* ---------- Favoriten und Mehr ---------- */
 const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
-  ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "familie/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
+  ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "gesundheit/vorsorge/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["haus", "Haus", "familie/#haus"], ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
   ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["trading", "Trading", "trading/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
-  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "gesundheit/vorsorge/"], ["kraft", "Krafttraining", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "gesundheit/vorsorge/#rauchfrei"],
+  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "gesundheit/vorsorge/"], ["kraft", "Training", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "gesundheit/vorsorge/#rauchfrei"],
   ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
 // Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
@@ -508,7 +508,7 @@ function favoritenRender() {
 }
 // „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln, am Handy zu, am PC offen; das Gerät merkt sich die Wahl
 const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "trading"]],
-  ["Familie", ["listen", "karten", "routinen", "haus", "darlehen", "wiki"]], ["Gesundheit", ["kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
+  ["Familie", ["listen", "karten", "haus", "darlehen", "wiki"]], ["Gesundheit", ["routinen", "kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
 function bereicheRender() {
   const box = $("#bereiche"), link = (z) => { const [t, u] = Array.isArray(z) ? z : ZIELE.find(([k]) => k === z).slice(1); return `<a href="${esc(u)}">${esc(t)}</a>`; };
   box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<div class="b-zeile"><b>${esc(n)}</b><div class="b-ziele">${l.map(link).join("")}</div></div>`).join("")}</div>`;
@@ -823,8 +823,8 @@ function starthilfeRender() {
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
-    <li><b>Familie</b>: Einkaufsliste und Listen, Routinen, Darlehen, Haus, Wiki.</li>
-    <li><b>Gesundheit</b>: Krafttraining, Laufen, Vorsorge, Rauchfrei.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Darlehen, Haus, Wiki.</li>
+    <li><b>Gesundheit</b>: Routinen, Training, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
     <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>

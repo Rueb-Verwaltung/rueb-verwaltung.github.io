@@ -78,7 +78,7 @@
     [/^(?:den\s+|die\s+)?(?:kalender|termine)$/, "kalender/#kalender", "Kalender"],
     [/^(?:die\s+)?(?:aufgaben|to-?dos?)$/, "kalender/#aufgaben", "Aufgaben"],
     [/^(?:die\s+)?(?:einkaufsliste|einkauf|listen?)$/, "familie/#listen", "Listen"],
-    [/^(?:die\s+)?(?:routinen?)$/, "familie/#routinen", "Routinen"],
+    [/^(?:die\s+)?(?:routinen?)$/, "gesundheit/vorsorge/#routinen", "Routinen"],
     [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "scan-eingang/#vertraege", "Verträge"],
     [/^(?:die\s+|das\s+)?(?:darlehen|leihgaben)$/, "familie/#geld", "Darlehen"],
     [/^(?:die\s+|das\s+)?(?:zählern?|zählerständen?|fristen|haus)$/, "familie/#haus", "Haus"],
@@ -461,7 +461,7 @@
     if (b.art === "kontostand") return auftrag({ modul: "realcash", art: "kontostand", konto: b.konto, betrag: b.betrag }, "realcash/#kalender");
     if (b.art === "verschieben") return auftrag({ modul: "kalender", art: "verschieben", titel: b.titel, datum: b.datum, uhrzeit: b.zeit }, "kalender/#aufgaben");
     if (b.art === "loeschen") return auftrag({ modul: "kalender", art: "loeschen", titel: b.titel }, "kalender/#aufgaben");
-    if (b.art === "routine") return auftrag({ modul: "familie", art: "routine", text: b.routine, wann: b.wann, tageszeit: b.zeit }, "familie/#routinen");
+    if (b.art === "routine") return auftrag({ modul: "familie", art: "routine", text: b.routine, wann: b.wann, tageszeit: b.zeit }, "gesundheit/vorsorge/#routinen");
     if (b.art === "posterledigt") return auftrag({ modul: "buero", art: "posterledigt", suche: b.suche }, "scan-eingang/#post");
     // C95: Einträge öffnen das passende Formular vorausgefüllt – gespeichert wird erst mit „Sichern“
     if (b.art === "unklar" || b.art === "eintrag") return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
