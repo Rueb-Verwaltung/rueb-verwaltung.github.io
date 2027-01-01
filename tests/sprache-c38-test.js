@@ -54,8 +54,7 @@ const tag = new Date().toLocaleDateString('sv');
   pruef('Frist ohne Datum: kein Speichern', r.fristX.art === 'frist' && !r.fristX.datum && /nicht erkannt/.test(r.fristX.text), r.fristX);
   pruef('Vertrag mit Betrag monatlich', r.vertrag.art === 'vertrag' && r.vertrag.name === 'Handy Telekom' && r.vertrag.betrag === 25 && r.vertrag.intervall === 'monat', r.vertrag);
   pruef('Vertrag 89,50 € jährlich', r.vertrag2.name === 'Haftpflicht' && r.vertrag2.betrag === 89.5 && r.vertrag2.intervall === 'jahr', r.vertrag2);
-  pruef('Zählerstand Strom 12.345', r.z.art === 'zaehlerstand' && r.z.zaehler === 'Strom' && r.z.wert === '12.345', r.z);
-  pruef('Zählerstand Wasser 345,6', r.z2.zaehler === 'Wasser' && r.z2.wert === '345,6', r.z2);
+  pruef('Zählerstand: keine eigene Ablage mehr, geht als Aufgabe in den Kalender (C253)', ['eintrag', 'unklar'].includes(r.z.art) && ['eintrag', 'unklar'].includes(r.z2.art), [r.z, r.z2]);
   pruef('Vorlesen erkannt (2 Formen)', r.vor.art === 'vorlesen' && r.vor2.art === 'vorlesen');
   pruef('Bisherige Befehle unverändert', r.alt.join() === 'liste,zuruf,abhaken,eintrag', r.alt);
   pruef('Datumsleser', JSON.stringify(r.d) === JSON.stringify(['2027-07-31', '2027-07-31', '2027-01-05', '2027-02-28', '2026-12-28', '2026-12-15', null, '2027-12-01']), r.d);
@@ -67,16 +66,6 @@ const tag = new Date().toLocaleDateString('sv');
   pruef('Vorgelesen auf Deutsch, nur Peters Einträge, sortiert', gesagt.length === 1 && gesagt[0][1] === 'de-DE' && gesagt[0][2] === 'Anna' && /stehen 2 Sachen an\. 9 Uhr 30: Zahnarzt\. 19 Uhr: Bio rausstellen\. Eine Aufgabe ist überfällig\. Ein offener Zuruf: Reifen wechseln\./.test(gesagt[0][0]) && !/Yoga/.test(gesagt[0][0]), gesagt);
   pruef('Text steht auch im Fenster', /Zahnarzt/.test(await p.innerText('#rb-vers')));
   await p.click('#rb-zu');
-  // Speichern: Zählerstände landen in Familie (Frist und Vertrag öffnen seit C95 das Formular – siehe sprache-c95-test.js)
-  for (const t of ['Zählerstand Strom 12.345', 'Zählerstand Gas 777']) {
-    await p.click('#rb-mikro'); await p.fill('#rb-text', t); await p.dispatchEvent('#rb-text', 'input'); await p.click('#rb-ok'); await p.waitForTimeout(700);
-  }
-  pruef('2 Dateien im Familie-Eingang', Object.keys(eingang).length === 2, Object.keys(eingang));
-  await p.goto('http://localhost:8780/familie/#haus'); await p.waitForTimeout(3500);
-  const st = fam.zaehler.find((z) => z.id === 'z1');
-  pruef('Strom-Stand beim vorhandenen Zähler', st.staende.length === 1 && st.staende[0].wert === '12.345' && st.staende[0].datum === tag, st);
-  pruef('Unbekannter Zähler „Gas“ neu angelegt', fam.zaehler.some((z) => z.name === 'Gas' && z.staende[0].wert === '777'), fam.zaehler);
-  pruef('Eingang geleert', Object.keys(eingang).length === 0, Object.keys(eingang));
   pruef('Keine JS-Fehler', !errs.length, errs);
   await b.close(); console.log(ok ? '\nC38: BESTANDEN' : '\nC38: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })();

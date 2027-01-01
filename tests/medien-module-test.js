@@ -13,7 +13,7 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   const mail = { id: 'M1', subject: 'Fotos und Video', from: { emailAddress: { name: 'Handwerker', address: 'info@dach.test' } }, toRecipients: [], receivedDateTime: '2026-12-19T08:12:00Z', hasAttachments: true, categories: [], isRead: true, bodyPreview: 'x', body: { contentType: 'text', content: 'Hallo' } };
   const kal = { version: 1, termine: [], verlauf: [], export: null, bereiche: [], aufgaben: [{ id: 'a1', titel: 'Video prüfen', bezug: { art: 'datei', id: 'KV', name: 'Mangel.webm' } }, { id: 'a2', titel: 'Bescheid prüfen', bezug: { art: 'datei', id: 'KP', name: 'Bescheid.pdf' } }] };
   const url = (n) => `https://x-my.sharepoint.test/personal/x/Documents/Familie App/Fotos/${n}`;
-  const fam = { version: 1, listen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], routinen: [], tagebuch: [], maengel: [{ id: 'm1', titel: 'Riss', datum: '2026-12-02', status: 'offen', foto: url('2026-12-02 aa.jpg') }, { id: 'm2', titel: 'Kratzer', datum: '2026-12-01', status: 'offen', foto: url('2026-12-01 bb.jpg') }] };
+  const fam = { version: 1, listen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], routinen: [], tagebuch: [], gesundheit: [{ id: 'm1', titel: 'Befund A', art: 'Befund', datum: '2026-12-02', datei: url('2026-12-02 aa.jpg') }, { id: 'm2', titel: 'Befund B', art: 'Befund', datum: '2026-12-01', datei: url('2026-12-01 bb.jpg') }] };
   const seite = async (adr) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'] });
     await ctx.route('https://graph.microsoft.com/**', (r) => {
@@ -67,9 +67,9 @@ const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" hei
   await p.click('#e-bezug'); await p.waitForSelector('dialog.anz');   // seit C207 in der App, OneDrive als Ausweg
   const [neu] = await Promise.all([p.context().waitForEvent('page'), p.click('.anz-od')]); await neu.waitForURL('https://od.test/KP', { timeout: 5000 }).catch(() => {});
   pruef('Kalender: PDF über den Knopf in OneDrive', neu.url() === 'https://od.test/KP', neu.url()); await p.context().close();
-  // Familie: Fotos der Mängel
-  p = await seite('familie/#haus'); await da(p, 'main a[data-foto]'); await p.click('main a[data-foto]');
-  pruef('Familie: Mangel-Foto in der App, 2 zum Durchwischen', await da(p, '.med-gross img') && (await p.innerText('.med-gross .leiste')).includes('(1/2)') && geholt.some((u) => /Fotos\/2026-12-02 aa\.jpg/.test(u)));
+  // Familien-Datei: Fotos der Befunde (Haus mit Mängeln ist seit C253 aufgelöst)
+  p = await seite('gesundheit/vorsorge/'); await da(p, 'main a[data-foto]'); await p.click('main a[data-foto]');
+  pruef('Familie: Befund-Foto in der App, 2 zum Durchwischen', await da(p, '.med-gross img') && (await p.innerText('.med-gross .leiste')).includes('(1/2)') && geholt.some((u) => /Fotos\/2026-12-02 aa\.jpg/.test(u)));
   await p.click('.med-gross [data-nach]'); pruef('Familie: nächstes Foto', await bis(p, "document.querySelector('.med-gross img')") && geholt.some((u) => /items\/Fbb\/thumbnails/.test(u))); await bild(p, 'familie');
   await p.click('.med-gross [data-zu]'); await p.waitForTimeout(300); pruef('Familie: kein Formular nebenbei geöffnet', await p.locator('dialog[open]').count() === 0);
   pruef('Player schreibt nichts', !schreib.some((s) => /messages|items|Fotos/.test(s)), schreib); pruef('Keine Fehler', errs.length === 0, errs);

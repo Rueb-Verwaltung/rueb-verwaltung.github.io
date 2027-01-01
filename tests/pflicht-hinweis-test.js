@@ -50,10 +50,10 @@ const AUS = process.env.BILDER;
   await p.fill('#e-titel', 'Zahnarzt'); pruef('Kalender: Hinweis nach Eingabe weg', !(await p.$('.rb-pflicht, .rb-fehlt')));
   await p.fill('#e-datum', ''); await absenden(p); await hinweis(p, 'Kalender, Datum fehlt', /Datum/, 'e-datum'); await ruhe(s, 'Kalender');
 
-  s = await seite('familie/#haus'); p = s.p;
-  await p.evaluate(() => F.zaehler()); await absenden(p); await hinweis(p, 'Familie, Zähler ohne Namen', /ausfüllen/, 'f-name');
+  s = await seite('familie/#wiki'); p = s.p;
+  await p.evaluate(() => F.karte()); await absenden(p); await hinweis(p, 'Familie, Karte ohne Namen', /ausfüllen/, 'f-name');
   await p.evaluate(() => document.querySelector('dialog[open]').close()); await p.waitForTimeout(300);
-  await p.evaluate(() => F.frist()); await absenden(p); await hinweis(p, 'Familie, Frist ohne Titel', /ausfüllen/, 'f-titel'); if (AUS) await p.screenshot({ path: AUS + '/pflicht-familie.png' });
+  await p.evaluate(() => F.wiki()); await absenden(p); await hinweis(p, 'Familie, Wiki-Seite ohne Titel', /ausfüllen/, 'f-titel'); if (AUS) await p.screenshot({ path: AUS + '/pflicht-familie.png' });
   await p.evaluate(() => document.querySelector('dialog[open]').close()); await p.evaluate(() => { location.hash = '#listen'; }); await p.waitForSelector('[data-neu-punkt]', { timeout: 30000 });
   await p.evaluate(() => document.querySelector('[data-neu-punkt]').requestSubmit()); pruef('Familie, Liste leer abgeschickt: Meldung', /auf die Liste/.test(await p.innerText('#meldung.an')));
   await ruhe(s, 'Familie');

@@ -1,4 +1,4 @@
-/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Haus (Fristen, Zähler, Mängel, Bautagebuch) · Wiki.
+/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Wiki (mit Briefen an Mieter und Angeboten). „Haus“ ist seit C253 aufgelöst: Fristen und Zähler sind Aufgaben im Kalender.
    Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
@@ -10,8 +10,8 @@ const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 // Dieselbe Datei trägt auch Routinen (C253), Vorsorge und Rauchfrei im Modul Gesundheit (/gesundheit/vorsorge/). Die Daten bleiben in der Familien-Datei.
 const GESUND = /^\/gesundheit\//.test(location.pathname);
-const BEREICHE = [["listen", "Listen"], ["geld", "Darlehen"], ["haus", "Haus"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
-const aktuellerBereich = () => { if (GESUND) return location.hash === "#routinen" ? "routinen" : "gesundheit"; const h = location.hash.slice(1).split("/")[0]; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
+const BEREICHE = [["listen", "Listen"], ["geld", "Darlehen"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
+const aktuellerBereich = () => { if (GESUND) return location.hash === "#routinen" ? "routinen" : "gesundheit"; const h = location.hash.slice(1).split("/")[0]; if (h === "haus") return "wiki"; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 // C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
 const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
 const ICH = ["Peter", "Jana"];
@@ -52,8 +52,8 @@ const routineHeute = (r, h = heute()) => r.wann === "taeglich" || r.wann === WT_
 const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
 
 /* ---------- Vorschläge von Claude ---------- */
-const SAMMLUNG_BEREICH = { staende: "haus", abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", zaehler: "haus", fristen: "haus", tagebuch: "haus", maengel: "haus", wiki: "wiki", karten: "karten" };
-const SAMMLUNG_TEXT = { staende: "Zählerstände", abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", zaehler: "Zähler", fristen: "Fristen", tagebuch: "Bautagebuch", maengel: "Mängel", wiki: "Wiki-Seiten", karten: "Kundenkarten" };
+const SAMMLUNG_BEREICH = { abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", wiki: "wiki", karten: "karten" };
+const SAMMLUNG_TEXT = { abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", wiki: "Wiki-Seiten", karten: "Kundenkarten" };
 const offlineText = () => { const n = OFFLINE.anzahl(); return n ? `Offline · ${n} Eingabe${n === 1 ? "" : "n"} warte${n === 1 ? "t" : "n"}` : S.offline ? "Offline · letzter Stand" : ""; };
 async function vorschlaegeLaden() {
   try {
@@ -111,26 +111,6 @@ async function sofortAnwenden() {
         if (n) status(`${n} abgehakt`);
         continue;
       }
-      if (v.sammlung === "staende") {
-        // Zählerstand per Sprache (C38): Zähler über den Namen finden, sonst neu anlegen
-        const norm = (s) => String(s || "").toLowerCase().replace(/[^a-zäöüß0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1);
-        const namen = [];
-        await speichern((d) => {
-          d.zaehler = d.zaehler || [];
-          for (const e of v.eintraege) {
-            const q = norm(e.zaehler);
-            const treffer = d.zaehler.filter((z) => { const w = norm(z.name); return q.length && q.every((x) => w.some((y) => y.startsWith(x) || x.startsWith(y))); });
-            let z = treffer.length === 1 ? treffer[0] : null;
-            if (!z) { z = { id: uid(), name: String(e.zaehler || "Zähler"), staende: [], angelegt: new Date().toISOString(), von: v.von || wer() }; d.zaehler.push(z); }
-            (z.staende = z.staende || []).push({ datum: e.datum || heute(), wert: String(e.wert), von: v.von || wer() });
-            namen.push(z.name);
-          }
-        });
-        await OD.loeschen(`${CFG.eingang}/${v.datei}`).catch(() => {});
-        S.vorschlaege = S.vorschlaege.filter((x) => x !== v);
-        status(`Zählerstand gesichert: ${namen.join(", ")}`);
-        continue;
-      }
       if (v.sammlung === "punkte") {
         await speichern((d) => {
           const name = String(v.liste || "Einkauf").trim();
@@ -154,7 +134,7 @@ function render() {
   $("#titel").textContent = GESUND ? "Gesundheit" : BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = rfAktiv();   // C248: dort liegt „Verlangen“ in der Daumenzone
   const main = $("#inhalt");
-  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, haus: viewHaus, gesundheit: viewGesundheit, wiki: viewWiki, karten: viewKarten }[b])();
+  main.innerHTML = vorschlagHtml(b) + ({ listen: viewListen, routinen: viewRoutinen, geld: viewGeld, gesundheit: viewGesundheit, wiki: viewWiki, karten: viewKarten }[b])();
   kartenMerken();
   binde(main);
   const o = (S.daten.routinen || []).filter((r) => meineRoutine(r) && routineHeute(r) && r.erledigt !== heute()).length;
@@ -246,24 +226,6 @@ function viewGeld() {
     ${d.length ? `<ul class="liste">${[...d].sort((a, b) => (b.datum || "").localeCompare(a.datum || "")).map((x) => `<li><button class="zeile" data-darlehen="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.bemerkung || "–")}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span><span class="num">${euro(zahl(x.betrag))}</span><span>${esc(x.richtung === "verliehen" ? "an" : "von")} ${esc(x.person || "")}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch nichts eingetragen.</p>`}</div>`;
 }
 
-function viewHaus() {
-  const h = heute(), D = S.daten;
-  const fr = [...D.fristen].filter((x) => !x.erledigt).sort((a, b) => (a.datum || "").localeCompare(b.datum || ""));
-  const ma = [...D.maengel].sort((a, b) => (a.status === "erledigt") - (b.status === "erledigt") || (b.datum || "").localeCompare(a.datum || ""));
-  const foto = (x) => (x.foto ? `<a class="foto-link" href="${esc(x.foto)}" data-foto target="_blank" rel="noopener">${ic("foto")}Foto</a>` : "");
-  return `<div class="karte"><div class="karte-kopf"><h2>Fristen</h2><span class="neben">${fr.length || ""}</span></div>
-    ${fr.length ? `<ul class="liste">${fr.map((x) => `<li class="a-zeile"><button type="button" class="haken" data-frist-ok="${esc(x.id)}" aria-label="„${esc(x.titel)}“ erledigt"></button><button class="zeile" data-frist="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span class="${x.datum < h ? "neg" : x.datum <= plusTage(h, 30) ? "bald" : ""}">${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine offenen Fristen (z. B. Nebenkostenabrechnung, Mietanpassung, Wartung).</p>`}</div>
-  <div class="karte"><div class="karte-kopf"><h2>Zähler</h2><span class="neben">${D.zaehler.length || ""}</span></div>
-    ${D.zaehler.length ? `<ul class="liste">${D.zaehler.map((z) => { const l = [...(z.staende || [])].sort((a, b) => b.datum.localeCompare(a.datum)); const v = l[1] && l[0] ? zahl(l[0].wert) - zahl(l[1].wert) : null;
-      return `<li><button class="zeile" data-zaehler="${esc(z.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(z.name)}</span><span class="zeile-sub">${l[0] ? `<span class="num">${esc(l[0].wert)} ${esc(z.einheit || "")}</span><span>${datumDe(l[0].datum)}</span>${v != null ? `<span class="num">+${v.toLocaleString("de-DE")} seit ${datumDe(l[1].datum)}</span>` : ""}` : "<span>noch kein Stand</span>"}${z.objekt ? `<span class="chip">${esc(z.objekt)}</span>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`; }).join("")}</ul>` : `<p class="leer">Noch keine Zähler (Strom, Wasser, Gas, PV-Erzeugung).</p>`}</div>
-  <div class="karte"><div class="karte-kopf"><h2>Mängel</h2><span class="neben">${ma.filter((x) => x.status !== "erledigt").length} offen</span></div>
-    ${ma.length ? `<ul class="liste">${ma.map((x) => `<li><button class="zeile" data-mangel="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel${x.status === "erledigt" ? " erledigt" : ""}">${esc(x.titel)}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span>${x.gewerk ? `<span class="chip">${esc(x.gewerk)}</span>` : ""}${x.ort ? `<span>${esc(x.ort)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Keine Mängel erfasst.</p>`}</div>
-  <div class="karte"><div class="karte-kopf"><h2>Bautagebuch</h2><span class="neben">${D.tagebuch.length || ""}</span></div>
-    ${D.tagebuch.length ? `<ul class="liste">${[...D.tagebuch].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 30).map((x) => `<li><button class="zeile" data-tagebuch="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.text.split("\n")[0].slice(0, 80))}</span><span class="zeile-sub"><span>${wochentag(x.datum)} ${datumDe(x.datum)}</span>${x.objekt ? `<span class="chip">${esc(x.objekt)}</span>` : ""}${foto(x)}</span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Einträge. Täglich kurz: wer war da, was ist passiert, Foto.</p>`}</div>
-  ${angebotsKarte()}
-  ${vorlagenKarte()}`;
-}
-
 function md(text) {
   const inl = (z) => esc(z).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   let html = "", liste = "";
@@ -300,7 +262,7 @@ function viewWiki() {
     <h2 style="margin:10px 0 6px">${esc(seite.titel)}</h2><div class="md">${md(seite.text)}</div><p class="hinweis">Geändert ${seite.geaendert ? new Date(seite.geaendert).toLocaleString("de-DE") : ""}${seite.von ? " von " + esc(seite.von) : ""}</p></div>`;
   return `<div class="karte"><div class="karte-kopf"><h2>Familien-Wiki</h2><span class="neben">${w.length || ""}</span></div>
     <p class="hinweis" style="margin:0 0 8px">Wichtige Nummern, Notfallinfos, Versicherungen, Hausinfos. <b>Keine Passwörter</b> – die gehören in den Passwortmanager.</p>
-    ${w.length ? `<ul class="liste">${w.map((x) => `<li><button class="zeile" data-seite="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span>${esc((x.text || "").replace(/[#*\-]/g, "").trim().slice(0, 60))}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Seite. Mit + anlegen.</p>`}</div>${einst}`;
+    ${w.length ? `<ul class="liste">${w.map((x) => `<li><button class="zeile" data-seite="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span>${esc((x.text || "").replace(/[#*\-]/g, "").trim().slice(0, 60))}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Seite. Mit + anlegen.</p>`}</div>${angebotsKarte()}${vorlagenKarte()}${einst}`;
 }
 
 /* ---------- Formulare ---------- */
@@ -403,41 +365,19 @@ const F = {
   gesundheit: (x = {}) => formular({ titel: x.id ? "Gesundheit" : "Neu: Gesundheit", sammlung: "gesundheit", werte: { art: "Vorsorge", person: wer(), datum: heute(), ...x },
     felder: [["titel", "Was? (z. B. Hautkrebs-Screening, Tetanus, Vitamin D)"], ["art", "Art", "select", G_ARTEN], ["person", "Person", "select", PERSONEN], ["datum", "Datum (zuletzt)", "date"],
       ["naechste", "Nächster Termin / Auffrischung", "date"], ["dosis", "Dosis / Wert"], ["arzt", "Arzt / Praxis"], ["datei", "Dokument / Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
-  frist: (x = {}) => formular({ titel: x.id ? "Frist" : "Neue Frist", sammlung: "fristen", werte: { datum: heute(), ...x }, felder: [["titel", "Was?"], ["datum", "Bis wann", "date"], ["objekt", "Objekt"], ["notiz", "Notiz", "textarea", 3]] }),
-  zaehler: (x = {}) => formular({ titel: x.id ? "Zähler" : "Neuer Zähler", sammlung: "zaehler", pflicht: "name", werte: { staende: [], ...x }, felder: [["name", "Zähler (z. B. Strom Wohnung VS)"], ["nummer", "Zählernummer"], ["einheit", "Einheit", "select", [["kWh", "kWh"], ["m³", "m³"], ["l", "Liter"], ["", "–"]]], ["objekt", "Objekt"]] }),
-  mangel: (x = {}) => formular({ titel: x.id ? "Mangel" : "Neuer Mangel", sammlung: "maengel", werte: { datum: heute(), status: "offen", ...x },
-    felder: [["titel", "Was ist kaputt / fehlt?"], ["ort", "Wo (Raum)"], ["gewerk", "Gewerk / Firma"], ["datum", "Festgestellt am", "date"], ["status", "Status", "select", [["offen", "offen"], ["gemeldet", "gemeldet"], ["erledigt", "erledigt"]]], ["foto", "Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
-  tagebuch: (x = {}) => formular({ titel: x.id ? "Bautagebuch" : "Neuer Eintrag", sammlung: "tagebuch", pflicht: "text", werte: { datum: heute(), ...x },
-    felder: [["datum", "Datum", "date"], ["objekt", "Objekt"], ["text", "Was ist passiert? Wer war da?", "textarea", 5], ["foto", "Foto", "foto"]] }),
   karte: (x = {}) => formular({ titel: x.id ? "Kundenkarte" : "Neue Kundenkarte", sammlung: "karten", pflicht: "name", werte: { format: "code128", farbe: KARTEN_FARBEN[0][0], person: x.id ? "" : "Familie", ...x },
     felder: [["name", "Name (z. B. Rewe, Payback, dm)"], ["nummer", "Kartennummer (von der Karte oder aus der App)"], ["format", "Code-Art", "select", KARTEN_FORMATE], ["farbe", "Farbe", "select", KARTEN_FARBEN], ["person", "Wessen Karte", "select", PERSONEN], ["logo", "Logo (optional, Bild vom Handy – z. B. Ausschnitt vom App-Symbol)", "logo"], ["notiz", "Notiz (z. B. Coupons vorher in der App aktivieren)", "textarea", 2]],
     nachSpeichern: (id) => setTimeout(() => karteZeigen(id), 80) }),
   wiki: (x = {}) => formular({ titel: x.id ? "Seite bearbeiten" : "Neue Seite", sammlung: "wiki", werte: x, felder: [["titel", "Titel"], ["text", "Inhalt (# Überschrift, - Liste, **fett**)", "textarea", 12]], nachSpeichern: (id) => { offeneSeite = id; } }),
 };
-function zaehlerStand(z) {
-  const dlg = blattOeffnen(blattHtml(z.name, `<div class="feldgruppe">${feldHtml(["datum", "Datum", "date"], { datum: heute() })}${feldHtml(["wert", `Stand${z.einheit ? " in " + z.einheit : ""}`, "number"], {})}${feldHtml(["foto", "Foto vom Zähler", "foto"], {})}</div>
-    ${(z.staende || []).length ? `<div class="gruppen-titel">Bisherige Stände</div><div class="feldgruppe">${[...z.staende].sort((a, b) => b.datum.localeCompare(a.datum)).map((s) => `<div class="feld"><span class="lbl">${datumDe(s.datum)}</span><span class="wert num">${esc(s.wert)} ${esc(z.einheit || "")}${s.foto ? ` · <a href="${esc(s.foto)}" data-foto target="_blank" rel="noopener">Foto</a>` : ""}</span></div>`).join("")}</div>` : ""}`,
-    `<button type="button" class="knopf" id="z-bearb">Zähler bearbeiten</button><button type="submit" class="knopf primaer">Stand sichern</button>`, "zform"));
-  $("#z-bearb", dlg).addEventListener("click", () => F.zaehler(z));
-  $("#zform").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const s = { datum: $("#f-datum", dlg).value, wert: $("#f-wert", dlg).value.trim() };
-    if (!s.datum) { $("#f-datum", dlg).focus(); status("Bitte das Datum angeben.", true); return; }
-    if (!s.wert) { $("#f-wert", dlg).focus(); status("Bitte den Zählerstand als Zahl angeben.", true); return; }
-    const f = $("#f-foto", dlg).files[0];
-    if (f) { status("Foto wird hochgeladen …"); s.foto = await fotoHochladen(f).catch(() => ""); }
-    try { await speichern((d) => { const y = d.zaehler.find((x) => x.id === z.id); (y.staende = y.staende || []).push(s); }); dlg.close(); status("Stand gesichert"); render(); } catch (err) { fehler(err); }
-  });
-}
 function neuWahl() {
   const b = aktuellerBereich();
   if (b === "listen") return F.liste();
   if (b === "routinen") return F.routine();
-  if (b === "wiki") return F.wiki();
   if (b === "gesundheit") return F.gesundheit();
   if (b === "karten") return F.karte();
   if (b === "geld") return F.darlehen();
-  const wahl = [["frist", "Frist"], ["zaehler", "Zähler"], ["mangel", "Mangel"], ["tagebuch", "Bautagebuch"], ["angebot", "Angebot"]];
+  const wahl = [["wiki", "Wiki-Seite"], ["angebot", "Angebot"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
 }
@@ -471,16 +411,8 @@ function binde(main) {
   $$("[data-routine-bearb]", main).forEach((b) => b.addEventListener("click", () => F.routine(finde("routinen", b.dataset.routineBearb))));
   $$("[data-vertrag]", main).forEach((b) => b.addEventListener("click", () => F.vertrag(finde("vertraege", b.dataset.vertrag))));
   $$("[data-darlehen]", main).forEach((b) => b.addEventListener("click", () => F.darlehen(finde("darlehen", b.dataset.darlehen))));
-  $$("[data-frist]", main).forEach((b) => b.addEventListener("click", () => F.frist(finde("fristen", b.dataset.frist))));
-  $$("[data-frist-ok]", main).forEach((b) => b.addEventListener("click", async () => {
-    b.classList.add("an");
-    try { await speichern((d) => { d.fristen.find((y) => y.id === b.dataset.fristOk).erledigt = heute(); }); status("Frist erledigt"); render(); } catch (e) { fehler(e); }
-  }));
-  $$("[data-zaehler]", main).forEach((b) => b.addEventListener("click", () => zaehlerStand(finde("zaehler", b.dataset.zaehler))));
   $$("[data-gesundheit]", main).forEach((b) => b.addEventListener("click", () => F.gesundheit(finde("gesundheit", b.dataset.gesundheit))));
-  $$("[data-mangel]", main).forEach((b) => b.addEventListener("click", () => F.mangel(finde("maengel", b.dataset.mangel))));
   $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
-  $$("[data-tagebuch]", main).forEach((b) => b.addEventListener("click", () => F.tagebuch(finde("tagebuch", b.dataset.tagebuch))));
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; render(); }));
   $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
   $$("[data-ang-gewerk]", main).forEach((b) => b.addEventListener("click", () => angebotVergleichZeigen(b.dataset.angGewerk)));
@@ -521,7 +453,7 @@ function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLo
 function zeigeLogin(text) {
   $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true; rfLeiste().hidden = true;
   $("#inhalt").innerHTML = `<div class="login"><img src="/familie/icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
-    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Routinen und Gesundheitsdaten" : "Listen, Verträge und Hausdaten"} liegen in eurem OneDrive.`)}</p>
+    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Routinen und Gesundheitsdaten" : "Listen, Darlehen und Wiki"} liegen in eurem OneDrive.`)}</p>
     <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
   $("#btn-login").addEventListener("click", () => { if (GESUND) location.href = "/"; else AUTH.anmelden(); });   // Microsoft kennt nur die Adressen der Hauptmodule
 }
@@ -534,14 +466,15 @@ function auftragAusfuehren() {
   let a = null;
   try { a = JSON.parse(sessionStorage.getItem("rb.auftrag") || "null"); } catch { a = null; }
   if (!a || a.modul !== "familie" || !S.daten || Date.now() - (a.zeit || 0) > 10 * 60e3) return;
-  if (GESUND !== (a.art === "routine")) { if (!GESUND) location.replace("/gesundheit/vorsorge/#routinen"); return; }   // C253: Routinen stehen in Gesundheit, Listen und Fristen in der Familie; der Auftrag bleibt liegen
+  if (GESUND !== (a.art === "routine")) { if (!GESUND) location.replace("/gesundheit/vorsorge/#routinen"); return; }   // C253: Routinen stehen in Gesundheit, Listen in der Familie; der Auftrag bleibt liegen
   sessionStorage.removeItem("rb.auftrag");
   if (a.art === "routine") {
     F.routine({ text: a.text || "", wann: WANN.some(([w]) => w === a.wann) ? a.wann : "taeglich", zeit: TAGESZEIT.some(([z]) => z === a.tageszeit) ? a.tageszeit : "morgen", person: wer() });
     status("Routine vorbereitet – bitte prüfen und sichern");
   }
   // C95: Sprachbefehl → Formular vorausgefüllt, gespeichert wird erst mit „Sichern“ / „Hinzufügen“
-  if (a.art === "frist") { F.frist({ titel: a.titel || "", datum: a.datum || heute(), notiz: "per Sprache" }); status("Frist vorbereitet – bitte prüfen und sichern"); }
+  // C253: Fristen sind Aufgaben im Kalender; ein Auftrag aus einer älteren Fassung wird dorthin weitergereicht
+  if (a.art === "frist") { sessionStorage.setItem("rb.auftrag", JSON.stringify({ modul: "kalender", art: "neu", typ: "aufgabe", sprache: `${a.titel || "Frist"}${a.datum ? " " + datumDe(a.datum) : ""}`, zeit: Date.now() })); location.href = "/kalender/#kalender"; return; }
   // C102: Verträge stehen im Büro; ein Auftrag aus einer älteren Fassung wird dorthin weitergereicht
   if (a.art === "vertrag") { sessionStorage.setItem("rb.auftrag", JSON.stringify({ ...a, modul: "buero" })); location.href = "/scan-eingang/#vertraege"; return; }
   if (a.art === "liste") listeVorschlag(a.liste || "Einkauf", (a.punkte || []).filter(Boolean));

@@ -1,7 +1,7 @@
 // C249: Wechselt man den Bereich direkt nach dem Schließen eines Blatts, bleibt der Wechsel bestehen (gemeinsam.js).
 // Start: Testserver auf 8780 (siehe datenerhalt-test.js), dann: node tests/blatt-wechsel-c249-test.js
 const { chromium } = require('playwright');
-const SEITEN = ['', 'familie/#haus', 'kalender/#aufgaben', 'realcash/#heute', 'scan-eingang/#post'];
+const SEITEN = ['', 'familie/#wiki', 'kalender/#aufgaben', 'realcash/#heute', 'scan-eingang/#post'];
 const WANN = ['gleich', 'imClose', 0, 2, 5, 40];   // Zeitpunkt: vor, im oder ms nach dem Ereignis „close“
 (async () => {
   const b = await chromium.launch(); let ok = true, n = 0;

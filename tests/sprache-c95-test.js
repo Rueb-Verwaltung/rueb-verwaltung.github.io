@@ -51,7 +51,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return i
   await p.click('#lv-form [type="submit"]'); await p.waitForTimeout(1500);
   pruef('Nach „Hinzufügen“ auf der Liste', fam.listen[0].punkte.map((x) => x.text).join() === 'Salz,Milch,Eier', fam.listen[0].punkte);
 
-  // 4) Frist → Familie-Formular
+  // 4) Frist → Aufgabe im Kalender (C253)
   await sag('Frist Steuererklärung bis 31. Juli'); await p.waitForTimeout(1500);
   const fr = await p.evaluate(() => [...document.querySelectorAll('#dlg input')].map((x) => x.value));
   pruef('Frist-Formular vorausgefüllt', fr.includes('Steuererklärung') && fr.some((v) => /-07-31$/.test(v)), fr);

@@ -21,7 +21,10 @@ const { chromium, devices } = require('playwright');
  await p.click('.nav a:nth-child(3)'); await p.waitForURL('**/gesundheit/#laufen'); await p.waitForTimeout(500); ok('Reiter Laufen', (await nav())[2][5]);
  await p.goBack(); await p.waitForTimeout(1500); ok('Zurück führt ins Hauptmenü, nicht noch einmal zur Vorsorge', new URL(p.url()).pathname === '/');
  for (const [h, z] of [['#gesundheit', '/gesundheit/vorsorge/'], ['#gesundheit/rauchfrei', '/gesundheit/vorsorge/#rauchfrei'], ['#routinen', '/gesundheit/vorsorge/#routinen']]) { await p.goto('about:blank'); await p.goto(B + 'familie/' + h); await p.waitForTimeout(900); ok('Alter Link ' + h, p.url().endsWith(z)); }
- await p.goto(B + 'familie/'); await p.waitForTimeout(1000); ok('Familie ohne Gesundheit und Routinen', !/Gesundheit|Routinen/.test(await p.innerText('.nav')) && (await nav()).length === 4);
+ await p.goto(B + 'familie/'); await p.waitForTimeout(1000); ok('Familie ohne Gesundheit, Routinen und Haus', !/Gesundheit|Routinen|Haus/.test(await p.innerText('.nav')) && (await nav()).length === 3);
+ await p.goto('about:blank'); await p.goto(B + 'familie/#haus'); await p.waitForTimeout(900); ok('Alter Link Haus zeigt Wiki mit Briefen an Mieter', (await p.innerText('#titel')) === 'Wiki' && (await p.innerText('main')).includes('Briefe an Mieter'));
+ if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/wiki.png' });
+ await p.goto(B + 'familie/'); await p.waitForTimeout(900);
  await p.evaluate(() => { location.hash = '#gesundheit/rauchfrei'; }); await p.waitForTimeout(900); ok('Wechsel in offener Familie', p.url().endsWith('/vorsorge/#rauchfrei'));
  await p.goto(B + 'familie/'); await p.waitForTimeout(800); await p.evaluate(() => { location.hash = '#routinen'; }); await p.waitForTimeout(900); ok('Routinen aus offener Familie', p.url().endsWith('/vorsorge/#routinen'));
  if (process.env.BILDER) { await p.screenshot({ path: process.env.BILDER + '/routinen.png' }); await p.goto(B + 'familie/'); await p.waitForTimeout(900); await p.screenshot({ path: process.env.BILDER + '/familie.png' }); }

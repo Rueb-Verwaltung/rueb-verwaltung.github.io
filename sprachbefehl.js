@@ -81,7 +81,7 @@
     [/^(?:die\s+)?(?:routinen?)$/, "gesundheit/vorsorge/#routinen", "Routinen"],
     [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "scan-eingang/#vertraege", "Verträge"],
     [/^(?:die\s+|das\s+)?(?:darlehen|leihgaben)$/, "familie/#geld", "Darlehen"],
-    [/^(?:die\s+|das\s+)?(?:zählern?|zählerständen?|fristen|haus)$/, "familie/#haus", "Haus"],
+    [/^(?:die\s+)?fristen$/, "kalender/#aufgaben", "Aufgaben"],
     [/^(?:die\s+)?(?:gesundheit)$/, "gesundheit/", "Gesundheit"],
     [/^(?:die\s+)?(?:vorsorge)$/, "gesundheit/vorsorge/", "Vorsorge"],
     [/^(?:das\s+)?(?:wiki)$/, "familie/#wiki", "Wiki"],
@@ -188,7 +188,7 @@
     m = /^frist(?:\s+für)?[:,]?\s+(.+?)\s+bis\s+(.+)$/i.exec(t) || /^(.+?)\s+muss\s+bis\s+(.+?)\s+(?:erledigt|fertig|abgegeben|bezahlt|eingereicht)(?:\s+sein)?$/i.exec(t);
     if (m) {
       var fd = datumAus(m[2]);
-      return { art: "frist", titel: gross(m[1]), datum: fd, text: fd ? "Frist „" + gross(m[1]) + "“ bis " + fd.split("-").reverse().join(".") + " (Familie → Haus)" : "Frist „" + gross(m[1]) + "“ – Datum nicht erkannt, bitte z. B. „bis 31. Juli“ sagen" };
+      return { art: "frist", titel: gross(m[1]), datum: fd, text: fd ? "Frist „" + gross(m[1]) + "“ bis " + fd.split("-").reverse().join(".") + " (Aufgabe im Kalender)" : "Frist „" + gross(m[1]) + "“ – Datum nicht erkannt, bitte z. B. „bis 31. Juli“ sagen" };
     }
     // Vertrag (C38): „Vertrag Handy Telekom 25 Euro monatlich“ · „Neuer Vertrag Haftpflicht 89 € jährlich“
     m = /^(?:neuer\s+)?vertrag[:,]?\s+(.+)$/i.exec(t);
@@ -198,9 +198,6 @@
       var name = gross(rest.replace(/(\d+(?:[.,]\d{1,2})?)\s*(?:€|euro)/i, "").replace(/\b(?:monatlich|im monat|pro monat|vierteljährlich|im quartal|pro quartal|halbjährlich|jährlich|im jahr|pro jahr)\b/gi, "").replace(/\s+/g, " ").trim());
       if (name) return { art: "vertrag", name: name, betrag: betrag, intervall: iv, text: "Vertrag „" + name + "“" + (betrag != null ? ", " + betrag.toLocaleString("de-DE") + " € " + { monat: "monatlich", quartal: "vierteljährlich", halbjahr: "halbjährlich", jahr: "jährlich" }[iv] : "") + " (Büro → Verträge; Bereich und Frist dort ergänzen)" };
     }
-    // Zählerstand (C38): „Zählerstand Strom 12345“ · „Zählerstand Wasser 345,6 Kubikmeter“
-    m = /^z(?:ä|ae)hlerstand(?:\s+(?:für|vom|von))?\s+(.+?)[:,]?\s+(\d[\d.]*(?:,\d+)?)\s*(?:kwh|kilowattstunden|m³|kubikmeter|liter)?$/i.exec(t);
-    if (m) return { art: "zaehlerstand", zaehler: gross(m[1]), wert: m[2], text: "Zählerstand „" + gross(m[1]) + "“: " + m[2] + " (heute, Familie → Haus)" };
     // Liste: „Milch und Brot auf die Einkaufsliste (setzen)“ · „Einkaufsliste: Milch, Brot“ · „Schreib Milch auf die Einkaufsliste“
     m = /^(?:(?:schreib|setz|pack|trag)e?\s+)?(.+?)\s+(?:auf|in|zur|zu)\s+(?:die|der|den|meine|unsere|unserer)?\s*([a-zäöüß]+?)-?liste(?:\s+(?:setzen|schreiben|packen|hinzufügen|eintragen))?$/i.exec(t)
       || (function () { var x = /^([a-zäöüß]+?)-?liste:?\s+(.+)$/i.exec(t); return x ? [x[0], x[2], x[1]] : null; })();
@@ -320,7 +317,7 @@
   /* Kalender und Familie frisch aus den Moduldaten (C221), gerechnet mit dem Baustein des Moduls; geht das nicht, gilt die Übergabedatei */
   var DIREKT = {
     "kalender.json": { daten: "Kalender App/kalender-daten.json", baustein: "RB_TAGE", skript: "/kalender/tagesdaten.js?v=1" },
-    "familie.json": { daten: "Familie App/familie-daten.json", baustein: "RB_TAGE_FAMILIE", skript: "/familie/tagesdaten.js?v=1" },
+    "familie.json": { daten: "Familie App/familie-daten.json", baustein: "RB_TAGE_FAMILIE", skript: "/familie/tagesdaten.js?v=4" },
   };
   function bausteinLaden(d) {
     if (window[d.baustein]) return Promise.resolve(window[d.baustein]);
@@ -336,7 +333,7 @@
     return Promise.all([cockpitLesen(datei), Promise.race([dateiLesen(d.daten), new Promise(function (ok) { setTimeout(ok, 4000, null); })]), bausteinLaden(d)]).then(function (x) { return (x[1] && x[2] && x[2].ausDaten(x[1], x[0])) || x[0]; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
-  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“, „Zählerstand Strom 12.345“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
+  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
   // Auftrag an ein anderes Modul: über sessionStorage (gleicher Tab), das Modul führt ihn beim Laden aus
   function auftrag(daten, ziel) {
     if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
@@ -465,9 +462,8 @@
     if (b.art === "posterledigt") return auftrag({ modul: "buero", art: "posterledigt", suche: b.suche }, "scan-eingang/#post");
     // C95: Einträge öffnen das passende Formular vorausgefüllt – gespeichert wird erst mit „Sichern“
     if (b.art === "unklar" || b.art === "eintrag") return auftrag({ modul: "kalender", art: "neu", sprache: b.sprache, typ: b.typ || "aufgabe" }, "kalender/#kalender");
-    if (b.art === "frist") return auftrag({ modul: "familie", art: "frist", titel: b.titel, datum: b.datum || "" }, "familie/#haus");
+    if (b.art === "frist") return auftrag({ modul: "kalender", art: "neu", typ: "aufgabe", sprache: b.titel + (b.datum ? " " + b.datum.split("-").reverse().join(".") : "") }, "kalender/#kalender");
     if (b.art === "vertrag") return auftrag({ modul: "buero", art: "vertrag", name: b.name, betrag: b.betrag != null ? String(b.betrag) : "", intervall: b.intervall }, "scan-eingang/#vertraege");
-    if (b.art === "zaehlerstand") { var h = new Date(); return ablegen(EINGANG.familie, Object.assign(basis, { sammlung: "staende", eintraege: [{ zaehler: b.zaehler, wert: b.wert, datum: iso(h) }] })); }
     if (b.art === "liste") return auftrag({ modul: "familie", art: "liste", liste: b.liste, punkte: b.punkte }, "familie/#listen");
     if (b.art === "abhaken") { var x = Object.assign(basis, { sammlung: "abhaken", eintraege: [{ titel: b.titel }] }); return Promise.all([ablegen(EINGANG.kalender, x), ablegen(EINGANG.familie, x)]).then(function () { uebernehmen(); }); }
     if (b.art === "zuruf") {
@@ -526,7 +522,7 @@
 
   var feld = function () { return dlg.querySelector("#rb-text"); };
   var LESEN = { vorlesen: 1, frage: 1, hilfe: 1 };
-  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" || b.art === "liste" || b.art === "frist" || b.art === "vertrag" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "eintrag" || b.art === "unklar" ? "Weiter zum Kalender" : "Speichern"; }
+  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" || b.art === "liste" || b.art === "vertrag" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "eintrag" || b.art === "frist" || b.art === "unklar" ? "Weiter zum Kalender" : "Speichern"; }
   var befehl = null, erkennung = null;
   var AUTO_WEITER = { eintrag: 1, liste: 1, frist: 1, vertrag: 1, routine: 1, verschieben: 1, oeffnen: 1, einmalzahlung: 1, kontostand: 1 };
   var RANG = { unklar: 0, abhaken: 1, eintrag: 2 };

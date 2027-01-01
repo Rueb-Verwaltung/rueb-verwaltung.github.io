@@ -26,7 +26,7 @@ const { chromium, devices } = require('playwright');
   await ctx.route('https://dl.test/d', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(daten) }));
   await ctx.addInitScript(() => { localStorage.setItem('fa.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('rb.person', '"Peter"'); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto('http://localhost:8780/familie/#haus'); await p.waitForTimeout(2500);
+  await p.goto('http://localhost:8780/familie/#wiki'); await p.waitForTimeout(2500);
   const t = await p.textContent('main');
   pr('Haus: Karte Angebote mit Gewerken', /Angebote/.test(t) && (await p.$$('[data-ang-gewerk]')).length === 2, t.slice(0, 400));
 

@@ -54,13 +54,13 @@ Claude oder andere Module legen Vorschläge als JSON-Datei in einen Eingang-Ordn
 | Eingang | sammlung | Felder je Eintrag |
 |---|---|---|
 | `Kalender App/Eingang` | `eintraege` | titel, datum, zeit, person, bereich, notiz, mitHaken (false = Termin) |
-| `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `darlehen`, `zaehler`, `fristen`, `tagebuch`, `maengel`, `wiki` | wie im Modul |
+| `Familie App/Eingang` | `listen`, `routinen`, `vertraege`, `darlehen`, `wiki` | wie im Modul |
 
 Im Eingang des Kalenders liegt daneben das Format `rueb-ergaenzung` 1 (C204): Es ergänzt eine bestehende Aufgabe über ihre `id`, statt eine neue anzulegen. Aufbau siehe `ergaenzen.js` im Kalender.
 
 ## Familie (`/familie/`)
 
-Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Haus (Fristen, Zähler mit Foto, Mängel mit Foto, Bautagebuch), Wiki (ohne Passwörter). Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Wiki (ohne Passwörter; darunter Briefe an Mieter und Angebote). „Haus“ ist seit C253 aufgelöst, Fristen und Zählerablesung sind Aufgaben im Kalender. Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
 
 ### Kundenkarten (ab Familie 0.7)
 - `familie/#karten` zeigt alle Kundenkarten an einem Ort. Ein Tipp zeigt den Code groß auf weißem Grund, und der Bildschirm bleibt an.
@@ -100,10 +100,9 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 | Gesagt | Wirkung |
 |---|---|
 | „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus Kalender und Familie (direkt aus den Moduldaten, sonst aus `kalender.json`/`familie.json`) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
-| „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Familie → Haus → Fristen (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
+| „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Aufgabe im Kalender, seit C253 (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
 | „Vertrag Handy Telekom 25 Euro monatlich“ | Büro → Verträge (Formular vorausgefüllt; Bereich und Frist dort ergänzen) |
-| „Zählerstand Strom 12.345“ | Stand mit heutigem Datum beim passenden Zähler; gibt es keinen eindeutigen, wird ein neuer Zähler angelegt (Sammlung `staende` im Familie-Eingang) |
-| „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Haus, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
+| „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
 | „Was steht morgen an?“ · „… diese Woche“ | liest Kalender, Familie und Real-Cash-Zahlungen für den Zeitraum vor |
 | „Wie viel muss heute aufs Konto?“ | liest `kennzahlen` aus `realcash.json` vor (Marke, Planstand, Abstand, Einmalzahlungen, echter Stand) |
 | „Was liegt im Büro?“ · „Was steht auf der Einkaufsliste?“ | liest `scan-eingang.json` bzw. die offenen Punkte der Liste (nur lesend aus `familie-daten.json`) vor |
@@ -124,7 +123,7 @@ Haus → „Briefe an Mieter“: Neue Staffel (Erinnerung bei Staffelmiete, § 5
 
 ## Familie: Angebotsvergleich Handwerker (C28)
 
-Haus → „Angebote“: Angebote je Gewerk erfassen (+ → Angebot). Die App rechnet einen Wertungspreis (brutto nach Nachlass und Skonto plus Eventual- und Stundenlohnposten), rechnet die Positionen nach, zeigt Lücken quer über alle Angebote und markiert Risiken: Gewährleistung unter 5 Jahren (§ 634a BGB, VOB/B 4 Jahre), Vorauszahlung, abgelaufene Bindefrist, weniger als drei Angebote. Die Empfehlung nimmt das günstigste Angebot ohne rote Punkte. Bindefristen offener Angebote erscheinen auf der Startseite. Daten liegen in der Familien-Datei im OneDrive (`angebote`).
+Wiki → „Angebote“ (bis C253 unter Haus): Angebote je Gewerk erfassen (+ → Angebot). Die App rechnet einen Wertungspreis (brutto nach Nachlass und Skonto plus Eventual- und Stundenlohnposten), rechnet die Positionen nach, zeigt Lücken quer über alle Angebote und markiert Risiken: Gewährleistung unter 5 Jahren (§ 634a BGB, VOB/B 4 Jahre), Vorauszahlung, abgelaufene Bindefrist, weniger als drei Angebote. Die Empfehlung nimmt das günstigste Angebot ohne rote Punkte. Bindefristen offener Angebote erscheinen auf der Startseite. Daten liegen in der Familien-Datei im OneDrive (`angebote`).
 
 ## Chat (C96)
 

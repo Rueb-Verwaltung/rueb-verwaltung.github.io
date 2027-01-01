@@ -55,7 +55,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   pruef('Einmalzahlung „im März“ = 1. März', e2.bez === 'PV-Restrechnung' && e2.betrag === 3500 && /-03-01$/.test(e2.datum), e2);
   pruef('Eingang Tantieme am 30. April', e3.richtung === 'Zugang' && e3.bez === 'Tantieme' && e3.betrag === 10000 && /-04-30$/.test(e3.datum), e3);
   pruef('Kontostand Giro 3.450', k1.art === 'kontostand' && k1.konto === 'Giro' && k1.betrag === 3450, k1);
-  pruef('Bisherige Befehle unverändert', v.alt.join() === 'eintrag,liste,zuruf,abhaken,frist,zaehlerstand,vorlesen', v.alt);
+  pruef('Bisherige Befehle unverändert', v.alt.join() === 'eintrag,liste,zuruf,abhaken,frist,unklar,vorlesen', v.alt);
   pruef('Unklares wird nicht still zum Termin', v.unklar.art === 'unklar', v.unklar);
   const sag = async (t) => { await p.click('#rb-mikro'); await p.fill('#rb-text', t); await p.dispatchEvent('#rb-text', 'input'); const k = await p.innerText('#rb-ok'); await p.click('#rb-ok'); await p.waitForTimeout(900); return k; };
   const zuletzt = () => p.evaluate(() => window.__gesagt[window.__gesagt.length - 1] || '');

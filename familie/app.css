@@ -541,7 +541,6 @@ a.zeile { color: inherit; text-decoration: none; }
 .mikro.an { background: var(--marke); animation: puls 1.2s ease-in-out infinite; }
 @keyframes puls { 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .mikro.an { animation: none; } }
-.nav.vier { grid-template-columns: repeat(4, 1fr); }
 .nav.fuenf { grid-template-columns: repeat(5, 1fr); }
 .nav.fuenf a span { font-size: 12px; }
 
