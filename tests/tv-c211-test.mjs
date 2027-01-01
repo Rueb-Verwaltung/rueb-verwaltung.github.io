@@ -117,13 +117,14 @@ try {
 
   // Diashow (C252): Anhalten und Fortsetzen wirken auf dem Fernseher, Fotos wechseln von selbst
   const show = (l) => P.frage(`localStorage.setItem("rb.diashow.sek", "4"); RB_MEDIEN.zeigen(${l}, 0, { diashow: true })`), v1 = `{ id: "V1", name: "3 Fest.webm", file: {}, video: {}, size: ${clip.length} }`, f = (n) => `{ id: "${n}", name: "${n}.jpg", file: {}, image: {} }`;
-  stromGeht = true; await show(`[${v1}]`); pruef("Diashow: Video beginnt auf dem Fernseher von vorn", await T.bis(`${V}?.currentTime > 0.3 && ${V}.currentTime < 30`));
+  await warten(600); stromGeht = true; await show(`[${v1}]`); pruef("Diashow: Video beginnt auf dem Fernseher von vorn", await T.bis(`${V}?.currentTime > 0.3 && ${V}.currentTime < 30`));
   await P.frage(`document.querySelector("[data-show]").click()`); pruef("Diashow: Pause hält den Fernseher an", await T.bis(`${V}.paused`));
   await P.frage(`document.querySelector("[data-show]").click()`); pruef("Diashow: Weiter läuft auf dem Fernseher", await T.bis(`!${V}.paused`));
   await P.frage(`document.querySelector(".med-gross [data-spiel]").click()`); pruef("Diashow: Fernbedienung und Pause-Knopf gehen zusammen", await T.bis(`${V}.paused`) && /Weiter/.test(await P.frage(`document.querySelector("[data-show]").textContent`)));
-  await show(`[${f("F1")}, ${f("F2")}]`); await T.bis(`!!document.querySelector("#buehne img")`); const bild1 = await T.frage(`document.querySelector("#buehne img")?.src`);
+  const zu = async () => { await P.tippe(".med-gross [data-zu]"); await T.bis(`!document.querySelector("#buehne :is(img, video)")`); await warten(400); };   // Schließen geht einen Schritt im Verlauf zurück
+  await zu(); await show(`[${f("F1")}, ${f("F2")}]`); await T.bis(`!!document.querySelector("#buehne img")`); const bild1 = await T.frage(`document.querySelector("#buehne img")?.src`);
   pruef("Diashow: Fotos wechseln auf dem Fernseher von selbst", await T.bis(`(document.querySelector("#buehne img")?.src || ${JSON.stringify(bild1)}) !== ${JSON.stringify(bild1)}`, 12000));
-  await P.frage(`RB_MEDIEN.schliessen()`); await T.bis(`!document.querySelector("#buehne img")`);
+  await P.frage(`document.querySelector("[data-show]").click()`); await zu();
 
   await P.tippe('[data-sicht="2"]'); await T.bis(`${V}?.currentTime > 0`); await P.tippe(".med-gross [data-tv]"); await P.tippe("[data-trennen]"); await warten(400);
   pruef("Trennen: Fernseher zeigt neuen Code", await T.bis(codeDa) && await T.frage(`document.querySelector("#code").textContent`) !== code);
