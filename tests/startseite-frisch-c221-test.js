@@ -110,7 +110,7 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
     legen(w, FJ, { format: 'rueb-cockpit', version: 1, modul: 'familie', name: 'Familie', link: 'x', stand: '2026-01-01T08:00:00Z', eintraege: [e('f:f2', 'Frist erledigt', plus(0))] });
     legen(w, 'Wiedervorlage/' + plus(1) + ' Unterlagen Jana', 'x');
     const { ctx, p } = await kontext(w); const t = await p.start();
-    pruef('(d) Familie: erledigte Frist weg, neue da', /Frist neu/.test(t) && !/Frist erledigt/.test(t) && /Vorsorge: Kontrolle/.test(t), t);
+    pruef('(d) Familie: keine Fristen mehr aus der Familie (C253), Vorsorge da', !/Frist neu|Frist erledigt/.test(t) && /Vorsorge: Kontrolle/.test(t), t);
     const start = await p.evaluate(() => Object.fromEntries(LS.get('cache', []).map((m) => [m.modul, m])));
     const ohne = ({ stand, _direkt, ...m }) => JSON.stringify(m);
     const k = await ctx.newPage(); await k.goto('http://localhost:8780/kalender/#kalender'); await k.waitForTimeout(2000);
@@ -159,7 +159,7 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
     pruef('(e) Keine Fehler', !p.errs.length, p.errs); await ctx.close();
   }
   { // Vorlesen: auf der Startseite und in einem Modul ohne die Bausteine
-    const w = welt(); legen(w, KAL, kalender()); legen(w, KJ, uebergabe([e('a1', 'Abgehakte Aufgabe', plus(0)), e('wv:alt', 'Wiedervorlage: Zähler ablesen', plus(0))])); legen(w, FAM, { version: 1, listen: [], fristen: [{ id: 'f1', titel: 'Frist neu', datum: plus(0) }] });
+    const w = welt(); legen(w, KAL, kalender()); legen(w, KJ, uebergabe([e('a1', 'Abgehakte Aufgabe', plus(0)), e('wv:alt', 'Wiedervorlage: Zähler ablesen', plus(0))])); legen(w, FAM, { version: 1, listen: [], gesundheit: [{ id: 'g1', titel: 'Kontrolle neu', art: 'Vorsorge', naechste: plus(0) }] });
     const { ctx, p } = await kontext(w);
     const lies = async (seite, warte = 1500) => {
       await p.goto('http://localhost:8780/' + seite); await p.waitForTimeout(1800);
@@ -167,7 +167,7 @@ const iso = (d) => d.toLocaleDateString('sv'), plus = (n) => { const d = new Dat
       return p.innerText('body');
     };
     for (const s of ['#heute', 'scan-eingang/#post']) { const t = await lies(s); const v = (/Hallo Peter[^\n]*/.exec(t) || [''])[0];
-      pruef(`Vorlesen frisch (${s})`, /Neue Aufgabe/.test(v) && !/Abgehakte/.test(v) && /Zähler ablesen/.test(v) && /Frist neu/.test(v), v || t.slice(0, 400)); }
+      pruef(`Vorlesen frisch (${s})`, /Neue Aufgabe/.test(v) && !/Abgehakte/.test(v) && /Zähler ablesen/.test(v) && /Kontrolle neu/.test(v), v || t.slice(0, 400)); }
     w.stoerung = [KAL]; const v = (/Hallo Peter[^\n]*/.exec(await lies('#heute', 5500)) || [''])[0]; pruef('Vorlesen: Rückfall auf kalender.json', /Abgehakte Aufgabe/.test(v), v);
     await ctx.close();
   }
