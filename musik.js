@@ -250,9 +250,10 @@
       if (window.MediaMetadata) ms.metadata = x ? new MediaMetadata({ title: titel(x), artist: x.audio?.artist || "", album: x.audio?.album || "Musik", artwork: [c ? { src: c.url, sizes: "512x512", type: c.typ } : { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] }) : null;
     }
     // Titelwechsel, Laden und Warten aufs Netz sind keine Pause: Sonst verschwindet der Player vom Sperrbildschirm (C236)
-    const dran = laeuft() || (!S.halt && !unterbrochen() && (S.laedt || S.uhr || (ton.ended && S.i + 1 < S.reihe.length)));
+    const dran = sollSpielen();
     ms.playbackState = !x ? "none" : dran ? "playing" : "paused";
   }
+  const sollSpielen = () => laeuft() || (!S.halt && !unterbrochen() && (S.laedt || S.uhr || (ton.ended && S.i + 1 < S.reihe.length)));
 
   // Bei zwei Tonspuren kennt Android die Stelle im Lied nicht von selbst: für den Balken auf dem Sperrbildschirm ansagen
   function stelleMelden() {
@@ -525,5 +526,5 @@
     if (!e.persisted) return; let m = null; try { m = JSON.parse(sessionStorage.getItem(MERK)); } catch {}
     if (m?.lief && S.i >= 0 && !laeuft() && Date.now() - m.seit < VON_SELBST) weiter(); else zeigen();
   });
-  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: S.reihe.filter((x) => vorrat.get(x)?.url).map((x) => x.name) }) };
+  window.RB_MUSIK = { oeffnen, starten, zeigen, titel, anhalten, sitzung, laeuft, dran: sollSpielen, stand: () => ({ i: S.i, stelle: S.ab || S.stelle, namen: S.reihe.map((x) => x.name), zufall: S.zufall, vorgeladen: S.reihe.filter((x) => vorrat.get(x)?.url).map((x) => x.name) }) };
 })();

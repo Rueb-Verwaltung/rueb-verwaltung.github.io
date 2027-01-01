@@ -47,8 +47,9 @@
   function sammler(ordnerId, melden) {
     const offen = [kinder(ordnerId) + FELDER]; let frisch = [], gesehen = [], laeuft = 0, gelesen = 0, halt = false, letztes = null;
     const s = { fehler: null, anzahl: () => frisch.length + gesehen.length, fertig: () => halt || (!offen.length && !laeuft), stopp() { halt = true; offen.length = 0; },
-      ziehen() {
-        if (!frisch.length && s.fertig()) { frisch = gesehen; gesehen = []; }
+      // notfalls: lieber wiederholen als stehen bleiben, solange ein Ordner noch auf sich warten lässt
+      ziehen(notfalls) {
+        if (!frisch.length && (notfalls || s.fertig())) { frisch = gesehen; gesehen = []; }
         if (!frisch.length) return null;
         let i = Math.floor(Math.random() * frisch.length); if (frisch[i] === letztes && frisch.length > 1) i = (i + 1) % frisch.length;
         const x = letztes = frisch[i]; frisch[i] = frisch[frisch.length - 1]; frisch.pop(); gesehen.push(x); return x;
@@ -142,10 +143,11 @@
       showAb(); showKnopf.disabled = true; showKnopf.textContent = "Diashow wird zusammengestellt …"; let spaet = false, an = false;
       const pruefen = (s) => {
         if (an || s !== show) return;
+        if (window.RB_MEDIEN.offen() || document.querySelector(".mu, dialog[open]")) return showAb();   // inzwischen etwas anderes geöffnet
         if (!s.anzahl()) { if (s.fertig()) { const e = s.fehler; showAb(); alert(e ? (e.offline ? "Keine Verbindung – die Diashow gibt es nur online." : "Konnte nicht laden: " + e.message) : "Hier gibt es keine Fotos oder Videos für die Diashow."); } return; }
         if (!spaet && !s.fertig() && s.anzahl() < 100) return;
         an = true; clearTimeout(showUhr); showKnopf.disabled = false; showKnopf.textContent = "▶ Diashow";
-        const reihe = [], mehr = () => { for (let i = 0; i < 6; i++) { const x = s.ziehen(); if (!x) break; reihe.push(x); } }; mehr();
+        const reihe = [], mehr = (notfalls) => { for (let i = 0; i < (notfalls ? 1 : 6); i++) { const x = s.ziehen(notfalls); if (!x) break; reihe.push(x); } }; mehr();
         window.RB_MEDIEN.zeigen(reihe, 0, { mehr, diashow: true, ende: () => { if (s === show) showAb(); } });
       };
       const s = show = sammler(stapel[stapel.length - 1].id, pruefen); showUhr = setTimeout(() => { spaet = true; pruefen(s); }, 4000);

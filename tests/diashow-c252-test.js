@@ -11,16 +11,17 @@ const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height=
   const ordner = (id, name) => ({ id, name, folder: { childCount: 5 } });
   async function neu(baum) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), p = await ctx.newPage();
-    const o = { errs: [], schreib: [], orig: [], listen: [] }; p.on('pageerror', (e) => o.errs.push(e.message)); o.meldungen = []; p.on('dialog', (d) => { o.meldungen.push(d.message()); d.accept(); });
+    const o = { errs: [], schreib: [], orig: [], listen: [] }; p.on('pageerror', (e) => o.errs.push(e.message)); o.meldungen = []; o.halt = new Set(); o.los = () => { o.halt.clear(); }; p.on('dialog', (d) => { o.meldungen.push(d.message()); d.accept(); });
     const kopf = { 'access-control-allow-origin': '*' };
-    await ctx.route('https://graph.microsoft.com/**', (r) => {
+    const frei = async (k) => { while (o.halt.has(k)) await new Promise((f) => setTimeout(f, 50)); };   // o.halt: Kennungen, deren Abruf hängt
+    await ctx.route('https://graph.microsoft.com/**', async (r) => {
       const u = decodeURIComponent(r.request().url()), m = r.request().method(), json = (d, s = 200) => r.fulfill({ status: s, headers: kopf, contentType: 'application/json', body: JSON.stringify(d) });
       if (m !== 'GET' && !u.endsWith('/$batch')) o.schreib.push(m + ' ' + u);
       let t = /\/root:\/Erinnerungen:\/children/.test(u) ? 'W' : (/\/items\/(\w+)\/children/.exec(u) || [])[1];
-      if (t) { if (u.includes('$select=id,name,size')) o.listen.push(t); if (u.includes('seite2')) t += '2'; const l = baum[t]; return l ? json({ value: l, ...(baum[t + '2'] ? { '@odata.nextLink': `https://graph.microsoft.com/v1.0/me/drive/items/${t}/children?seite2` } : {}) }) : json({}, 404); }
-      if ((t = /\/items\/F(\d+)\/thumbnails\//.exec(u))) return r.fulfill({ status: 200, headers: kopf, contentType: 'image/svg+xml', body: svg(+t[1]) });
+      if (t) { await frei(t); if (u.includes('$select=id,name,size')) o.listen.push(t); if (u.includes('seite2')) t += '2'; const l = baum[t]; return l ? json({ value: l, ...(baum[t + '2'] ? { '@odata.nextLink': `https://graph.microsoft.com/v1.0/me/drive/items/${t}/children?seite2` } : {}) }) : json({}, 404); }
+      if ((t = /\/items\/F(\d+)\/thumbnails\//.exec(u))) { await frei('F' + t[1]); return r.fulfill({ status: 200, headers: kopf, contentType: 'image/svg+xml', body: svg(+t[1]) }).catch(() => {}); }
       if ((t = /\/items\/(F\d+)\/content/.exec(u))) { o.orig.push(t[1]); return r.fulfill({ status: 200, headers: kopf, contentType: 'image/svg+xml', body: svg(1) }); }
-      if ((t = /\/items\/(V\d+)\/content/.exec(u))) return r.fulfill({ status: 200, headers: kopf, contentType: 'video/webm', body: clip });
+      if ((t = /\/items\/(V\d+)\/content/.exec(u))) { await frei(t[1]); return r.fulfill({ status: 200, headers: kopf, contentType: 'video/webm', body: clip }).catch(() => {}); }
       if ((t = /\/items\/([FV]\d+)(\?|$)/.exec(u))) return json({ id: t[1], size: 1000 });
       return json({}, 404);
     });
@@ -98,7 +99,7 @@ const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height=
     pruef('Keine Fehler (Videos)', !o.errs.length, o.errs);
     // Läuft Musik, bleibt sie an und das Video stumm
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.med-gross'));
-    await p.evaluate(() => { window.aus = 0; RB_MUSIK.laeuft = () => true; const a = RB_MUSIK.anhalten; RB_MUSIK.anhalten = () => { aus++; a(); }; });
+    await p.evaluate(() => { window.aus = 0; RB_MUSIK.dran = () => true; const a = RB_MUSIK.anhalten; RB_MUSIK.anhalten = () => { aus++; a(); }; });
     await p.click('[data-diashow]'); await spielt();
     pruef('Mit Musik: Video stumm, Musik bleibt an', await p.$eval('.med-gross video', (v) => v.muted) && (await p.evaluate(() => aus)) === 0);
     await o.ctx.close();
@@ -111,5 +112,40 @@ const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height=
     await p.click('[data-ordner="A"]'); await p.waitForFunction(() => /keine Fotos/.test(document.querySelector('.eri-flaeche').textContent)); pruef('Leerer Ordner ohne Knopf', !(await p.isVisible('[data-diashow]')));
     await o.ctx.close();
   }
+  // 4. Befunde der Gesamtprüfung: nichts hängt, nichts drängt sich vor
+  const weg = (p) => p.waitForFunction(() => !document.querySelector('.med-gross'));
+  await Promise.all([
+    (async () => {   // Ein Abruf antwortet nie
+      const o = await neu({ W: [foto('F1'), foto('F2')] }), { p } = o; await p.evaluate(() => localStorage.setItem('rb.diashow.sek', '4')); o.halt.add('F1'); o.halt.add('F2');
+      await p.click('[data-diashow]'); await p.waitForSelector('.med-gross'); const t = await o.titel(); o.halt.delete(/F1/.test(t) ? 'F2' : 'F1');
+      pruef('Hängender Abruf eines Fotos: geht trotzdem weiter', await o.wechsel(t, 40000).then(() => true, () => false)); o.los(); await o.ctx.close();
+    })(),
+    (async () => {   // Pause, während das Video noch lädt; Leertaste; Speicher
+      const o = await neu({ W: [video('V1', 'V1.webm'), video('V2', 'V2.webm')] }), { p } = o; o.halt.add('V1'); o.halt.add('V2');
+      await p.evaluate(() => { window.blobs = new Set(); const a = URL.createObjectURL, w = URL.revokeObjectURL; URL.createObjectURL = (d) => { const u = a.call(URL, d); if (/video/.test(d.type)) blobs.add(u); return u; }; URL.revokeObjectURL = (u) => { blobs.delete(u); w.call(URL, u); }; });
+      await p.click('[data-diashow]'); await p.waitForSelector('.med-gross'); await p.waitForTimeout(500); await p.keyboard.press(' ');
+      pruef('Leertaste direkt nach dem Start hält an', /Weiter/.test(await p.innerText('[data-show]').catch(() => '')));
+      if (await p.locator('.med-gross').count()) {
+        o.los(); await p.waitForSelector('.med-gross video'); await p.waitForTimeout(1200);
+        pruef('Pause während des Ladens: Video startet nicht', await p.$eval('.med-gross video', (v) => v.paused && v.controls));
+        await p.click('[data-show]'); await p.waitForFunction(() => document.querySelector('.med-gross video')?.currentTime > .3);
+        for (let i = 0; i < 3; i++) { const t = await o.titel(); await p.evaluate(() => document.querySelector('.med-gross [data-nach]').click()); await o.wechsel(t); }
+        pruef('Ganz geladene Videos sammeln sich nicht an', (await p.evaluate(() => blobs.size)) === 1, await p.evaluate(() => blobs.size));
+      }
+      await o.ctx.close();
+    })(),
+    (async () => {   // Ein Ordner antwortet nicht
+      const o = await neu({ W: [foto('F1'), foto('F2'), ordner('A', 'Lahm')], A: [foto('F3')] }), { p } = o; await p.evaluate(() => localStorage.setItem('rb.diashow.sek', '4')); o.halt.add('A');
+      await p.click('[data-diashow]'); await p.waitForSelector(bild, { timeout: 9000 }); let gut = true; for (let i = 0; i < 3 && gut; i++) gut = await o.wechsel(await o.titel(), 9000).then(() => true, () => false);
+      pruef('Lahmer Ordner: Diashow wiederholt, statt stehen zu bleiben', gut); o.los();
+      pruef('Später gefundene Bilder kommen dazu', await p.waitForFunction(() => /F3/.test(document.querySelector('.med-gross .leiste span').textContent), null, { timeout: 30000 }).then(() => true, () => false)); await o.ctx.close();
+    })(),
+    (async () => {   // Inzwischen ein Foto geöffnet
+      const o = await neu({ W: [foto('F1'), foto('F2'), ordner('A', 'Lahm')], A: [] }), { p } = o; o.halt.add('A');
+      await p.click('[data-diashow]'); await p.click('.eri-raster [data-i="0"]'); await p.waitForSelector(bild); await p.waitForTimeout(5000);
+      pruef('Inzwischen geöffnetes Foto bleibt offen', !(await p.isVisible('[data-show]')) && /F1/.test(await o.titel()) && await p.$eval('[data-diashow]', (k) => !k.disabled)); o.los();
+      await p.keyboard.press('Escape'); await weg(p); await o.ctx.close();
+    })(),
+  ]);
   await b.close(); console.log(ok ? 'DIASHOW: alles OK' : 'DIASHOW: FEHLER'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

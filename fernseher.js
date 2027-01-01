@@ -101,14 +101,14 @@
     }).catch(() => {});
   }
   function empfangen(v, b) {
-    if (b.t === "hole") liefern(v, b);
+    if (b.t === "hole") { if (jetzt && b.nr === jetzt.nr) jetzt.laedt(); liefern(v, b); }
     else if (b.t === "stand" && jetzt && b.nr === jetzt.nr) jetzt.stand(b);
   }
 
-  /* x auf den Fernseher bringen. h = { api, angaben, adresse } aus medien.js, stand(b) meldet { zeit, dauer, laeuft, ende, fehler } */
-  function zeigen(x, h, { video, ab = 0, stand = () => {} } = {}) {
+  /* x auf den Fernseher bringen. h = { api, angaben, adresse } aus medien.js, stand(b) meldet { zeit, dauer, laeuft, ende, fehler }, laedt() jeden Abruf eines Teilstücks (C252) */
+  function zeigen(x, h, { video, ab = 0, stand = () => {}, laedt = () => {} } = {}) {
     if (!verbunden()) return;
-    const j = jetzt = { nr: ++nr, stand, lager: new Map(), quelle: null };
+    const j = jetzt = { nr: ++nr, stand, laedt, lager: new Map(), quelle: null };
     j.quelle = (video ? film : foto)(x, h); j.quelle.catch((e) => { if (jetzt === j) stand({ fehler: e.offline || navigator.onLine === false ? "Keine Verbindung zum Internet." : "Die Datei ist gerade nicht abrufbar." }); });
     senden({ t: "zeigen", nr: j.nr, art: video ? "video" : "bild", ab });
   }

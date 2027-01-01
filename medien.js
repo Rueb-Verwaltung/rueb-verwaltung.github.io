@@ -58,7 +58,7 @@
     if (x.id) {
       const a = await angaben(x), s = b.ohneStrom.has(x) ? "" : await window.RB_LADEN.strom(x); if (s || a.url) return s || a.url;
       if (a.groesse > SICHERN_MAX) return "";
-      const url = URL.createObjectURL(await originalHolen(x, { max: SICHERN_MAX }));
+      const url = URL.createObjectURL(await originalHolen(x, { max: SICHERN_MAX, signal: b.show ? (b.filmAb ||= new AbortController()).signal : undefined }));
       if (B === b) b.urls.set(x, url); else URL.revokeObjectURL(url);
       return url;
     }
@@ -311,7 +311,8 @@
     });
     gesten(el, el.querySelector(".buehne"));
     if (diashow) showEinrichten(B);
-    el.showModal(); malen();
+    el.showModal(); if (diashow) el.querySelector("[data-show]").focus();   // Leertaste hält an, statt zu schließen
+    malen();
   }
   function beendet() { if (!B) return; const b = B; raeumen(); window.RB_FERNSEHER?.leeren(); B = null; if (b.show) { clearTimeout(b.show.leiste); b.show.an = false; wachHalten(b); } b.ende?.(); bilderRaeumen(b, []); b.urls.forEach((u) => URL.revokeObjectURL(u)); b.el.remove(); }
   function schliessen() { if (!B) return; B.el.close(); beendet(); }
@@ -367,16 +368,18 @@
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
   function raeumen() {
-    clearTimeout(B.show?.uhr); B.scharf = null;
+    clearTimeout(B.show?.uhr); B.scharf = B.fern = null; B.filmAb?.abort(); B.filmAb = null;
     B.sichern?.(); B.sichern = null; B.abmelden?.(); B.abmelden = null;
     B.fotoAb?.abort(); originalWeg(B); sichernEnde(B); marke(B, "");
     const v = B.el.querySelector("video, audio"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    if (B.show) for (const [x, u] of B.urls) { URL.revokeObjectURL(u); B.urls.delete(x); }   // läuft stundenlang: ganz geladene Videos nicht ansammeln
     if (B.poster) { URL.revokeObjectURL(B.poster); B.poster = ""; }
     window.RB_MUSIK?.sitzung?.();   // Sperrbildschirm wieder der Musik geben
   }
   async function malen() {
     raeumen(); zoom(1); bilderRaeumen(B, B.liste.slice(Math.max(0, B.i - 1), B.i + 1 + VORAUS), B.liste[B.i]);
-    const b = B, i = b.i, x = b.liste[i]; b.gezeigt = false; const q = (s) => b.el.querySelector(s), buehne = q(".buehne");
+    const b = B, i = b.i, x = b.liste[i]; b.gezeigt = false; if (b.show?.an) takt(b, STILLSTAND);   // hängt das Laden, geht es trotzdem weiter
+    const q = (s) => b.el.querySelector(s), buehne = q(".buehne");
     const aktuell = () => B === b && b.i === i;
     // Anhänge lassen sich bei unbekanntem Format herunterladen; Dateien aus OneDrive dort öffnen
     const hinweis = (t) => {
@@ -395,9 +398,10 @@
     if (b.mehr && i >= b.liste.length - 3) Promise.resolve(b.mehr()).then(() => { if (B === b) vorladen(b); if (B === b) q("[data-nach]").disabled = b.i === b.liste.length - 1; }, () => {});
     try {
       if (!x.id && x.finden) { x.id = await x.finden(); if (!aktuell()) return; }
-      const tv = window.RB_FERNSEHER?.verbunden(); if (tv && istBild(x)) RB_FERNSEHER.zeigen(x, { api, angaben, adresse });
+      const tv = window.RB_FERNSEHER?.verbunden(); // Diashow auf dem Fernseher: Die Zeit je Foto zählt erst, wenn er es zeigt
+      if (tv && istBild(x)) RB_FERNSEHER.zeigen(x, { api, angaben, adresse }, { stand: (s) => { if (aktuell() && b.show?.an) takt(b, s.fehler ? 3 : sekunden()); } });
       await (istBild(x) ? foto : tv && istVideo(x) ? fernbedienung : abspieler)(x, buehne, aktuell, hinweis); if (aktuell()) knoepfe();
-      if (aktuell() && b.show && buehne.querySelector("img")) { b.show.pech = 0; if (b.show.an) takt(b, sekunden()); }
+      if (aktuell() && b.show && buehne.querySelector("img")) { b.show.pech = 0; if (b.show.an && !tv) takt(b, sekunden()); }
     } catch (e) { hinweis(e.offline ? "Keine Verbindung – Medien gibt es nur online." : e.status === 404 ? "Datei nicht gefunden – evtl. verschoben oder gelöscht." : e.message); }
   }
   /* Vorladen (C203): die nächsten 5 Fotos und das vorherige, in der verkleinerten Fassung der Großansicht, einzeln
@@ -593,8 +597,8 @@
   const FRISCH = 45 * 60e3;   // alte Abruf-Links von OneDrive laufen nach etwa einer Stunde ab, der Weg über den Service Worker nicht
   async function abspieler(x, buehne, aktuell, hinweis) {
     // Läuft zur Diashow Musik, bleibt sie an und das Video stumm
-    const show = B.show, leise = !!(show?.an && window.RB_MUSIK?.laeuft?.()); if (!leise) window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
-    if (show?.an) takt(B, STILLSTAND);
+    const show = B.show, leise = !!(show?.an && window.RB_MUSIK?.dran?.()); if (!leise) window.RB_MUSIK?.anhalten?.(); const ruhe = pausen;
+    const lief = show?.an;
     const url = await adresse(x); if (!aktuell()) return;
     if (!url) return hinweis("Datei nicht abrufbar.");
     const v = document.createElement(istTon(x) ? "audio" : "video"), b = B; v.controls = !show?.an; v.muted = leise; v.playsInline = true; v.preload = "metadata"; v.setAttribute("aria-label", x.name);
@@ -642,8 +646,8 @@
       hinweis(navigator.onLine === false ? "Keine Verbindung." : `Dieses ${istTon(x) ? "Tonformat" : "Videoformat"} kann der Browser nicht abspielen.${x.webUrl ? " Oben auf „OneDrive“ tippen oder" : " Bitte"} die Datei in ${istTon(x) ? "MP3" : "MP4 (H.264)"} umwandeln.`);
     });
     v.src = url; buehne.replaceChildren(v); window.RB_MUSIK?.sitzung?.();
-    // iPhone erlaubt Ton nur nach einem Tipp: In der Diashow dann stumm
-    if (ruhe === pausen) v.play().catch((e) => { if (e.name === "NotAllowedError" && show?.an && aktuell()) { v.muted = true; v.play().catch(() => {}); } });   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
+    // Während des Ladens „Pause“ getippt: nicht starten. iPhone erlaubt Ton nur nach einem Tipp: In der Diashow dann stumm
+    if (ruhe === pausen && !(lief && !show.an)) v.play().catch((e) => { if (e.name === "NotAllowedError" && show?.an && aktuell()) { v.muted = true; v.play().catch(() => {}); } });   // ohne Erlaubnis bleibt der Startknopf stehen; Mikrofon inzwischen an: nicht starten
   }
 
   /* ---------- Diashow (C252) ----------
@@ -655,7 +659,7 @@
   async function weiter(b) {
     if (B !== b || !b.show.an) return;
     if (document.hidden || navigator.onLine === false) return takt(b, 2);   // Bild bleibt stehen, bis es weitergehen kann
-    const i = b.i; if (!b.liste[i + 1]) await b.mehr?.();
+    const i = b.i; if (!b.liste[i + 1]) await b.mehr?.(true);
     const n = b.liste[i + 1], v = n && b.bilder.get(n);
     if (v && !v.da) await Promise.race([v.fertig, new Promise((f) => setTimeout(f, 8000))]);   // lieber etwas länger stehen als ein leeres Bild
     if (B !== b || !b.show.an || b.i !== i) return;
@@ -674,9 +678,9 @@
     const s = b.show, k = b.el.querySelector("[data-show]"), v = b.el.querySelector("video"), img = b.el.querySelector(".buehne img");
     s.an = an; clearTimeout(s.uhr); b.el.classList.toggle("lauf", an); k.textContent = an ? "Pause" : "▶ Weiter"; k.setAttribute("aria-label", an ? "Diashow anhalten" : "Diashow fortsetzen");
     leisteZeigen(b); wachHalten(b); if (v) v.controls = !an;
-    if (!an) { v?.pause(); if (img) b.scharf?.(); return; }
+    if (!an) { v?.pause(); b.fern?.(false); if (img) b.scharf?.(); return; }
     s.pech = 0; if (b.stufe > 1) zoom(1);
-    if (v && !v.ended && !v.error) { takt(b, STILLSTAND); v.play().catch(() => {}); } else if (b.el.querySelector(".fern")) takt(b, STILLSTAND); else takt(b, img ? sekunden() : 5);   // noch nichts da: malen() stellt die Uhr neu, sobald das Bild steht
+    if (v && !v.ended && !v.error) { takt(b, STILLSTAND); v.play().catch(() => {}); } else if (b.fern) { takt(b, STILLSTAND); b.fern(true); } else takt(b, img ? sekunden() : 5);   // noch nichts da: malen() stellt die Uhr neu, sobald das Bild steht
   }
   function showEinrichten(b) {
     const k = b.el.querySelector("[data-show]"), t = b.el.querySelector("[data-tempo]"), text = () => { t.textContent = sekunden() + " s"; t.setAttribute("aria-label", `${sekunden()} Sekunden je Foto, ändern`); };
@@ -705,18 +709,18 @@
     const q = (s) => buehne.querySelector(s), balken = q("input"), [links, rechts] = buehne.querySelectorAll(".zeit span");
     const malenZeit = () => { balken.disabled = !laenge; balken.max = Math.floor(laenge) || 1; if (!zieht) balken.value = stelle; links.textContent = zeit(zieht ? +balken.value : stelle); rechts.textContent = laenge ? zeit(laenge) : ""; q("[data-spiel]").textContent = laeuft ? "Pause" : "Abspielen"; };
     const spulen = (s) => { stelle = Math.max(0, Math.min(s, laenge || s)); RB_FERNSEHER.senden({ t: "spulen", s: stelle }); malenZeit(); };
-    if (b.show?.an) takt(b, STILLSTAND);
+    b.fern = (an) => { laeuft = an; RB_FERNSEHER.senden({ t: an ? "play" : "pause" }); malenZeit(); };
     if (!b.show) b.sichern = () => { if (stelle > 0 && laenge) { b.stand.set(x, stelle); merken(x, stelle, laenge); } };
     balken.addEventListener("input", () => { zieht = true; malenZeit(); }); balken.addEventListener("change", () => { zieht = false; spulen(+balken.value); });
     for (const k of buehne.querySelectorAll("[data-um]")) k.addEventListener("click", () => spulen(stelle + +k.dataset.um));
-    q("[data-spiel]").addEventListener("click", () => { laeuft = !laeuft; RB_FERNSEHER.senden({ t: laeuft ? "play" : "pause" }); malenZeit(); });
+    q("[data-spiel]").addEventListener("click", () => { if (b.show && b.show.an === laeuft) showSetzen(b, !laeuft); else b.fern(!laeuft); });
     malenZeit();
-    RB_FERNSEHER.zeigen(x, { api, angaben, adresse }, { video: true, ab: stelle, stand: (s) => {
+    RB_FERNSEHER.zeigen(x, { api, angaben, adresse }, { video: true, ab: stelle, laedt: () => { if (aktuell() && b.show?.an && !laenge) takt(b, STILLSTAND); }, stand: (s) => {
       if (!aktuell()) return;
       if (s.fehler) { b.sichern = null; return hinweis(s.fehler); }
       if (!q(".fern")) return;
       stelle = s.zeit || 0; laenge = s.dauer || 0; laeuft = s.laeuft; malenZeit();
-      if (b.show?.an) { b.show.pech = 0; if (s.ende || stelle >= FILM_MAX) return void weiter(b); if (laeuft) takt(b, STILLSTAND); else clearTimeout(b.show.uhr); return; }
+      if (b.show?.an) { b.show.pech = 0; if (s.ende || stelle >= FILM_MAX) return void weiter(b); takt(b, STILLSTAND); return; }
       if (s.ende) { b.sichern = null; b.stand.delete(x); if (!b.show) merken(x, 0, laenge); if (istVideo(b.liste[b.i + 1] || { name: "" })) blaettern(1); }
       else if (Date.now() - gesichert > 5000) { gesichert = Date.now(); b.sichern?.(); }
     } });
