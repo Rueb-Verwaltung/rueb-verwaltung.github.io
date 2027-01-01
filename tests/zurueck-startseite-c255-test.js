@@ -34,15 +34,14 @@ const B = process.env.SEITE || 'http://localhost:8780/';
   const hinweis = (p) => p.evaluate(() => { const h = document.querySelector('#rb-oben'); return h && !h.hidden ? h.querySelector('span').textContent : ''; });
   const zurueck = async (p, ms = 900) => { await p.evaluate(() => { const h = document.querySelector('#rb-oben'); if (h) h.hidden = true; setTimeout(() => history.back(), 0); }); await p.waitForTimeout(ms); };
   const offen = (p) => p.$$eval('main details[open]', (l) => l.filter((d) => d.checkVisibility()).map((d) => d.className));
-  const auf = async (p) => { await p.click('.hinweis > summary'); await p.click('#bereiche > summary'); await p.click('.b-zeile:nth-child(4) > summary'); await p.waitForTimeout(150); };
+  const auf = async (p) => { await p.click('.hinweis > summary'); await p.click('#bereiche > summary'); await p.waitForTimeout(150); };
   const ende = (p) => p.context().close();
 
   await Promise.all([
     (async () => {   // Klappen
       const p = await neu(); pr('Start: alles zu', !(await offen(p)).length, await offen(p));
-      await auf(p); pr('Familie aufgeklappt zeigt ihre Ziele', await p.isVisible('#bereiche a[href="familie/#wiki"]') && !(await p.isVisible('#bereiche a[href="realcash/#plan"]')));
+      await auf(p); pr('„Alle Bereiche“ zeigt sofort alle Ziele (C256)', await p.isVisible('#bereiche a[href="familie/#wiki"]') && await p.isVisible('#bereiche a[href="realcash/#plan"]'));
       await p.evaluate(() => { geladenUm = 0; return auffrischen(); }); pr('Auffrischen lässt Aufgeklapptes offen', (await offen(p)).includes('hinweis') && (await offen(p)).includes('bereiche'), await offen(p));
-      await p.click('.b-zeile:nth-child(3) > summary'); await p.waitForTimeout(150); pr('Immer nur ein Modul offen', await p.$$eval('.b-zeile[open]', (l) => l.length) === 1);
       if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/c255-offen.png' });
       for (const h of ['ki', 'mehr']) { await p.click(`.reiter a[href="#${h}"]`); await p.waitForTimeout(300); await zurueck(p); pr(`${h}: Zurück führt auf Start, ohne Hinweis, alles zu`, daheim(p) && !(await hinweis(p)) && await p.isVisible('.module') && !(await offen(p)).length, [wo(p), await hinweis(p), await offen(p)]); await auf(p); }
       await p.click('a.modul[href="#chat"]'); await p.waitForTimeout(500); await zurueck(p); pr('Chat: Zurück führt auf Start, alles zu', daheim(p) && !(await hinweis(p)) && !(await offen(p)).length, [wo(p), await offen(p)]);
@@ -51,7 +50,7 @@ const B = process.env.SEITE || 'http://localhost:8780/';
     (async () => {   // Module, Verlauf wächst nicht
       const p = await neu();
       for (const [name, weg] of [['Geste', (q) => zurueck(q, 1500)], ['←-Taste', async (q) => { await q.click('.logo-link'); await q.waitForTimeout(1500); }]]) for (const ziel of ['familie/#wiki', 'realcash/#plan']) {
-        await auf(p); if (ziel.startsWith('real')) { await p.click('.b-zeile:nth-child(3) > summary'); await p.waitForTimeout(150); }
+        await auf(p); 
         await p.click(`#bereiche a[href="${ziel}"]`); await p.waitForTimeout(1500); await weg(p);
         const i = await p.evaluate(() => navigation.currentEntry.index);
         pr(`${ziel}, ${name}: auf Start, ohne Hinweis, alles zu, Verlauf nicht gewachsen`, daheim(p) && !(await hinweis(p)) && !(await offen(p)).length && i === 1, [wo(p), await hinweis(p), await offen(p), i]);
@@ -62,7 +61,7 @@ const B = process.env.SEITE || 'http://localhost:8780/';
       pr('Modul direkt nach dem Hinweis geöffnet: Zurück führt ohne Hinweis auf Start', daheim(p) && !(await hinweis(p)), [wo(p), await hinweis(p)]); await ende(p);
     })(),
     (async () => {   // Unterseite im Wiki
-      const p = await neu(); await p.click('#bereiche > summary'); await p.click('.b-zeile:nth-child(4) > summary'); await p.click('#bereiche a[href="familie/#wiki"]'); await p.waitForTimeout(1500);
+      const p = await neu(); await p.click('#bereiche > summary'); await p.click('#bereiche a[href="familie/#wiki"]'); await p.waitForTimeout(1500);
       await p.click('[data-seite="w1"]'); await p.waitForTimeout(200); pr('Wiki-Seite offen', await p.isVisible('#w-zurueck'));
       await p.click('[data-wiki="w1"]'); await p.waitForTimeout(300); await zurueck(p); pr('Zurück schließt zuerst das Blatt', !(await p.$('dialog[open]')) && await p.isVisible('#w-zurueck'));
       await zurueck(p); pr('Zurück führt zur Liste der Seiten', wo(p) === '/familie/#wiki' && await p.isVisible('[data-seite="w1"]'), wo(p));
@@ -84,7 +83,7 @@ const B = process.env.SEITE || 'http://localhost:8780/';
       pr('Rahmen, echter Verlauf: Zurück führt auf Start, ohne Hinweis', !(await p.evaluate(() => RB_MANTEL.offen())) && !(await hinweis(p)) && daheim(p), [wo(p), await hinweis(p)]); await ende(p);
     })(),
     (async () => {   // Funde der Gesamtprüfung
-      const p = await neu(); await p.click('#bereiche > summary'); await p.click('.b-zeile:nth-child(4) > summary'); await p.click('#bereiche a[href="familie/#wiki"]'); await p.waitForTimeout(1500);
+      const p = await neu(); await p.click('#bereiche > summary'); await p.click('#bereiche a[href="familie/#wiki"]'); await p.waitForTimeout(1500);
       await p.evaluate(() => { window.speichern = speichern = async (f) => { f(S.daten); }; F.wiki(); }); await p.waitForTimeout(300); await p.fill('#f-titel', 'Neue Seite Test'); await p.click('#fform button[type="submit"]'); await p.waitForTimeout(900);
       pr('Neue Wiki-Seite bleibt nach dem Sichern offen', await p.isVisible('#w-zurueck') && /Neue Seite Test/.test(await p.innerText('main')), (await p.innerText('main')).slice(0, 80));
       await zurueck(p); pr('Neue Wiki-Seite: Zurück führt zur Liste', wo(p) === '/familie/#wiki' && await p.isVisible('[data-seite="w1"]'), wo(p));

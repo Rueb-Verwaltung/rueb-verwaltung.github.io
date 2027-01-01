@@ -58,14 +58,11 @@ const path = require('path');
   const sag = async (t) => { await p.click('#rb-mikro'); await p.fill('#rb-text', t); await p.dispatchEvent('#rb-text', 'input'); await p.waitForTimeout(200); await p.click('#rb-ok'); await p.waitForTimeout(4000); };
   const formular = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#dlg [data-vt-f]')].map((x) => [x.dataset.vtF, x.value])));
   const familie = async () => { await p.goto('about:blank'); await p.goto('http://localhost:8780/familie/#geld'); await p.waitForTimeout(1800); };
-  // 1. Familie: nur noch Darlehen
-  await familie(); let t = await text();
-  pruef('Leere alte Liste ist weg, Darlehen bleiben', !/Vertr/i.test(t) && /Darlehen und Leihgaben/.test(t) && /Probe/.test(t), t);
-  pruef('Menüpunkt heißt „Darlehen“', (await p.innerText('.nav a[aria-current="page"]')) === 'Darlehen');
-  await bild(p, 'alt-1-familie');
-  await p.click('.plus'); await p.waitForTimeout(300);
-  pruef('Plus öffnet direkt das Darlehen', /Richtung/.test(await p.innerText('#dlg')) && !/Kündigungsfrist/.test(await p.innerText('#dlg')));
-  await p.click('#dlg [data-zu]');
+  // 1. Familie: keine Verträge mehr, Darlehen seit C257 in Finanzen
+  await familie(); let t;
+  pruef('Alte Adresse #geld führt zu Finanzen › Darlehen', /\/realcash\/#darlehen$/.test(p.url()), p.url());
+  await p.goto('about:blank'); await p.goto('http://localhost:8780/familie/#listen'); await p.waitForTimeout(1800);
+  pruef('Familie: Kundenkarten statt Darlehen in der Leiste', (await p.$$eval('.nav a', (l) => l.map((x) => x.textContent.trim()))).join() === 'Listen,Kundenkarten,Wiki');
   // 2. Sprache aus Familie → Büro, vorausgefüllt, noch nichts geschrieben
   await sag('Neuer Vertrag Testabo 89,50 € jährlich');
   let f = await formular();
@@ -84,7 +81,7 @@ const path = require('path');
   pruef('Aus Büro › Verträge › Kredite heraus: trotzdem ein Vertrag', f.Vertrag === 'Drittabo' && 'Rhythmus' in f, f);
   await p.click('#dlg [data-zu]'); await p.waitForTimeout(800);   // Schließen geht in der Verlaufsliste zurück, das muss vor dem Seitenwechsel fertig sein
   // 4. Auftrag einer älteren Fassung an Familie wird weitergereicht
-  await familie(); await p.evaluate(() => { sessionStorage.setItem('rb.auftrag', JSON.stringify({ modul: 'familie', art: 'vertrag', name: 'Altfassung', betrag: '3', intervall: 'monat', zeit: Date.now() })); location.reload(); }); await p.waitForTimeout(5000); f = await formular();
+  await p.goto('about:blank'); await p.goto('http://localhost:8780/familie/#listen'); await p.waitForTimeout(1800); await p.evaluate(() => { sessionStorage.setItem('rb.auftrag', JSON.stringify({ modul: 'familie', art: 'vertrag', name: 'Altfassung', betrag: '3', intervall: 'monat', zeit: Date.now() })); location.reload(); }); await p.waitForTimeout(5000); f = await formular();
   pruef('Alter Auftrag landet im Büro', /scan-eingang/.test(p.url()) && f.Vertrag === 'Altfassung', [p.url(), f]);
   // 5. Stehen doch noch alte Einträge in der Datei, bleiben sie sichtbar
   fam.vertraege = [{ id: 'v1', name: 'Altvertrag', betrag: '10', intervall: 'monat' }]; await familie(); t = await text();

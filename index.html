@@ -13,10 +13,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rüb-Verwaltung">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="manifest" href="manifest.webmanifest?v=8">
+  <link rel="manifest" href="manifest.webmanifest?v=9">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <script src="/thema.js?v=1"></script>
-  <script src="/schnell.js?v=2"></script>
+  <script src="/schnell.js?v=3"></script>
   <script src="/effekte.js?v=2"></script>
   <script src="/wischen.js?v=6"></script>
   <link rel="icon" href="icons/icon-192.png">
@@ -54,10 +54,8 @@
     h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
     .app-stand { margin: 0 0 0 auto; display: grid; text-align: right; font-size: 13px; line-height: 1.35; color: var(--text-2); white-space: nowrap; }
     @media (max-width: 350px) { .kopf { gap: 8px; } h1 { font-size: 18px; } .app-stand { font-size: 11px; } }
-    /* C237: Die ersten vier Module groß mit Stand, die übrigen klein in einer Reihe. Wer per Festhalten umsortiert (C180), bestimmt damit auch, was groß ist. */
-    .module { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px 8px; }
-    .module > a.modul { grid-column: span 6; }
-    .module > a.modul:nth-child(n+5) { grid-column: span 3; }
+    /* C256: Alle Module gleich groß in zwei Spalten, auch am PC. Reihenfolge durch Festhalten (C180). */
+    .module { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px 8px; }
     a.modul { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 64px;
       background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r);
       color: inherit; text-decoration: none; }
@@ -68,21 +66,14 @@
     .symbol svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.7;
       stroke-linecap: round; stroke-linejoin: round; }
     .text { flex: 1; min-width: 0; }
-    .module > a.modul { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: clamp(104px, 14dvh, 132px); padding: 14px; }
+    .module > a.modul { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: clamp(94px, 11.5dvh, 120px); padding: 8px 14px; }
     .module .text { flex: none; width: 100%; }
-    .module .symbol { width: 40px; height: 40px; }
+    .module .symbol { width: 36px; height: 36px; border-radius: 11px; }
+    .module .symbol svg { width: 22px; height: 22px; }
     .module .name { font-size: 18px; line-height: 1.25; }
     .module .zweck, .module .stand { display: block; font-size: 14px; line-height: 1.3; color: var(--text-2); }
     .module .stand { color: var(--text); font-weight: 600; }
     .module .stand:empty, .module .stand:not(:empty) + .zweck { display: none; }
-    .module > a.modul:nth-child(n+5) { min-height: 92px; padding: 10px 2px; align-items: center; justify-content: flex-start; text-align: center; }
-    .module > a.modul:nth-child(n+5) .symbol { width: 32px; height: 32px; border-radius: 10px; }
-    .module > a.modul:nth-child(n+5) .symbol svg { width: 20px; height: 20px; }
-    .module > a.modul:nth-child(n+5) .name { font-size: 14px; }
-    .module > a.modul:nth-child(n+5) .stand { font-size: 13px; }
-    @media (max-width: 380px) { .module > a.modul:nth-child(n+5) .name { font-size: 13px; } }
-    @media (max-width: 350px) { .module { column-gap: 6px; } .module > a.modul:nth-child(n+5) { padding: 10px 0; } .module > a.modul:nth-child(n+5) .name { font-size: 12px; } }
-    .module > a.modul:nth-child(n+5) .zweck { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .module .pfeil { display: none; }
     .name { display: block; font-size: 17px; font-weight: 600; }
     .zweck { display: block; color: var(--text-2); font-size: 14px; }
@@ -183,26 +174,19 @@
     .bereiche[open] > summary::after { transform: rotate(-135deg); }
     #bereiche-liste { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--r); overflow: hidden; }
     .b-zeile + .b-zeile { border-top: 1px solid var(--linie); }
-    .b-zeile > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; cursor: pointer; list-style: none; }
-    .b-zeile > summary::-webkit-details-marker { display: none; }
-    .b-zeile > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-    .b-zeile[open] > summary::after { transform: rotate(-135deg); }
-    .b-zeile > summary:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; border-radius: var(--r); }
-    .b-zeile b { flex: none; width: 82px; font-weight: 600; }
-    .b-zeile > summary > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text-2); }
-    .b-zeile[open] > summary > span { visibility: hidden; }
-    .b-ziele { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 14px 14px; }
-    .b-ziele a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 12px; background: var(--flaeche-2); border: 1px solid var(--linie); color: var(--text); text-decoration: none; }
-    .b-ziele a:active { background: var(--linie); }
-    .b-ziele a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    .b-zeile { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px 6px 14px; background: var(--flaeche); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .b-zeile.gezogen { background: var(--flaeche-2); border-radius: var(--r); }
+    .b-zeile a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; -webkit-user-drag: none; }
+    .b-modul { flex: none; width: 92px; font-weight: 600; }
+    .b-ziele { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .b-ziele a { padding: 0 12px; border-radius: 12px; background: var(--flaeche-2); border: 1px solid var(--linie); font-size: 15px; }
+    .b-zeile a:active { background: var(--linie); }
+    .b-zeile a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; border-radius: 8px; }
+    .b-wink { margin: 8px 4px 0; font-size: 14px; color: var(--text-2); }
     body.ansicht-ki .bereiche, body.ansicht-mehr .bereiche, body.sucht .bereiche { display: none; }
     @media (min-width: 900px) {
       body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) main { max-width: 1000px; }
       body:not(.ansicht-ki):not(.ansicht-mehr):not(.sucht) .unten > * { max-width: 1000px; }
-      .module { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-      .module > a.modul { grid-column: span 3; }
-      .module > a.modul:nth-child(n+5) { grid-column: span 3; flex-direction: row; min-height: 64px; padding: 10px 14px; text-align: left; }
-      .module > a.modul:nth-child(n+5) .text { flex: 1; width: auto; }
     }
     .favoriten { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 8px 12px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
     .favoriten::-webkit-scrollbar { display: none; }
@@ -345,7 +329,7 @@
       </a>
       <a class="modul" href="realcash/">
         <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 6h3.5M7 9.5h2M7 13h3.5M7 16.5h2M13 15.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0M13 19.5c1.3-.9 2.7-.9 4 0s2.7.9 4 0"/></svg></span>
-        <span class="text"><span class="name">Real Cash</span><span class="stand" id="realcash-info"></span><span class="zweck">Geld, Konten</span></span>
+        <span class="text"><span class="name">Finanzen</span><span class="stand" id="realcash-info"></span><span class="zweck">Geld, Konten</span></span>
         <svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </a>
       <a class="modul" href="familie/">
@@ -439,12 +423,12 @@
   <script src="musik.js?v=12"></script>
   <script src="mantel.js?v=3"></script>
   <script src="kalender/tagesdaten.js?v=1"></script>
-  <script src="familie/tagesdaten.js?v=4"></script>
-  <script src="cockpit.js?v=60"></script>
+  <script src="familie/tagesdaten.js?v=5"></script>
+  <script src="cockpit.js?v=61"></script>
   <script src="familie/nachholen.js?v=3"></script>
   <script src="chat.js?v=8"></script>
   <script src="gemeinsam.js?v=23" defer></script>
-  <script src="sprachbefehl.js?v=28" defer></script>
+  <script src="sprachbefehl.js?v=29" defer></script>
   <script>
     // Installieren: Android/Chrome/Edge über den Browser-Dialog, iPhone mit Hinweis (Teilen → Zum Home-Bildschirm)
     (function () {

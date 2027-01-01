@@ -4,7 +4,7 @@ Startseite der Rüb-Apps: https://rueb-verwaltung.github.io/
 
 - Nur Links zu den Modulen. Keine Anmeldung, keine Daten, kein Service Worker.
 - Jedes Modul ist eine eigene App mit eigenem Repo, eigener Datendatei im OneDrive und eigener Anmeldung:
-  - Real Cash: https://rueb-verwaltung.github.io/realcash/
+  - Finanzen (früher Real Cash): https://rueb-verwaltung.github.io/realcash/
   - Scan-Eingang: https://rueb-verwaltung.github.io/scan-eingang/
 - Regel für die Trennbarkeit: Verbindungen zwischen Modulen laufen über eigene Übergabedateien, die ein Modul schreibt und das andere nur liest. Ausnahme (C221): Startseite und Vorlesen lesen Kalender und Familie direkt und benutzen dafür den Rechenbaustein des Moduls (`kalender/tagesdaten.js`, `familie/tagesdaten.js`).
 - Neues Modul: eine Kachel in `index.html` ergänzen.
@@ -60,7 +60,7 @@ Im Eingang des Kalenders liegt daneben das Format `rueb-ergaenzung` 1 (C204): Es
 
 ## Familie (`/familie/`)
 
-Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Wiki (ohne Passwörter; darunter Angebote). „Haus“ ist seit C253 aufgelöst, Fristen und Zählerablesung sind Aufgaben im Kalender. Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Kundenkarten, Wiki (ohne Passwörter; darunter Angebote). „Haus“ ist seit C253 aufgelöst, Fristen und Zählerablesung sind Aufgaben im Kalender. Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage). Darlehen stehen seit C257 unter Finanzen (`familie/#geld` leitet dorthin; die alten Buchungen bleiben in der Datei, werden aber nicht mehr gepflegt). Verträge führt seit C102 das Büro, die alte Liste erscheint unter `#geld` nur, wenn noch Einträge darin stehen.
 
 ### Kundenkarten (ab Familie 0.7)
 - `familie/#karten` zeigt alle Kundenkarten an einem Ort. Ein Tipp zeigt den Code groß auf weißem Grund, und der Bildschirm bleibt an.
@@ -102,7 +102,7 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 | „Was steht heute an?“ · „Was ist heute los?“ | liest die heutigen Einträge aus Kalender und Familie (direkt aus den Moduldaten, sonst aus `kalender.json`/`familie.json`) für die eigene Person vor (speechSynthesis, de-DE), dazu Überfälliges und offene Zurufe; nichts wird gespeichert |
 | „Frist Steuererklärung bis 31. Juli“ · „… muss bis Ende Februar bezahlt sein“ | Aufgabe im Kalender, seit C253 (Datum: heute/morgen, „in 2 Wochen“, 31.7., „31. Juli 2027“, „Ende Juli“; ohne erkanntes Datum wird nicht gespeichert) |
 | „Vertrag Handy Telekom 25 Euro monatlich“ | Büro → Verträge (Formular vorausgefüllt; Bereich und Frist dort ergänzen) |
-| „Öffne Real Cash“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
+| „Öffne Finanzen“ · „Zeig mir die Einkaufsliste“ · „Geh zu den Verträgen“ | wechselt in das Modul/den Bereich (Startseite, Kalender, Aufgaben, Listen, Routinen, Verträge, Gesundheit, Wiki, Real Cash, Plan, Vermögen, Büro, Post, Steuer) |
 | „Was steht morgen an?“ · „… diese Woche“ | liest Kalender, Familie und Real-Cash-Zahlungen für den Zeitraum vor |
 | „Wie viel muss heute aufs Konto?“ | liest `kennzahlen` aus `realcash.json` vor (Marke, Planstand, Abstand, Einmalzahlungen, echter Stand) |
 | „Was liegt im Büro?“ · „Was steht auf der Einkaufsliste?“ | liest `scan-eingang.json` bzw. die offenen Punkte der Liste (nur lesend aus `familie-daten.json`) vor |

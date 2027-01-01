@@ -75,7 +75,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d
   pruef('Öffnen wechselt die Seite', k === 'Öffnen' && /\/familie\/#listen$/.test(p.url()), [k, p.url(), await p.evaluate(() => (window.__gesagt || []).slice(-2))]);
   // Real Cash: Einmalzahlung per Sprache von der Familie-Seite aus
   k = await sag('Einmalzahlung Einbehalt Küche 500 Euro'); await p.waitForURL(/\/realcash\//, { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(1500);
-  pruef('Wechsel zu Real Cash', k === 'Weiter zu Real Cash' && /\/realcash\//.test(p.url()), p.url());
+  pruef('Wechsel zu Real Cash', k === 'Weiter zu Finanzen' && /\/realcash\//.test(p.url()), p.url());
   pruef('Formular vorausgefüllt (einmalig, 500, Termin offen)', await p.inputValue('#f-bez') === 'Einbehalt Küche' && /500/.test(await p.inputValue('#f-betrag')) && await p.isVisible('#f-datum') && /Termin offen/.test(await p.innerText('#vorschau')), [await p.inputValue('#f-bez'), await p.inputValue('#f-betrag')]);
   const vorher = rc.posten.length;
   pruef('Nichts gespeichert vor Bestätigung', rc.posten.length === vorher && !rc.posten.some((x) => x.bezeichnung === 'Einbehalt Küche'));

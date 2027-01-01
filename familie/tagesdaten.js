@@ -37,15 +37,10 @@ function uebersicht(d) {
   for (const x of d.gesundheit || []) if (x.naechste && x.naechste <= bis) e.push({ id: "g:" + x.id, art: "hinweis", titel: `${x.art || "Gesundheit"}: ${x.titel}`, datum: x.naechste, person: x.person || "", bereich: "Gesundheit", link: "https://rueb-verwaltung.github.io/gesundheit/vorsorge/", erinnerung: erinnerung(plusTage(x.naechste, -14)) });
   for (const v of d.vertraege || []) { const f = vertragFristen(v); if (f.kuendigenBis && f.kuendigenBis <= bis) e.push({ id: "v:" + v.id, art: "hinweis", titel: `Kündigungsfrist: ${v.name}`, datum: f.kuendigenBis, person: v.person || "", bereich: "Verträge", link: "https://rueb-verwaltung.github.io/familie/#geld", erinnerung: erinnerung(plusTage(f.kuendigenBis, -14)) }); }
   for (const a of d.angebote || []) if (a.gueltigBis && (a.status === "offen" || a.status === "nachfragen") && a.gueltigBis >= h && a.gueltigBis <= bis) e.push({ id: "a:" + a.id, art: "hinweis", titel: `Angebot ${a.gewerk ? a.gewerk + " " : ""}${a.firma}: Bindefrist endet`, datum: a.gueltigBis, bereich: a.objekt || "Angebote", link: "https://rueb-verwaltung.github.io/familie/#wiki", erinnerung: erinnerung(plusTage(a.gueltigBis, -5)) });
-  // C26: Darlehens-Saldo je Richtung und Person – Real Cash liest ihn nur (keine eigene Anlage dort)
-  const saldo = {};
-  for (const x of d.darlehen || []) { const k = `${x.richtung === "verliehen" ? "verliehen" : "geliehen"}|${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
-  const darlehen = Object.entries(saldo).filter(([, b]) => Math.abs(b) >= 0.005).map(([k, betrag]) => { const [richtung, person] = k.split("|"); return { richtung, person, saldo: Math.round(betrag * 100) / 100 }; });
   // C248: selbst gewählte Uhrzeiten für eine neutrale Push-Mitteilung; der Kalender nimmt sie in seinen Plan auf. Ohne Anlass, nur Person und Zeit.
   const zeiten = (d.rauchfrei || []).filter((r) => r.person && Array.isArray(r.zeiten) && r.zeiten.length).map((r) => ({ person: r.person, zeiten: r.zeiten }));
   return { format: "rueb-cockpit", version: 1, modul: "familie", name: "Familie", link: "https://rueb-verwaltung.github.io/familie/", stand: new Date().toISOString(), tage: 60, eintraege: e,
-    ...(zeiten.length ? { erinnerungszeiten: zeiten } : {}),
-    ...(darlehen.length ? { kennzahlen: { darlehen } } : {}) };
+    ...(zeiten.length ? { erinnerungszeiten: zeiten } : {}) };
 }
 // Für Leser außerhalb von Familie: null = nicht brauchbar, dann gilt familie.json
 function ausDaten(roh) {

@@ -80,14 +80,14 @@
     [/^(?:die\s+)?(?:einkaufsliste|einkauf|listen?)$/, "familie/#listen", "Listen"],
     [/^(?:die\s+)?(?:routinen?)$/, "gesundheit/vorsorge/#routinen", "Routinen"],
     [/^(?:die\s+)?(?:verträgen?|vertrag|versicherungen)$/, "scan-eingang/#vertraege", "Verträge"],
-    [/^(?:die\s+|das\s+)?(?:darlehen|leihgaben)$/, "familie/#geld", "Darlehen"],
+    [/^(?:die\s+|das\s+)?(?:darlehen|kredite?|leihgaben)$/, "realcash/#darlehen", "Darlehen"],
     [/^(?:die\s+)?fristen$/, "kalender/#aufgaben", "Aufgaben"],
     [/^(?:die\s+)?(?:gesundheit)$/, "gesundheit/", "Gesundheit"],
     [/^(?:die\s+)?(?:vorsorge)$/, "gesundheit/vorsorge/", "Vorsorge"],
     [/^(?:das\s+)?(?:wiki)$/, "familie/#wiki", "Wiki"],
     [/^(?:die\s+)?familie$/, "familie/", "Familie"],
-    [/^(?:real\s*cash|das\s+konto|finanzen|geld)$/, "realcash/#heute", "Real Cash"],
-    [/^(?:den\s+)?(?:plan|finanzplan)$/, "realcash/#plan", "Real Cash Plan"],
+    [/^(?:real\s*cash|das\s+konto|(?:die\s+)?finanzen|geld)$/, "realcash/#heute", "Finanzen"],
+    [/^(?:den\s+)?(?:plan|finanzplan)$/, "realcash/#plan", "Finanzplan"],
     [/^(?:das\s+)?vermögen$/, "realcash/#vermoegen", "Vermögen"],
     [/^(?:das\s+)?(?:büro|scan-?eingang|scans?|eingang)$/, "scan-eingang/#eingang", "Büro"],
     [/^(?:die\s+)?post$/, "scan-eingang/#post", "Post"],
@@ -157,7 +157,7 @@
     if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+morgen(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "morgen", text: "Ich lese vor, was morgen ansteht" };
     if (/^was\s+(?:steht|ist|habe ich|haben wir)\s+(?:diese|in dieser|die)\s+woche(?:\s+an|\s+los|\s+vor)?$/i.test(t)) return { art: "vorlesen", wann: "woche", text: "Ich lese vor, was in den nächsten 7 Tagen ansteht" };
     if (/(?:wie\s*viel|wieviel)\s+(?:geld\s+)?(?:muss|soll|brauche ich|brauchen wir)|heute\s+mindestens|wie\s+steh(?:t|en)\s+(?:es\s+um\s+)?(?:das\s+konto|real\s*cash|unser(?:e)?\s+(?:geld|finanzen)|die\s+finanzen)|kontostand\s*\?*$/i.test(t))
-      return { art: "frage", was: "realcash", text: "Ich lese „Heute mindestens“ aus Real Cash vor" };
+      return { art: "frage", was: "realcash", text: "Ich lese „Heute mindestens“ aus Finanzen vor" };
     if (/^(?:was\s+(?:liegt|ist|gibt es)\s+(?:neu(?:es)?\s+)?im\s+büro|(?:gibt es\s+)?neue\s+post|was\s+ist\s+in\s+der\s+post)(?:\s+an)?$/i.test(t)) return { art: "frage", was: "buero", text: "Ich lese vor, was im Büro liegt" };
     m = /^was\s+steht\s+auf\s+(?:der|die|meiner|unserer)\s+([a-zäöüß]+?)-?liste$/i.exec(t);
     if (m) return { art: "frage", was: "liste", liste: gross(m[1]), text: "Ich lese die Liste „" + gross(m[1]) + "“ vor" };
@@ -173,13 +173,13 @@
       var bez = gross(roh.replace(RE_BETRAG, "").replace(/\b(?:am|zum|bis|ab|im)\s+.+$/i, "").replace(/\b(?:eingang|einnahme|ausgabe|ohne datum|termin offen)\b/gi, "").replace(/\s+/g, " ").trim());
       var bet = betragAus(roh);
       return { art: "einmalzahlung", bezeichnung: bez || (rein ? "Eingang" : "Ausgabe"), betrag: bet, richtung: rein ? "Zugang" : "Abgang", datum: datum,
-        text: (rein ? "Einmaliger Eingang" : "Einmalige Ausgabe") + " „" + (bez || "?") + "“ " + bet.toLocaleString("de-DE") + " € " + (datum ? "am " + datum.split("-").reverse().join(".") : "ohne Termin") + " – Real Cash öffnet das Formular zum Bestätigen" };
+        text: (rein ? "Einmaliger Eingang" : "Einmalige Ausgabe") + " „" + (bez || "?") + "“ " + bet.toLocaleString("de-DE") + " € " + (datum ? "am " + datum.split("-").reverse().join(".") : "ohne Termin") + " – Finanzen öffnet das Formular zum Bestätigen" };
     }
     // Real Cash: echter Kontostand „Kontostand Giro 3.450 Euro“
     m = /^(?:echter\s+)?kontostand(?:\s+(?:auf\s+dem\s+|vom\s+)?([a-zäöüß-]+))?[:,]?\s+(?:ist\s+)?(?:minus\s+)?(\d.*)$/i.exec(t);
     if (m && betragAus(m[2] + (/€|euro/i.test(m[2]) ? "" : " €")) != null) {
       var kb = betragAus(m[2] + (/€|euro/i.test(m[2]) ? "" : " €")) * (/minus/i.test(t) ? -1 : 1);
-      return { art: "kontostand", konto: m[1] || "", betrag: kb, text: "Echter Kontostand" + (m[1] ? " " + gross(m[1]) : "") + ": " + kb.toLocaleString("de-DE") + " € – Real Cash öffnet die Eingabe zum Bestätigen" };
+      return { art: "kontostand", konto: m[1] || "", betrag: kb, text: "Echter Kontostand" + (m[1] ? " " + gross(m[1]) : "") + ": " + kb.toLocaleString("de-DE") + " € – Finanzen öffnet die Eingabe zum Bestätigen" };
     }
     // Vorlesen (C38): „Was steht heute an?“ · „Was ist heute los?“ · „Lies mir den Tag vor“
     if (/^(?:was\s+(?:steht|ist|habe ich|haben wir)\s+(?:heute\s+)?(?:an|los|vor)|was\s+steht\s+an|lies\s+(?:mir\s+)?(?:den\s+tag|heute)\s+vor|tagesüberblick)(?:\s+heute)?$/i.test(t))
@@ -317,7 +317,7 @@
   /* Kalender und Familie frisch aus den Moduldaten (C221), gerechnet mit dem Baustein des Moduls; geht das nicht, gilt die Übergabedatei */
   var DIREKT = {
     "kalender.json": { daten: "Kalender App/kalender-daten.json", baustein: "RB_TAGE", skript: "/kalender/tagesdaten.js?v=1" },
-    "familie.json": { daten: "Familie App/familie-daten.json", baustein: "RB_TAGE_FAMILIE", skript: "/familie/tagesdaten.js?v=4" },
+    "familie.json": { daten: "Familie App/familie-daten.json", baustein: "RB_TAGE_FAMILIE", skript: "/familie/tagesdaten.js?v=5" },
   };
   function bausteinLaden(d) {
     if (window[d.baustein]) return Promise.resolve(window[d.baustein]);
@@ -333,7 +333,7 @@
     return Promise.all([cockpitLesen(datei), Promise.race([dateiLesen(d.daten), new Promise(function (ok) { setTimeout(ok, 4000, null); })]), bausteinLaden(d)]).then(function (x) { return (x[1] && x[2] && x[2].ausDaten(x[1], x[0])) || x[0]; });
   }
   function fuerMich(e, ich) { return !ich || !e.person || e.person === ich || e.person === "Peter & Jana" || e.person === "Familie"; }
-  var HILFE = "Ich kann: Seiten öffnen („Öffne Real Cash“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“). Real Cash („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
+  var HILFE = "Ich kann: Seiten öffnen („Öffne Finanzen“, „Zeig die Einkaufsliste“). Vorlesen („Was steht heute an?“, „… morgen“, „… diese Woche“, „Was ist am Freitag?“, „Wie viel muss heute aufs Konto?“, „Was liegt im Büro?“, „Was steht auf der Einkaufsliste?“). Eintragen – öffnet immer das Formular zum Bestätigen („Termin übermorgen Friseur 17 Uhr“, „Morgen Steuerberater anrufen“, „Aufgabe Reifen wechseln bis Freitag“, „Wir brauchen Milch und Eier“, „Milch auf die Einkaufsliste“, „Sag Jana, …“, „Frist … bis 31. Juli“, „Vertrag … 25 Euro monatlich“). Finanzen („Einmalzahlung Einbehalt Küche 500 Euro“, „Eingang Tantieme 10.000 Euro am 30. April“, „Kontostand Giro 3.450 Euro“). Abhaken („Müll rausbringen erledigt“). Kalender („Verschiebe Zahnarzt auf Freitag 10 Uhr“, „Lösche Termin Zahnarzt“ – immer mit Bestätigung). Familie („Neue Routine jeden Montag Altpapier“). Post („Post von Stadtwerke erledigt“ – archiviert nach Rückfrage).";
   // Auftrag an ein anderes Modul: über sessionStorage (gleicher Tab), das Modul führt ihn beim Laden aus
   function auftrag(daten, ziel) {
     if (daten) { daten.zeit = Date.now(); sessionStorage.setItem("rb.auftrag", JSON.stringify(daten)); }
@@ -347,7 +347,7 @@
     return token().then(ordnerKlar).then(function (tok) {
       if (b.was === "realcash") return cockpitLesen("realcash.json").then(function (d) {
         var k = d && d.kennzahlen;
-        if (!k) return { gelesen: "Real Cash hat noch keine Zahlen geliefert. Bitte Real Cash einmal öffnen." };
+        if (!k) return { gelesen: "Finanzen hat noch keine Zahlen geliefert. Bitte Finanzen einmal öffnen." };
         var t = "Heute mindestens " + euro(k.marke) + " auf " + k.konto + ". Laut Plan " + euro(k.stand) + ", also " + euro(Math.abs(k.abstand)) + (k.abstand >= -0.5 ? " über" : " unter") + " der Marke.";
         if (k.einmal > 0.5) t += " Davon Einmalzahlungen " + euro(k.einmal) + ".";
         if (k.ist) t += " Echter Stand am " + k.ist.datum.split("-").reverse().slice(0, 2).join(".") + ".: " + euro(k.ist.betrag) + ".";
@@ -515,14 +515,14 @@
   dlg.innerHTML = '<form method="dialog"><h2>Was soll ich tun?</h2>' + OHR +
     '<textarea id="rb-text" placeholder="z. B. Milch und Brot auf die Einkaufsliste"></textarea>' +
     '<div class="rb-vers" id="rb-vers" aria-live="polite"></div>' +
-    '<p class="rb-hinweis">Beispiele: „Termin übermorgen Friseur 17 Uhr“ · „Wir brauchen Milch und Eier“ · „Morgen Steuerberater anrufen“ · „Was steht heute an?“ · „Öffne Real Cash“ · „Hilfe“ zeigt alle Befehle</p>' +
+    '<p class="rb-hinweis">Beispiele: „Termin übermorgen Friseur 17 Uhr“ · „Wir brauchen Milch und Eier“ · „Morgen Steuerberater anrufen“ · „Was steht heute an?“ · „Öffne Finanzen“ · „Hilfe“ zeigt alle Befehle</p>' +
     '<div class="rb-leiste"><button type="button" id="rb-zu">Abbrechen</button><button type="button" id="rb-nochmal">Nochmal</button><button type="button" class="rb-ok" id="rb-ok">Speichern</button></div></form>';
   function einbauen() { (document.getElementById("suche-feld") || document.body).appendChild(knopf); document.body.appendChild(dlg); }
   if (document.body) einbauen(); else document.addEventListener("DOMContentLoaded", einbauen);
 
   var feld = function () { return dlg.querySelector("#rb-text"); };
   var LESEN = { vorlesen: 1, frage: 1, hilfe: 1 };
-  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Real Cash" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" || b.art === "liste" || b.art === "vertrag" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "eintrag" || b.art === "frist" || b.art === "unklar" ? "Weiter zum Kalender" : "Speichern"; }
+  function knopfText(b) { return !b ? "Speichern" : LESEN[b.art] ? (b.art === "hilfe" ? "Anzeigen" : "Vorlesen") : b.art === "oeffnen" ? "Öffnen" : b.art === "einmalzahlung" || b.art === "kontostand" ? "Weiter zu Finanzen" : b.art === "verschieben" || b.art === "loeschen" ? "Weiter zum Kalender" : b.art === "routine" || b.art === "liste" || b.art === "vertrag" ? "Weiter zu Familie" : b.art === "posterledigt" ? "Weiter zur Post" : b.art === "eintrag" || b.art === "frist" || b.art === "unklar" ? "Weiter zum Kalender" : "Speichern"; }
   var befehl = null, erkennung = null;
   var AUTO_WEITER = { eintrag: 1, liste: 1, frist: 1, vertrag: 1, routine: 1, verschieben: 1, oeffnen: 1, einmalzahlung: 1, kontostand: 1 };
   var RANG = { unklar: 0, abhaken: 1, eintrag: 2 };

@@ -26,7 +26,7 @@
       "purpose": "maskable"
     }
   ],
-  "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Büro, Real Cash",
+  "description": "Familienorganizer Rüb: Tagesansicht, Kalender, Familie, Büro, Finanzen",
   "shortcuts": [
     {
       "name": "Einkaufsliste",
@@ -89,8 +89,8 @@
       ]
     },
     {
-      "name": "Real Cash",
-      "short_name": "Real Cash",
+      "name": "Finanzen",
+      "short_name": "Finanzen",
       "url": "realcash/#heute",
       "icons": [
         {

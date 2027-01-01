@@ -405,15 +405,17 @@ async function suchdatenLaden() {
   for (const l of f?.listen || []) { z.push({ g: "Listen", t: l.name, s: `${l.punkte.filter((p) => !p.erledigt).length} offen`, u: "familie/#listen" }); for (const p of l.punkte) if (!p.erledigt) z.push({ g: "Listen", t: p.text, s: `auf „${l.name}“`, u: "familie/#listen" }); }
   for (const r of f?.routinen || []) z.push({ g: "Routinen", t: r.text, s: r.person || "", u: "gesundheit/vorsorge/#routinen" });
   for (const v of f?.vertraege || []) z.push({ g: "Verträge", t: v.name, s: [v.art, v.anbieter, v.vertragsnummer, v.kategorie, v.notiz].filter(Boolean).join(" · "), u: "familie/#geld" });
-  for (const x of f?.darlehen || []) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), x.betrag + " €"].join(" · "), u: "familie/#geld" });
   for (const x of f?.gesundheit || []) z.push({ g: "Gesundheit", t: x.titel, s: [x.art, x.person, dd(x.datum), x.notiz].filter(Boolean).join(" · "), u: "gesundheit/vorsorge/" });
   for (const x of f?.wiki || []) z.push({ g: "Wiki", t: x.titel, s: (x.text || "").replace(/[#*]/g, "").slice(0, 80), u: "familie/#wiki", voll: x.text });
   for (const x of f?.karten || []) z.push({ g: "Kundenkarten", t: x.name, s: x.person || "", u: "familie/#karten" });
   // Real Cash: Pfad und Daten wie im Modul (gemeinsamer Gerätespeicher), nichts davon steht im Code
   const rc = await realcashLaden();
   const eu = (n) => Number(n || 0).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-  for (const x of rc?.posten || []) z.push({ g: "Real Cash", t: x.bezeichnung || "Zahlung", s: [`${x.richtung === "Zugang" ? "+" : "−"}${eu(x.betrag)}`, x.rhythmus, x.konto, x.verursacher, x.notiz].filter(Boolean).join(" · "), u: "realcash/#plan" });
-  for (const x of rc?.vermoegen || []) z.push({ g: "Real Cash", t: x.name || "Vermögen", s: [{ kredit: "Kredit", bauspar: "Bausparvertrag", immobilie: "Immobilie", depot: "Depot" }[x.typ] || x.typ, x.notiz].filter(Boolean).join(" · "), u: "realcash/#vermoegen" });
+  for (const x of rc?.posten || []) z.push({ g: "Finanzen", t: x.bezeichnung || "Zahlung", s: [`${x.richtung === "Zugang" ? "+" : "−"}${eu(x.betrag)}`, x.rhythmus, x.konto, x.verursacher, x.notiz].filter(Boolean).join(" · "), u: "realcash/#plan" });
+  for (const x of rc?.vermoegen || []) z.push({ g: "Finanzen", t: x.name || "Vermögen", s: [{ kredit: "Kredit", bauspar: "Bausparvertrag", immobilie: "Immobilie", depot: "Depot" }[x.typ] || x.typ, x.notiz].filter(Boolean).join(" · "), u: x.typ === "kredit" ? "realcash/#darlehen" : "realcash/#vermoegen" });
+  // Private Darlehen (C257): Finanzen führt sie; was dort noch nicht übernommen ist, steht in der Familie-Datei
+  const da = new Set([...(rc?.darlehen || []).map((x) => x.id), ...(rc?.einstellungen?.darlehenAusFamilie || [])]);
+  for (const x of [...(rc?.darlehen || []), ...(f?.darlehen || []).filter((y) => !da.has(y.id))]) z.push({ g: "Darlehen", t: x.bemerkung || "Darlehen", s: [x.person, dd(x.datum), eu(x.betrag)].filter(Boolean).join(" · "), u: "realcash/#darlehen" });
   if (window.RB_CHAT) z.push(...(await RB_CHAT.suchdaten().catch((e) => { console.warn("Chat-Suche", e); return []; })));   // alle Monate (C96)
   for (const p of AUSBAU?.punkte || []) z.push({ g: "Ausbauplan", t: p.titel, s: [p.id, p.status, p.modul].filter(Boolean).join(" · "), u: "#ki" });
   SUCHDATEN = z; SUCHE_ZEIT = Date.now();
@@ -468,7 +470,7 @@ async function suchen(q) {
   if (q.length < 2) { ziel.innerHTML = ""; return; }
   const woerter = q.toLowerCase().split(/\s+/).filter(Boolean);
   const passt = (x) => { const h = `${x.t} ${x.s} ${x.voll || ""}`.toLowerCase(); return woerter.every((w) => h.includes(w)); };
-  const ORDNUNG = ["Aufgaben", "Termine", "Chat", "Mails", "Real Cash", "Listen", "Kundenkarten", "Verträge", "Fristen"];
+  const ORDNUNG = ["Aufgaben", "Termine", "Chat", "Mails", "Finanzen", "Listen", "Kundenkarten", "Verträge", "Fristen"];
   const rang = (g) => { const i = ORDNUNG.indexOf(g); return i < 0 ? 99 : i; };
   const zeigen = (liste, laeuft) => {
     const gruppen = {};
@@ -500,8 +502,8 @@ const ZIELE = [
   ["sprechen", "Sprechen", "./#befehl"], ["aufgaben", "Aufgaben", "kalender/#aufgaben"], ["kalender", "Kalender", "kalender/#kalender"],
   ["listen", "Einkauf & Listen", "familie/#listen"], ["routinen", "Routinen", "gesundheit/vorsorge/#routinen"], ["vertraege", "Verträge", "scan-eingang/#vertraege"],
   ["karten", "Kundenkarten", "familie/#karten"], ["wiki", "Wiki", "familie/#wiki"], ["post", "Post", "scan-eingang/#post"],
-  ["realcash", "Real Cash", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["trading", "Trading", "trading/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
-  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "familie/#geld"], ["gesundheit", "Vorsorge", "gesundheit/vorsorge/"], ["kraft", "Training", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "gesundheit/vorsorge/#rauchfrei"],
+  ["realcash", "Finanzen", "realcash/"], ["passwoerter", "Passwörter", "passwoerter/"], ["trading", "Trading", "trading/"], ["musik", "Musik", "./#musik"], ["medien", "Medien", "./#medien"], ["erinnerungen", "Erinnerungen", "./#erinnerungen"], ["chat", "Chat", "./#chat"], ["ki", "KI", "#ki"],
+  ["steuer", "Steuer", "scan-eingang/#steuer"], ["euer", "EÜR", "scan-eingang/#euer"], ["darlehen", "Darlehen", "realcash/#darlehen"], ["gesundheit", "Vorsorge", "gesundheit/vorsorge/"], ["kraft", "Training", "gesundheit/#kraft"], ["laufen", "Laufen", "gesundheit/#laufen"], ["rauchfrei", "Rauchfrei", "gesundheit/vorsorge/#rauchfrei"],
   ["rcplan", "Plan", "realcash/#plan"], ["rckalender", "Kontenkalender", "realcash/#kalender"], ["vermoegen", "Vermögen", "realcash/#vermoegen"],
 ];
 // Standard, solange auf dem Gerät nichts eigenes gewählt ist. Seit C237 für beide gleich und nur Unterbereiche:
@@ -513,18 +515,16 @@ function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
-// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln. Seit C255 eine Zeile je Modul, von denen höchstens eine offen ist
-const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "trading"]],
-  ["Familie", ["listen", "karten", "darlehen", "wiki"]], ["Gesundheit", ["routinen", "kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
+// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln. Seit C256 links das Modul, daneben seine Unterbereiche, in der Reihenfolge der Kacheln
+const VERZEICHNIS = { "kalender/": ["kalender", "aufgaben"], "scan-eingang/": ["post", "vertraege", "steuer", "euer"], "realcash/": [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "darlehen", "trading"],
+  "familie/": ["listen", "karten", "wiki"], "gesundheit/": ["routinen", "kraft", "laufen", "gesundheit", "rauchfrei"], "#medien": ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]] };
 function bereicheRender() {
   const box = $("#bereiche"), link = (z) => { const [t, u] = Array.isArray(z) ? z : ZIELE.find(([k]) => k === z).slice(1); return `<a href="${esc(u)}">${esc(t)}</a>`; };
-  const name = (z) => (Array.isArray(z) ? z[0] : ZIELE.find(([k]) => k === z)[1]);
-  box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${VERZEICHNIS.map(([n, l]) => `<details class="b-zeile"><summary><b>${esc(n)}</b><span>${l.map((z) => esc(name(z))).join(", ")}</span></summary><div class="b-ziele">${l.map(link).join("")}</div></details>`).join("")}</div>`;
-  const zeilen = [...box.querySelectorAll(".b-zeile")];
-  zeilen.forEach((d) => d.addEventListener("toggle", () => { if (d.open) zeilen.forEach((x) => { if (x !== d) x.open = false; }); }));
+  box.innerHTML = `<summary>Alle Bereiche</summary><div id="bereiche-liste">${[...document.querySelectorAll(".module a.modul")].map((m) => { const u = m.getAttribute("href");
+    return `<div class="b-zeile" data-modul="${esc(u)}"><a class="b-modul" href="${esc(u)}">${esc(m.querySelector(".name").textContent)}</a><div class="b-ziele">${(VERZEICHNIS[u] || []).map(link).join("")}</div></div>`; }).join("")}</div>
+    <p class="b-wink">Reihenfolge ändern: Modul festhalten und ziehen, hier oder oben bei den Kacheln.</p>`;
   box.open = false;
 }
-bereicheRender();
 // Abmelden in allen Modulen: Anmeldedaten aller Module auf diesem Gerät löschen
 const PRAEFIXE = ["rb.", "ka.", "se.", "fa.", "rc."];
 function ueberallAbmelden() {
@@ -546,7 +546,9 @@ function ziehbar(kasten, sel, fertig) {
     const l = alle(), i = l.indexOf(el), r = l.map((e) => e.getBoundingClientRect());
     let j = i;
     if (quer()) { while (j < l.length - 1 && x > (r[j + 1].left + r[j + 1].right) / 2) j++; while (j === i && j > 0 && x < (r[j - 1].left + r[j - 1].right) / 2) { j--; break; } }
-    else { const k = r.findIndex((q, n) => n !== i && x >= q.left && x <= q.right && y >= q.top && y <= q.bottom); if (k >= 0) j = k; }
+    else { const k = r.findIndex((q, n) => n !== i && x >= q.left && x <= q.right && y >= q.top && y <= q.bottom);
+      // Ungleich hohe Zeilen: erst tauschen, wenn der Finger danach auf dem eigenen Platz liegt, sonst springen beide hin und her
+      if (k >= 0 && (k > i ? y >= r[k].bottom - r[i].height : y <= r[k].top + r[i].height)) j = k; }
     if (j > i) l.slice(i + 1, j + 1).forEach((e) => el.before(e));
     else if (j < i) l.slice(j, i).reverse().forEach((e) => el.after(e));
   };
@@ -590,10 +592,15 @@ function ziehbar(kasten, sel, fertig) {
   kasten.addEventListener("click", (e) => { if (Date.now() < klickSperre) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 {
-  const kasten = $(".module"), schluessel = (a) => a.getAttribute("href"), reihe = LS.get("modulReihe", []);
-  const rang = (a) => { const i = reihe.indexOf(schluessel(a)); return i < 0 ? reihe.length : i; };   // neue Module hinten
-  if (reihe.length) kasten.append(...[...kasten.querySelectorAll("a.modul")].sort((a, b) => rang(a) - rang(b)));
-  ziehbar(kasten, "a.modul", (l) => LS.set("modulReihe", l.map(schluessel)));
+  const kasten = $(".module"), schluessel = (a) => a.getAttribute("href");
+  const ordnen = () => {
+    const reihe = LS.get("modulReihe", []), rang = (a) => { const i = reihe.indexOf(schluessel(a)); return i < 0 ? reihe.length : i; };   // neue Module hinten
+    if (reihe.length) kasten.append(...[...kasten.querySelectorAll("a.modul")].sort((a, b) => rang(a) - rang(b)));
+  };
+  ordnen(); bereicheRender();
+  // Eine Reihenfolge für Kacheln und „Alle Bereiche“ (C256)
+  ziehbar(kasten, "a.modul", (l) => { LS.set("modulReihe", l.map(schluessel)); const offen = $("#bereiche").open; bereicheRender(); $("#bereiche").open = offen; });
+  ziehbar($("#bereiche"), ".b-zeile", (l) => { LS.set("modulReihe", l.map((z) => z.dataset.modul)); ordnen(); });
   ziehbar($("#favoriten"), "a", (l) => LS.set("favoriten", l.map((a) => a.dataset.fav)));
 }
 /* ---------- Wischen auf „Heute“ öffnet ein gewähltes Modul (C187, Richtungen getauscht und weich in C198) ----------
@@ -837,7 +844,7 @@ function starthilfeRender() {
     <li><b>Gesundheit</b>: Routinen, Training, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
-    <li><b>Real Cash</b>: Geld, Konten und Immobilien.</li>
+    <li><b>Finanzen</b>: Geld, Konten und Immobilien.</li>
     <li><b>Mikrofon neben dem Suchfeld</b>: sprechen, z. B. „Milch und Brot auf die Einkaufsliste“ oder „Zahnarzt am Freitag um 10“.</li>
   </ul></details>
   <button type="button" class="knopf sh-fertig" id="sh-fertig">${an && wer && (pushAn || !mitPush) ? "Fertig" : "Später"} – ausblenden</button>`;
@@ -884,7 +891,7 @@ function render(module) {
   gezeigt = module; gezeigtAbdruck = abdruckVon(module);
   const ziel = $("#tag");
   if (module === null) {
-    ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Büro und Real Cash an einem Ort.</p>
+    ziel.innerHTML = `<div class="tag-leer"><p>Die Tagesansicht zeigt Fälliges aus Kalender, Familie, Büro und Finanzen an einem Ort.</p>
       <button class="knopf" id="anmelden">Mit Microsoft anmelden</button></div>`;
     $("#anmelden").onclick = () => AUTH.anmelden();
     starthilfeRender();   // offene Willkommenskarte zeigt sonst keinen Anmeldeknopf mehr (C136)
@@ -1022,7 +1029,7 @@ async function start() {
     const vorher = LS.get("cache", null);
     if (vorher && (e instanceof TypeError || navigator.onLine === false)) {   // ohne Netz: letzter Stand, keine Anmeldung
       render(vorher); abzeichen(vorher);
-      ziel.insertAdjacentHTML("afterbegin", `<p class="leise tag-meldung">Offline · letzter Stand. Eingaben in Kalender, Familie und Real Cash werden später nachgetragen.</p>`);
+      ziel.insertAdjacentHTML("afterbegin", `<p class="leise tag-meldung">Offline · letzter Stand. Eingaben in Kalender, Familie und Finanzen werden später nachgetragen.</p>`);
       addEventListener("online", () => start(), { once: true });
       return;
     }

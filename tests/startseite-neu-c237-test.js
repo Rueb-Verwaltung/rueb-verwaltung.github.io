@@ -49,8 +49,10 @@ const { chromium } = require('playwright');
   await pe.click('#bereiche summary'); await pe.waitForTimeout(200); pruef('„Alle Bereiche“ klappt auf', await pe.isVisible('#bereiche-liste')); await pe.start(); pruef('Neu geöffnet: wieder zu (C255)', !(await pe.isVisible('#bereiche-liste')));
   await pe.evaluate(() => { document.querySelector('#bereiche').open = true; });
   const ziele = [];
-  for (const z of await pe.$$('.b-zeile')) { await (await z.$('summary')).click(); await pe.waitForTimeout(80); ziele.push(...await z.$$eval('a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })))); }
-  pruef('23 Bereiche, gut antippbar, keine doppelten Ziele', ziele.length === 23 && new Set(ziele.map((z) => z.u)).size === 23 && ziele.every((z) => z.h >= 44), ziele);
+  for (const z of await pe.$$('.b-zeile')) { ziele.push(...await z.$$eval('a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })))); }
+  const neben = await pe.$$eval('.b-zeile', (l) => l.map((z) => { const m = z.querySelector('.b-modul').getBoundingClientRect(), a = z.querySelector('.b-ziele a')?.getBoundingClientRect(); return !a || (a.left >= m.right - 1 && a.top < m.bottom); }));
+  pruef('Links das Modul, daneben seine Unterbereiche, ohne weiteres Aufklappen', neben.length === 8 && neben.every(Boolean), neben);
+  pruef('8 Module und 23 Bereiche, gut antippbar, keine doppelten Ziele', ziele.length === 31 && new Set(ziele.map((z) => z.u)).size === 31 && ziele.every((z) => z.h >= 44), ziele);
   pruef('Nichts breiter als das Display', (await Promise.all([j, pe, pc].map((x) => x.evaluate(() => document.documentElement.scrollWidth <= innerWidth)))).every(Boolean));
   for (const h of ['#ki', '#mehr']) { await pe.evaluate((x) => { location.hash = x; }, h); await pe.waitForTimeout(300); pruef(`${h}: Startseite ausgeblendet`, !(await pe.isVisible('.module')) && !(await pe.isVisible('#bereiche')) && !(await pe.isVisible('#tag'))); }
   liste = [e('spaet', 9, 'aufgabe', 'Jana')]; await pc.start(); pruef('Nichts fällig: ruhige Karte mit Ausblick', /Heute und morgen steht nichts an/.test(await pc.innerText('.h-leer')) && /weitere in den nächsten 14 Tagen/.test(await pc.innerText('.h-leer')), await pc.innerText('#tag'));

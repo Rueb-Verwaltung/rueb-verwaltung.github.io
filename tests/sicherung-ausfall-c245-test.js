@@ -6,7 +6,7 @@ const RC = JSON.parse(require('fs').readFileSync(__dirname + '/rc-demo.json', 'u
 const KAL = { version: 1, termine: [], verlauf: [], export: { monat: tag.slice(0, 7) }, aufgaben: [{ id: 'a1', titel: 'Eins', faellig: tag, person: 'Peter' }] };
 const FAM = { version: 1, routinen: [], vertraege: [], darlehen: [], zaehler: [], fristen: [], tagebuch: [], maengel: [], wiki: [], gesundheit: [], listen: [{ id: 'l1', name: 'Einkauf', punkte: [{ id: 'p1', text: 'Milch', erledigt: false }] }] };
 const MODULE = [
-  { name: 'Real Cash', url: 'realcash/#heute', datei: 'realcash-daten.json', k: 'rc', daten: RC, tun: (n) => aendern((d) => { d.posten[0].betrag = 800 + n; }) },
+  { name: 'Finanzen', url: 'realcash/#heute', datei: 'realcash-daten.json', k: 'rc', daten: RC, tun: (n) => aendern((d) => { d.posten[0].betrag = 800 + n; }) },
   { name: 'Kalender', url: 'kalender/#aufgaben', datei: 'kalender-daten.json', k: 'ka', daten: KAL, tun: (n) => speichern((d) => { d.aufgaben[0].titel = 'Nr ' + n; }).then(() => status('Gespeichert')) },
   { name: 'Familie', url: 'familie/#listen', datei: 'familie-daten.json', k: 'fa', daten: FAM, tun: (n) => speichern((d) => { d.listen[0].name = 'Nr ' + n; }).then(() => status('Gespeichert')) },
   { name: 'Büro', url: 'scan-eingang/', datei: 'status.json', k: 'se', daten: { version: 1, testmodus: true, todos: {}, protokoll: [] }, tun: (n) => statusAendern((d) => { d.probe = n; }).then(() => status('Gespeichert')) },

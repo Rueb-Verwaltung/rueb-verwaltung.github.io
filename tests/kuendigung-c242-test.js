@@ -60,7 +60,7 @@ const fs = require('fs'), path = require('path');
   await p.click('#vk-ok'); await p.waitForTimeout(200);
   pruef('Ohne Datum kein Eintrag', /Datum eintragen/.test(await meldung()) && JSON.stringify(V) === vorher);
   await p.fill('#vk-ende', '2027-01-31'); await p.click('#vk-ok'); await p.waitForTimeout(200);
-  pruef('Ohne Antwort zu Real Cash kein Eintrag', /ob sich Real Cash ändert/.test(await meldung()) && JSON.stringify(V) === vorher);
+  pruef('Ohne Antwort zu Real Cash kein Eintrag', /ob sich in Finanzen etwas ändert/.test(await meldung()) && JSON.stringify(V) === vorher);
   await p.click('[data-vk-rc="ja"]'); await bild(p, '1-kuendigung');
   // 2. Ja → Excel geschrieben, Real Cash öffnet den richtigen Posten
   await p.click('#vk-ok'); await p.waitForURL('**/realcash/**'); await p.waitForSelector('#fform');

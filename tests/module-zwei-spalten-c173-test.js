@@ -1,4 +1,4 @@
-// C173/C237: Module auf der Startseite: die ersten vier groß mit Stand oder Untertitel, die übrigen klein in einer Reihe.
+// C173/C256: Module auf der Startseite: alle gleich groß, zwei Spalten auf Handy und PC, mit Stand oder Untertitel.
 // Start: Testserver auf 8780, dann: node tests/module-zwei-spalten-c173-test.js   (Bilder nach $BILDER, falls gesetzt)
 const { chromium, devices } = require('playwright');
 (async () => {
@@ -12,14 +12,13 @@ const { chromium, devices } = require('playwright');
     await p.goto('http://localhost:8780/'); await p.waitForTimeout(1200);
     const m = await p.evaluate(() => [...document.querySelectorAll('.module a.modul')].map((a) => {
       const n = a.querySelector('.name'), r = a.getBoundingClientRect(), w = document.createRange(); w.selectNodeContents(n);
-      return { name: n.textContent, x: Math.round(r.x), y: Math.round(r.y), h: r.height, zeilen: w.getClientRects().length, passt: n.scrollWidth <= n.clientWidth, unter: a.querySelector('.zweck').getBoundingClientRect().width };
+      return { name: n.textContent, x: Math.round(r.x), y: Math.round(r.y), h: r.height, b: r.width, zeilen: w.getClientRects().length, passt: n.scrollWidth <= n.clientWidth, unter: a.querySelector('.zweck').getBoundingClientRect().width };
     }));
-    pruef(name + ': Reihenfolge', m.map((x) => x.name).join() === 'Büro,Kalender,Real Cash,Familie,Gesundheit,Chat,Medien,Passwörter', m);
-    const reihe = (l) => l.every((x) => x.y === l[0].y), breit = breite >= 900;
-    pruef(name + ': vier große (Handy zwei Spalten, PC eine Reihe)', breit ? reihe(m.slice(0, 4)) : m[0].y === m[1].y && m[2].y === m[3].y && m[2].y > m[0].y && m[0].x === m[2].x, m);
-    pruef(name + ': vier kleine nebeneinander darunter', reihe(m.slice(4)) && m[4].y > m[3].y && m[4].h < m[0].h, m);
+    pruef(name + ': Reihenfolge', m.map((x) => x.name).join() === 'Büro,Kalender,Finanzen,Familie,Gesundheit,Chat,Medien,Passwörter', m);
+    pruef(name + ': zwei Spalten', m.every((x, i) => x.x === m[i % 2].x && x.y === m[i - i % 2].y && (i < 2 || x.y > m[i - 2].y)) && m[1].x > m[0].x, m);
+    pruef(name + ': alle gleich groß', m.every((x) => Math.abs(x.h - m[0].h) < 1 && Math.abs(x.b - m[0].b) < 1), m);
     pruef(name + ': Namen einzeilig und vollständig', m.every((x) => x.zeilen === 1 && x.passt), m);
-    pruef(name + ': Untertitel nur bei den großen, Tippfläche mindestens 44 px', m.every((x, i) => (i < 4 ? x.unter > 1 : x.unter <= 1) && x.h >= 44), m);
+    pruef(name + ': Untertitel überall, Tippfläche mindestens 44 px', m.every((x) => x.unter > 1 && x.h >= 44), m);
     pruef(name + ': Seite nicht breiter als das Display', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     pruef(name + ': keine JS-Fehler', !errs.length, errs);
     if (process.env.BILDER) { await p.locator('.titel-module').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 20)); await p.waitForTimeout(200); await p.screenshot({ path: `${process.env.BILDER}/c173-${name}.png` }); }

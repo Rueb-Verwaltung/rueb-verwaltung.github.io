@@ -1,4 +1,4 @@
-/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Wiki (mit Angeboten). „Haus“ ist seit C253 aufgelöst: Fristen und Zähler sind Aufgaben im Kalender.
+/* Familie – Oberfläche. Bereiche: Listen · Kundenkarten (Verträge stehen seit C102 im Büro, Darlehen seit C257 in Finanzen) · Wiki (mit Angeboten). „Haus“ ist seit C253 aufgelöst: Fristen und Zähler sind Aufgaben im Kalender.
    Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
@@ -10,7 +10,7 @@ const ICON = { pfeil: "M9 6l6 6-6 6", foto: "M4 8h3l2-2.5h6L17 8h3v11H4zM12 16.5
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 // Dieselbe Datei trägt auch Routinen (C253), Vorsorge und Rauchfrei im Modul Gesundheit (/gesundheit/vorsorge/). Die Daten bleiben in der Familien-Datei.
 const GESUND = /^\/gesundheit\//.test(location.pathname);
-const BEREICHE = [["listen", "Listen"], ["geld", "Darlehen"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
+const BEREICHE = [["listen", "Listen"], ["geld", "Alte Verträge"], ["wiki", "Wiki"], ["karten", "Kundenkarten"]];
 const aktuellerBereich = () => { if (GESUND) return location.hash === "#routinen" ? "routinen" : "gesundheit"; const h = location.hash.slice(1).split("/")[0]; if (h === "haus") return "wiki"; return BEREICHE.some(([x]) => x === h) ? h : "listen"; };
 // C80: #listen/<Name> zeigt nur diese Liste (Schnellzugriff „Einkauf“)
 const nurListe = () => { const t = location.hash.split("/")[1]; try { return t ? decodeURIComponent(t) : ""; } catch { return ""; } };
@@ -52,7 +52,7 @@ const routineHeute = (r, h = heute()) => r.wann === "taeglich" || r.wann === WT_
 const proMonat = (v) => zahl(v.betrag) / ({ monat: 1, quartal: 3, halbjahr: 6, jahr: 12 }[v.intervall] || 1);
 
 /* ---------- Vorschläge von Claude ---------- */
-const SAMMLUNG_BEREICH = { abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "geld", wiki: "wiki", karten: "karten" };
+const SAMMLUNG_BEREICH = { abhaken: "listen", gesundheit: "gesundheit", punkte: "listen", listen: "listen", routinen: "routinen", vertraege: "geld", darlehen: "listen", wiki: "wiki", karten: "karten" };
 const SAMMLUNG_TEXT = { abhaken: "Abhaken", gesundheit: "Gesundheit", punkte: "Punkte", listen: "Listen", routinen: "Routinen", vertraege: "Verträge", darlehen: "Darlehen", wiki: "Wiki-Seiten", karten: "Kundenkarten" };
 const offlineText = () => { const n = OFFLINE.anzahl(); return n ? `Offline · ${n} Eingabe${n === 1 ? "" : "n"} warte${n === 1 ? "t" : "n"}` : S.offline ? "Offline · letzter Stand" : ""; };
 async function vorschlaegeLaden() {
@@ -130,6 +130,8 @@ async function sofortAnwenden() {
 /* ---------- Ansichten ---------- */
 function render() {
   const b = aktuellerBereich();
+  // C257: Darlehen stehen in Finanzen. „#geld“ zeigt nur noch eine alte Vertragsliste, falls darin etwas steht (erst nach dem Laden entscheidbar)
+  if (b === "geld" && (S.etag || S.offline) && !S.daten.vertraege.length) { location.replace("/realcash/#darlehen"); return; }
   $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.dataset.b === (rfAktiv() ? "rauchfrei" : b) ? "page" : "false"));
   $("#titel").textContent = GESUND ? "Gesundheit" : BEREICHE.find(([x]) => x === b)[1];
   $(".nav").hidden = false; $(".plus").hidden = rfAktiv();   // C248: dort liegt „Verlangen“ in der Daumenzone
@@ -215,15 +217,10 @@ function viewGeld() {
       ${f.kuendigenBis ? `<span class="${bald ? "neg" : ""}">kündigen bis ${datumDe(f.kuendigenBis)}</span>` : f.monatlich ? "<span>monatlich kündbar</span>" : x.beginn || /Mitgliedschaft|Abo/.test(x.art || "") ? "" : "<span>Laufzeit fehlt</span>"}
       ${x.art && x.art !== "Vertrag" ? `<span class="chip">${esc(x.art)}</span>` : ""}${x.kategorie ? `<span class="chip">${esc(x.kategorie)}</span>` : ""}${x.unterlagen ? `<a class="foto-link" href="${esc(x.unterlagen)}" target="_blank" rel="noopener">Unterlagen</a>` : ""}</span></span>${ic("pfeil", "pfeil")}</button></li>`;
   };
-  const d = S.daten.darlehen;
-  const saldo = {}; for (const x of d) { const k = `${x.richtung === "verliehen" ? "Verliehen an" : "Geliehen von"} ${x.person || "?"}`; saldo[k] = (saldo[k] || 0) + zahl(x.betrag); }
   // C102: Verträge führt das Büro (Excel). Die alte Liste erscheint nur noch, wenn darin Einträge stehen – nichts geht still verloren.
   return `${v.length ? `<div class="karte"><div class="karte-kopf"><h2>Alte Vertragsliste</h2><span class="neben">${euro(summe)} / Monat</span></div>
     <p class="hinweis-klein">Neue Verträge bitte im Büro eintragen.</p>
-    <ul class="liste">${v.map(vz).join("")}</ul></div>` : ""}
-  <div class="karte"><div class="karte-kopf"><h2>Darlehen und Leihgaben</h2><span class="neben">${d.length || ""}</span></div>
-    ${Object.keys(saldo).length ? `<div class="feldgruppe" style="margin-bottom:10px">${Object.entries(saldo).map(([k, s]) => `<div class="feld"><span class="lbl">${esc(k)}</span><span class="wert num">${euro(s)}</span></div>`).join("")}</div>` : ""}
-    ${d.length ? `<ul class="liste">${[...d].sort((a, b) => (b.datum || "").localeCompare(a.datum || "")).map((x) => `<li><button class="zeile" data-darlehen="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.bemerkung || "–")}</span><span class="zeile-sub"><span>${datumDe(x.datum)}</span><span class="num">${euro(zahl(x.betrag))}</span><span>${esc(x.richtung === "verliehen" ? "an" : "von")} ${esc(x.person || "")}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch nichts eingetragen.</p>`}</div>`;
+    <ul class="liste">${v.map(vz).join("")}</ul></div>` : ""}`;
 }
 
 function md(text) {
@@ -360,8 +357,6 @@ const F = {
       ["beginn", "Vertragsbeginn", "date"], ["laufzeit", "Erstlaufzeit in Monaten", "number"], ["frist", "Kündigungsfrist in Monaten", "number"],
       ["verlaengerung", "Verlängerung danach", "select", [["12", "um 12 Monate"], ["24", "um 24 Monate"], ["1", "um 1 Monat"], ["0", "monatlich kündbar"]]],
       ["vertragsnummer", "Vertrags- / Mitgliedsnummer"], ["person", "Person", "select", PERSONEN], ["unterlagen", "Unterlagen (Link zum OneDrive-Ordner)"], ["notiz", "Notiz", "textarea", 3]] }),
-  darlehen: (x = {}) => formular({ titel: x.id ? "Darlehen" : "Neuer Eintrag", sammlung: "darlehen", pflicht: "betrag", werte: { richtung: "geliehen", datum: heute(), ...x },
-    felder: [["richtung", "Richtung", "select", [["geliehen", "wir haben geliehen (Schuld)"], ["verliehen", "wir haben verliehen (Forderung)"]]], ["person", "Von / an"], ["datum", "Datum", "date"], ["betrag", "Betrag in € (Tilgung negativ)", "number"], ["bemerkung", "Bemerkung"]] }),
   gesundheit: (x = {}) => formular({ titel: x.id ? "Gesundheit" : "Neu: Gesundheit", sammlung: "gesundheit", werte: { art: "Vorsorge", person: wer(), datum: heute(), ...x },
     felder: [["titel", "Was? (z. B. Hautkrebs-Screening, Tetanus, Vitamin D)"], ["art", "Art", "select", G_ARTEN], ["person", "Person", "select", PERSONEN], ["datum", "Datum (zuletzt)", "date"],
       ["naechste", "Nächster Termin / Auffrischung", "date"], ["dosis", "Dosis / Wert"], ["arzt", "Arzt / Praxis"], ["datei", "Dokument / Foto", "foto"], ["notiz", "Notiz", "textarea", 3]] }),
@@ -376,7 +371,6 @@ function neuWahl() {
   if (b === "routinen") return F.routine();
   if (b === "gesundheit") return F.gesundheit();
   if (b === "karten") return F.karte();
-  if (b === "geld") return F.darlehen();
   const wahl = [["wiki", "Wiki-Seite"], ["angebot", "Angebot"]];
   const dlg = blattOeffnen(blattHtml("Neu", `<div class="typ-wahl">${wahl.map(([k, t]) => `<button type="button" class="knopf" data-neu="${k}">${t}</button>`).join("")}</div>`, `<button type="button" class="knopf" data-zu>Abbrechen</button>`), { klein: true });
   $$("[data-neu]", dlg).forEach((x) => x.addEventListener("click", () => F[x.dataset.neu]()));
@@ -410,7 +404,6 @@ function binde(main) {
   $$("[data-routinen-ansicht]", main).forEach((b) => b.addEventListener("click", () => { LS.set("routinenAlle", b.dataset.routinenAnsicht === "alle"); render(); }));
   $$("[data-routine-bearb]", main).forEach((b) => b.addEventListener("click", () => F.routine(finde("routinen", b.dataset.routineBearb))));
   $$("[data-vertrag]", main).forEach((b) => b.addEventListener("click", () => F.vertrag(finde("vertraege", b.dataset.vertrag))));
-  $$("[data-darlehen]", main).forEach((b) => b.addEventListener("click", () => F.darlehen(finde("darlehen", b.dataset.darlehen))));
   $$("[data-gesundheit]", main).forEach((b) => b.addEventListener("click", () => F.gesundheit(finde("gesundheit", b.dataset.gesundheit))));
   $$(".foto-link", main).forEach((a) => a.addEventListener("click", (e) => e.stopPropagation()));
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; history.pushState({ wikiSeite: true }, ""); render(); scrollTo(0, 0); }));
@@ -461,7 +454,7 @@ function fehler(e) { console.error(e); if (e instanceof NichtAngemeldet) zeigeLo
 function zeigeLogin(text) {
   $("#stand").textContent = ""; $(".nav").hidden = true; $(".plus").hidden = true; rfLeiste().hidden = true;
   $("#inhalt").innerHTML = `<div class="login"><img src="/familie/icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px;margin:0 auto 18px;display:block">
-    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Routinen und Gesundheitsdaten" : "Listen, Darlehen und Wiki"} liegen in eurem OneDrive.`)}</p>
+    <h2>Anmelden</h2><p>${esc(text || `Mit dem Microsoft-Konto anmelden. ${GESUND ? "Routinen und Gesundheitsdaten" : "Listen, Karten und Wiki"} liegen in eurem OneDrive.`)}</p>
     <button class="knopf primaer" id="btn-login">Mit Microsoft anmelden</button></div>`;
   $("#btn-login").addEventListener("click", () => { if (GESUND) location.href = "/"; else AUTH.anmelden(); });   // Microsoft kennt nur die Adressen der Hauptmodule
 }

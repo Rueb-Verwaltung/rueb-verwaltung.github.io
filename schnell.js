@@ -11,7 +11,7 @@
     { id: "kalender", name: "Kalender",  modul: "/kalender/",     hash: "#kalender",       farbe: "#d0533f", zweck: "Monatsansicht" },
     { id: "sprechen", name: "Sprechen",  modul: "/",              hash: "#befehl",         farbe: "#7a52d6", zweck: "Sprachbefehl" },
     { id: "post",     name: "Post",      modul: "/scan-eingang/", hash: "#post",           farbe: "#c98a12", zweck: "Büro → Post" },
-    { id: "realcash", name: "Real Cash", modul: "/realcash/",     hash: "#heute",          farbe: "#1f7a8c", zweck: "Geld heute" },
+    { id: "realcash", name: "Finanzen", modul: "/realcash/",     hash: "#heute",          farbe: "#1f7a8c", zweck: "Geld heute" },
   ];
   LISTE.forEach(function (s) { s.url = s.modul + "?app=" + s.id + s.hash; s.symbol = "/s/" + s.id + "-192.png"; });
   window.RB_SCHNELL = LISTE;

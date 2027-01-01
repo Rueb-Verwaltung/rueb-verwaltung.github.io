@@ -1,7 +1,7 @@
 {
   "id": "/s/realcash",
-  "name": "Rüb Real Cash",
-  "short_name": "Real Cash",
+  "name": "Rüb Finanzen",
+  "short_name": "Finanzen",
   "description": "Geld heute",
   "start_url": "/realcash/?app=realcash#heute",
   "scope": "/realcash/",
