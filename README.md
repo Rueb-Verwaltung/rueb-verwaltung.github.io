@@ -60,7 +60,7 @@ Im Eingang des Kalenders liegt daneben das Format `rueb-ergaenzung` 1 (C204): Es
 
 ## Familie (`/familie/`)
 
-Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Wiki (ohne Passwörter; darunter Briefe an Mieter und Angebote). „Haus“ ist seit C253 aufgelöst, Fristen und Zählerablesung sind Aufgaben im Kalender. Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
+Listen, Routinen je Person (seit C253 unter Gesundheit › Routinen, Daten weiter hier; täglich, Wochentag, erste 2 Arbeitstage im Monat; Ansicht „Meine“/„Alle“, neue und übernommene Routinen gehören der Person des Geräts), Darlehen (Verträge führt seit C102 das Büro; die alte Liste erscheint nur, wenn noch Einträge darin stehen), Wiki (ohne Passwörter; darunter Angebote). „Haus“ ist seit C253 aufgelöst, Fristen und Zählerablesung sind Aufgaben im Kalender. Daten: `Familie App/familie-daten.json`, Fotos: `Familie App/Fotos`. Übergabe an die Startseite: `Rüb Cockpit/familie.json` (Kündigungsfristen und Fristen der nächsten 60 Tage).
 
 ### Kundenkarten (ab Familie 0.7)
 - `familie/#karten` zeigt alle Kundenkarten an einem Ort. Ein Tipp zeigt den Code groß auf weißem Grund, und der Bildschirm bleibt an.
@@ -117,9 +117,9 @@ Alle App-Ordner liegen unter „Rüb-Verwaltung App“ (Unterordner Startseite, 
 
 Was nicht sicher erkannt wird und keinen Zeitbezug hat, wird nicht mehr still zum Kalendereintrag: Das Fenster sagt „Nicht sicher verstanden“, der Knopf „Als Aufgabe speichern“ bleibt als bewusste Wahl.
 
-## Familie: Briefe an Mieter (C27)
+## Briefe an Mieter
 
-Haus → „Briefe an Mieter“: Neue Staffel (Erinnerung bei Staffelmiete, § 557a BGB), Mieterhöhung (gesperrt bei Staffel- oder Indexmiete), Anschreiben zur Nebenkostenabrechnung, Ablesetermin. Die App prüft Fristen und Grenzen (§§ 558, 558a, 558b, 556 Abs. 3, 560 Abs. 4 BGB) und warnt, blockiert aber nicht. Der Brief lässt sich kopieren oder drucken (als PDF sichern). „Merken“ legt die Angaben in der Familien-Datei im OneDrive ab (`vorlagenWerte`). Im Code stehen keine Mieterdaten. Keine Rechtsberatung.
+Seit C254 nicht mehr in der App. Word-Vorlagen liegen im OneDrive beim Vorlagenordner der Immobilien.
 
 ## Familie: Angebotsvergleich Handwerker (C28)
 

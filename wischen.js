@@ -74,7 +74,7 @@
     if (c && q.matches(".kopf,main,.unten")) { k.style.paddingTop = c.paddingTop; k.style.paddingBottom = c.paddingBottom; }   // Aussparungen des Handys gelten im Rahmen nicht
     if (t === "IMG" && !q.currentSrc.startsWith(location.origin + "/")) k.removeAttribute("src");
     k.removeAttribute("srcset"); k.removeAttribute("autofocus"); k.removeAttribute("id"); if (q.id) k.id = q.id;
-    if (daheim && t === "DETAILS") k.removeAttribute("open");   // auf der Startseite ist nach der Rückkehr alles zu (C254)
+    if (daheim && t === "DETAILS") k.removeAttribute("open");   // auf der Startseite ist nach der Rückkehr alles zu (C255)
     if (t === "OPTION") k.toggleAttribute("selected", q.selected);
     if (t === "INPUT" && /checkbox|radio/.test(q.type)) k.toggleAttribute("checked", q.checked);
     if (q.namespaceURI === "http://www.w3.org/2000/svg") { k = q.cloneNode(true); return k; }
@@ -216,7 +216,7 @@
       blatt.style.transition = "opacity .2s"; blatt.style.opacity = 0; setTimeout(weg, 210); return;
     }
     if (window.RB_MANTEL && RB_MANTEL.oeffnen(u.href, weg)) { setTimeout(function () { if (laeuft) weg(); }, 6000); return; }   // Musik spielt weiter (mantel.js)
-    if (u.pathname === "/" && !u.hash && window.RB_HEIM) RB_HEIM(true); else location.href = u.href;   // Startseite: vorhandener Eintrag, der Verlauf wächst nicht (C254)
+    if (u.pathname === "/" && !u.hash && window.RB_HEIM) RB_HEIM(true); else location.href = u.href;   // Startseite: vorhandener Eintrag, der Verlauf wächst nicht (C255)
     setTimeout(weg, 6000);   // Seite kam nicht (kein Netz): nicht hinter dem Blatt festhängen
   }
   document.addEventListener("touchend", ende); document.addEventListener("touchcancel", ende);

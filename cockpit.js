@@ -237,7 +237,7 @@ function zeileLink(e) {
 /* ---------- Ausbauplan (Datei „rueb-ausbau“, pflegt Claude) ----------
    Nur unter „KI“, nicht mehr auf „Heute“ (C181). Alles ist klappbar und startet zugeklappt. Stand = Änderungszeit der Datei im OneDrive; „Als Nächstes“ entsteht aus den
    Wiedervorlagen, nicht aus dem Freitext „naechste“ der Datei, der veraltet (C197). */
-/* Aufgeklappt bleibt etwas nur, solange man in der Ansicht ist (C254): Auffrischen und Abhaken ändern nichts, nach jedem
+/* Aufgeklappt bleibt etwas nur, solange man in der Ansicht ist (C255): Auffrischen und Abhaken ändern nichts, nach jedem
    Wechsel (Modul, Chat, Medien, KI, Mehr) ist wieder alles zu. Deshalb nur im Speicher der Seite, nicht mehr auf dem Gerät. */
 let KLAPP = {};
 LS.del("klapp");   // bis C253 dauerhaft gemerkt
@@ -511,7 +511,7 @@ function favoritenRender() {
   const f = favoriten();
   $("#favoriten").innerHTML = f.map((k) => ZIELE.find(([x]) => x === k)).filter(Boolean).map(([k, t, u]) => `<a data-fav="${esc(k)}" href="${esc(u)}"${/^https:/.test(u) ? ' target="_blank" rel="noopener"' : ""}>${esc(t)}</a>`).join("");
 }
-// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln. Seit C254 eine Zeile je Modul, von denen höchstens eine offen ist
+// „Alle Bereiche“ (C237): Verzeichnis unter den Kacheln. Seit C255 eine Zeile je Modul, von denen höchstens eine offen ist
 const VERZEICHNIS = [["Kalender", ["kalender", "aufgaben"]], ["Büro", ["post", "vertraege", "steuer", "euer"]], ["Real Cash", [["Übersicht", "realcash/#heute"], "rcplan", "rckalender", "vermoegen", "trading"]],
   ["Familie", ["listen", "karten", "darlehen", "wiki"]], ["Gesundheit", ["routinen", "kraft", "laufen", "gesundheit", "rauchfrei"]], ["Medien", ["musik", "erinnerungen", ["Filme & Serien", "./#dateien"]]]];
 function bereicheRender() {
@@ -831,7 +831,7 @@ function starthilfeRender() {
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
-    <li><b>Familie</b>: Einkaufsliste und Listen, Darlehen, Wiki mit Briefen an Mieter.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Darlehen, Wiki.</li>
     <li><b>Gesundheit</b>: Routinen, Training, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>

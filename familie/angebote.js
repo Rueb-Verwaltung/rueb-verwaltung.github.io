@@ -6,6 +6,7 @@
 
 const ANG_STATUS = [["offen", "offen"], ["nachfragen", "Rückfrage läuft"], ["beauftragt", "beauftragt"], ["abgelehnt", "abgelehnt"]];
 const ANG_VERTRAG = [["BGB", "BGB-Werkvertrag"], ["VOB", "VOB/B vereinbart"]];
+const vlZahl = (v) => { const n = Number(String(v ?? "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const angZahl = (v) => { const n = vlZahl(v); return n == null ? 0 : n; };
 const angEuro = (n) => Math.round(n).toLocaleString("de-DE") + " €";
 const angSchluessel = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim();

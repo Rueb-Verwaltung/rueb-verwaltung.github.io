@@ -1,5 +1,5 @@
-// C254: Aufgeklapptes gilt nur, solange man in der Ansicht ist; Zurück führt immer eine Ebene höher, der Hinweis zum Schließen kommt nur auf „Start“.
-// Alles gemockt, Daten erfunden. Start: Testserver auf 8780, dann: node tests/zurueck-startseite-c254-test.js   (Bilder nach $BILDER)
+// C255: Aufgeklapptes gilt nur, solange man in der Ansicht ist; Zurück führt immer eine Ebene höher, der Hinweis zum Schließen kommt nur auf „Start“.
+// Alles gemockt, Daten erfunden. Start: Testserver auf 8780, dann: node tests/zurueck-startseite-c255-test.js   (Bilder nach $BILDER)
 const { chromium, devices } = require('playwright');
 const B = 'http://localhost:8780/';
 (async () => {
@@ -43,7 +43,7 @@ const B = 'http://localhost:8780/';
       await auf(p); pr('Familie aufgeklappt zeigt ihre Ziele', await p.isVisible('#bereiche a[href="familie/#wiki"]') && !(await p.isVisible('#bereiche a[href="realcash/#plan"]')));
       await p.evaluate(() => { geladenUm = 0; return auffrischen(); }); pr('Auffrischen lässt Aufgeklapptes offen', (await offen(p)).includes('hinweis') && (await offen(p)).includes('bereiche'), await offen(p));
       await p.click('.b-zeile:nth-child(3) > summary'); await p.waitForTimeout(150); pr('Immer nur ein Modul offen', await p.$$eval('.b-zeile[open]', (l) => l.length) === 1);
-      if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/c254-offen.png' });
+      if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/c255-offen.png' });
       for (const h of ['ki', 'mehr']) { await p.click(`.reiter a[href="#${h}"]`); await p.waitForTimeout(300); await zurueck(p); pr(`${h}: Zurück führt auf Start, ohne Hinweis, alles zu`, daheim(p) && !(await hinweis(p)) && await p.isVisible('.module') && !(await offen(p)).length, [wo(p), await hinweis(p), await offen(p)]); await auf(p); }
       await p.click('a.modul[href="#chat"]'); await p.waitForTimeout(500); await zurueck(p); pr('Chat: Zurück führt auf Start, alles zu', daheim(p) && !(await hinweis(p)) && !(await offen(p)).length, [wo(p), await offen(p)]);
       await p.click('.reiter a[href="#ki"]'); await p.waitForTimeout(300); await p.click('.reiter a[href="#heute"]'); await p.waitForTimeout(300); pr('Reiter Start: alles zu', !(await offen(p)).length); await ende(p);
@@ -85,5 +85,5 @@ const B = 'http://localhost:8780/';
     })(),
   ]);
   pr('Keine JS-Fehler', !errs.filter((e) => !/Failed to fetch|NichtAngemeldet|ViewTransition opt-in disabled/.test(e)).length, errs);
-  await b.close(); console.log(ok ? 'C254 ZURÜCK UND KLAPPEN: BESTANDEN' : 'C254 ZURÜCK UND KLAPPEN: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
+  await b.close(); console.log(ok ? 'C255 ZURÜCK UND KLAPPEN: BESTANDEN' : 'C255 ZURÜCK UND KLAPPEN: FEHLGESCHLAGEN'); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

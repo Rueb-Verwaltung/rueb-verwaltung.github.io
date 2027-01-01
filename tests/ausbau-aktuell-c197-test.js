@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
     return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: k ? JSON.stringify(kalender) : kaputt ? '{"format":' : JSON.stringify(plan()) }); });
   await p.clock.install();
   await p.addInitScript(() => { localStorage.setItem('rb.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 36000e3 })); localStorage.setItem('rb.starthilfeFertig', 'true'); });
-  // Seit C254 ist nach jedem Öffnen von „KI“ alles zu; beim Auffrischen muss der aufgeklappte Plan dagegen offen bleiben
+  // Seit C255 ist nach jedem Öffnen von „KI“ alles zu; beim Auffrischen muss der aufgeklappte Plan dagegen offen bleiben
   const auf = () => p.evaluate(() => document.querySelectorAll('#ki-plan details[data-klapp^="ausbau"]').forEach((d) => { d.open = true; }));
   const text = () => p.innerText('#ki-plan'), warte = async (ms = 0) => { if (ms) await p.clock.runFor(ms); await p.waitForTimeout(400); };
   await p.goto('http://localhost:8780/?' + Math.random() + '#heute'); await warte(1500);

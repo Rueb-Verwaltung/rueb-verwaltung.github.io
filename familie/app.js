@@ -1,4 +1,4 @@
-/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Wiki (mit Briefen an Mieter und Angeboten). „Haus“ ist seit C253 aufgelöst: Fristen und Zähler sind Aufgaben im Kalender.
+/* Familie – Oberfläche. Bereiche: Listen · Darlehen (Verträge stehen seit C102 im Büro) · Wiki (mit Angeboten). „Haus“ ist seit C253 aufgelöst: Fristen und Zähler sind Aufgaben im Kalender.
    Daten: eine JSON-Datei im OneDrive, Fotos als eigene Dateien. Vorschläge von Claude liegen in „Familie App/Eingang“
    und werden nur per Knopf übernommen. Übergabe an die Startseite: „Rüb Cockpit/familie.json“. */
 "use strict";
@@ -262,7 +262,7 @@ function viewWiki() {
     <h2 style="margin:10px 0 6px">${esc(seite.titel)}</h2><div class="md">${md(seite.text)}</div><p class="hinweis">Geändert ${seite.geaendert ? new Date(seite.geaendert).toLocaleString("de-DE") : ""}${seite.von ? " von " + esc(seite.von) : ""}</p></div>`;
   return `<div class="karte"><div class="karte-kopf"><h2>Familien-Wiki</h2><span class="neben">${w.length || ""}</span></div>
     <p class="hinweis" style="margin:0 0 8px">Wichtige Nummern, Notfallinfos, Versicherungen, Hausinfos. <b>Keine Passwörter</b> – die gehören in den Passwortmanager.</p>
-    ${w.length ? `<ul class="liste">${w.map((x) => `<li><button class="zeile" data-seite="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span>${esc((x.text || "").replace(/[#*\-]/g, "").trim().slice(0, 60))}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Seite. Mit + anlegen.</p>`}</div>${angebotsKarte()}${vorlagenKarte()}${einst}`;
+    ${w.length ? `<ul class="liste">${w.map((x) => `<li><button class="zeile" data-seite="${esc(x.id)}"><span class="zeile-haupt"><span class="zeile-titel">${esc(x.titel)}</span><span class="zeile-sub"><span>${esc((x.text || "").replace(/[#*\-]/g, "").trim().slice(0, 60))}</span></span></span>${ic("pfeil", "pfeil")}</button></li>`).join("")}</ul>` : `<p class="leer">Noch keine Seite. Mit + anlegen.</p>`}</div>${angebotsKarte()}${einst}`;
 }
 
 /* ---------- Formulare ---------- */
@@ -416,7 +416,6 @@ function binde(main) {
   $$("[data-seite]", main).forEach((b) => b.addEventListener("click", () => { offeneSeite = b.dataset.seite; history.pushState({ wikiSeite: true }, ""); render(); scrollTo(0, 0); }));
   $$("[data-karte]", main).forEach((b) => b.addEventListener("click", () => karteZeigen(b.dataset.karte)));
   $$("[data-ang-gewerk]", main).forEach((b) => b.addEventListener("click", () => angebotVergleichZeigen(b.dataset.angGewerk)));
-  $$("[data-vorlage]", main).forEach((b) => b.addEventListener("click", () => vorlageOeffnen(b.dataset.vorlage)));
   $$("[data-wiki]", main).forEach((b) => b.addEventListener("click", () => F.wiki(finde("wiki", b.dataset.wiki))));
   $("#w-zurueck", main)?.addEventListener("click", () => { if (history.state?.wikiSeite) return history.back(); offeneSeite = null; render(); });
   $$("#m-ich button", main).forEach((b) => b.addEventListener("click", () => { LS.set("ich", b.dataset.w); render(); }));
@@ -424,7 +423,7 @@ function binde(main) {
 }
 $(".plus").addEventListener("click", neuWahl);
 $$(".nav [data-weg]").forEach((a) => a.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); location.replace(a.href); }));   // Reiter der Nachbarseite: kein Verlaufseintrag
-// Eine Wiki-Seite ist eine eigene Ebene (C254): Zurück führt zur Liste der Seiten, erst danach ins Hauptmenü
+// Eine Wiki-Seite ist eine eigene Ebene (C255): Zurück führt zur Liste der Seiten, erst danach ins Hauptmenü
 addEventListener("popstate", () => {
   if (history.state?.wikiSeite) { if (!offeneSeite) setTimeout(() => history.back(), 0); return; }   // Seite wurde gelöscht
   if (offeneSeite && !history.state?.rbBlatt) { offeneSeite = null; if (S.daten) render(); }

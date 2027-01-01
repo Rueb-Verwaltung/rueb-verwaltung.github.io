@@ -45,8 +45,8 @@ const { chromium } = require('playwright');
   pruef('Auffrischen lässt sie offen', await j.isVisible('text=Test neu'));
   await j.start(); pruef('Neu geöffnet: wieder zu', !(await j.isVisible('#tag .eintrag')));
   await j.evaluate(() => personSetzen('Peter')); pruef('Person gewechselt: Zahlen folgen sofort', /^3 überfällig/.test(await zahlen(j)), await zahlen(j));
-  pruef('Alle Bereiche: Handy und PC zu (C254)', !(await pe.isVisible('#bereiche-liste')) && !(await pc.isVisible('#bereiche-liste')));
-  await pe.click('#bereiche summary'); await pe.waitForTimeout(200); pruef('„Alle Bereiche“ klappt auf', await pe.isVisible('#bereiche-liste')); await pe.start(); pruef('Neu geöffnet: wieder zu (C254)', !(await pe.isVisible('#bereiche-liste')));
+  pruef('Alle Bereiche: Handy und PC zu (C255)', !(await pe.isVisible('#bereiche-liste')) && !(await pc.isVisible('#bereiche-liste')));
+  await pe.click('#bereiche summary'); await pe.waitForTimeout(200); pruef('„Alle Bereiche“ klappt auf', await pe.isVisible('#bereiche-liste')); await pe.start(); pruef('Neu geöffnet: wieder zu (C255)', !(await pe.isVisible('#bereiche-liste')));
   await pe.evaluate(() => { document.querySelector('#bereiche').open = true; });
   const ziele = [];
   for (const z of await pe.$$('.b-zeile')) { await (await z.$('summary')).click(); await pe.waitForTimeout(80); ziele.push(...await z.$$eval('a', (l) => l.map((a) => ({ u: a.getAttribute('href'), h: a.getBoundingClientRect().height })))); }

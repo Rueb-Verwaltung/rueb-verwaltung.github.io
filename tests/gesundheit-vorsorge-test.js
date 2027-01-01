@@ -22,7 +22,7 @@ const { chromium, devices } = require('playwright');
  await p.goBack(); await p.waitForTimeout(1500); ok('Zurück führt ins Hauptmenü, nicht noch einmal zur Vorsorge', new URL(p.url()).pathname === '/');
  for (const [h, z] of [['#gesundheit', '/gesundheit/vorsorge/'], ['#gesundheit/rauchfrei', '/gesundheit/vorsorge/#rauchfrei'], ['#routinen', '/gesundheit/vorsorge/#routinen']]) { await p.goto('about:blank'); await p.goto(B + 'familie/' + h); await p.waitForTimeout(900); ok('Alter Link ' + h, p.url().endsWith(z)); }
  await p.goto(B + 'familie/'); await p.waitForTimeout(1000); ok('Familie ohne Gesundheit, Routinen und Haus', !/Gesundheit|Routinen|Haus/.test(await p.innerText('.nav')) && (await nav()).length === 3);
- await p.goto('about:blank'); await p.goto(B + 'familie/#haus'); await p.waitForTimeout(900); ok('Alter Link Haus zeigt Wiki mit Briefen an Mieter', (await p.innerText('#titel')) === 'Wiki' && (await p.innerText('main')).includes('Briefe an Mieter'));
+ await p.goto('about:blank'); await p.goto(B + 'familie/#haus'); await p.waitForTimeout(900); ok('Alter Link Haus zeigt Wiki, ohne Briefe an Mieter (C254)', (await p.innerText('#titel')) === 'Wiki' && !(await p.innerText('main')).includes('Briefe an Mieter'));
  if (process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/wiki.png' });
  await p.goto(B + 'familie/'); await p.waitForTimeout(900);
  await p.evaluate(() => { location.hash = '#gesundheit/rauchfrei'; }); await p.waitForTimeout(900); ok('Wechsel in offener Familie', p.url().endsWith('/vorsorge/#rauchfrei'));

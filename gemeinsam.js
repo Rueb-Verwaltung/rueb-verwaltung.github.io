@@ -217,7 +217,7 @@
     gesehen = location.hash;
   });
 
-  /* Eine Ebene höher, auch aus dem Modul (C254): zurück auf den vorhandenen Eintrag der Startseite statt auf einen neuen.
+  /* Eine Ebene höher, auch aus dem Modul (C255): zurück auf den vorhandenen Eintrag der Startseite statt auf einen neuen.
      Sonst wächst der Verlauf mit jedem Modul, und hinter der Startseite liegen alte Seiten statt des Endes der App.
      haupt: die ←-Taste führt immer ins Hauptmenü, die Geste zur Ansicht, aus der das Modul geöffnet wurde. */
   function heimwaerts(haupt) {
@@ -234,7 +234,7 @@
   }
   window.RB_HEIM = heimwaerts;
 
-  /* Startseite ist die oberste Ebene. Der Hinweis kommt nur, wenn sie beim Zurück wirklich zu sehen war (C254):
+  /* Startseite ist die oberste Ebene. Der Hinweis kommt nur, wenn sie beim Zurück wirklich zu sehen war (C255):
      Aus KI, Mehr, Suche, einer Ansicht darüber oder einem Modul im Rahmen führt Zurück zuerst auf „Start“. */
   var gesehen = location.hash, schlussUhr = 0;
   addEventListener("hashchange", function () { gesehen = location.hash; });
@@ -500,7 +500,7 @@
     history.pushState({ rbEbene: "modul" }, "");
   }
   // Auf der Startseite: Sperre gegen „Zurück“ in frühere Seiten (Microsoft-Anmeldung, zuletzt geschlossenes Modul)
-  // Ausnahme: Chat, Medien, KI nach der Rückkehr aus einem Modul neu geladen – „Start“ liegt schon darunter (C254)
+  // Ausnahme: Chat, Medien, KI nach der Rückkehr aus einem Modul neu geladen – „Start“ liegt schon darunter (C255)
   function startDarunter() {
     try { var n = window.navigation, v = n.entries()[n.currentEntry.index - 1]; return !!v && v.url.split("#")[0] === location.href.split("#")[0]; } catch (e) { return false; }
   }

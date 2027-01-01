@@ -1,4 +1,4 @@
-// C151: Überfällig, Heute und Morgen sind einzeln klappbar, starten offen; der Stand gilt nur bis zum Verlassen (C254, Graph gemockt). Testserver auf 8780
+// C151: Überfällig, Heute und Morgen sind einzeln klappbar, starten offen; der Stand gilt nur bis zum Verlassen (C255, Graph gemockt). Testserver auf 8780
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); let ok = true;
@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
   await p.click('.g-ueber summary'); await p.click('#alle-ueber'); await p.waitForTimeout(200);
   pruef('„Alle zeigen“ ändert den Klappstand nicht', await offen() === '101' && await p.isVisible('text=Test alt6'), await offen());
   await p.focus('.g-heute summary'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); pruef('Mit Tastatur bedienbar', await offen() === '111', await offen());
-  await p.click('.g-heute summary'); await start(); pruef('Neu geöffnet: alle Gruppen wieder im Ausgangszustand (C254)', await offen() === '111', await offen());
+  await p.click('.g-heute summary'); await start(); pruef('Neu geöffnet: alle Gruppen wieder im Ausgangszustand (C255)', await offen() === '111', await offen());
   pruef('Keine Fehler', errs.length === 0, errs);
   await b.close(); console.log(ok ? 'AUFGABEN KLAPPEN: BESTANDEN' : 'AUFGABEN KLAPPEN: FEHLER'); process.exit(ok ? 0 : 1);
 })();
