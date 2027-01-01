@@ -819,7 +819,7 @@ function starthilfeRender() {
   </ol>
   <details class="sh-wo"><summary>Was finde ich wo?</summary><ul>
     <li><b>Start</b> (diese Seite): oben, was ansteht (antippen zeigt die Liste, Haken setzen hakt ab), darunter alle Module.</li>
-    <li><b>Familie</b>: Einkaufsliste und Listen, Darlehen, Wiki mit Briefen an Mieter.</li>
+    <li><b>Familie</b>: Einkaufsliste und Listen, Darlehen, Wiki.</li>
     <li><b>Gesundheit</b>: Routinen, Training, Laufen, Vorsorge, Rauchfrei.</li>
     <li><b>Kalender</b>: Termine und Aufgaben, Monat oder Woche; unter Aufgaben „Zuruf“ an den anderen.</li>
     <li><b>Büro</b>: Post und Scans ablegen, Steuer, Verträge. Aufgaben daraus landen im Kalender.</li>
