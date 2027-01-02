@@ -271,7 +271,7 @@
       .med-gross img, .med-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
       .med-gross video { width: 100%; height: 100%; }
       .med-gross audio { width: min(100% - 24px, 560px); }
-      .med-gross .buehne.nah { display: flex; overflow: auto; touch-action: pan-x pan-y; }
+      .med-gross .buehne.nah { display: flex; overflow: auto; }
       .med-gross .nah img { flex: none; margin: auto; max-width: none; max-height: none; }
       .med-gross img { -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
       .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
@@ -310,6 +310,7 @@
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
     gesten(el, el.querySelector(".buehne"));
+    schieben(el.querySelector(".buehne"), { nah: () => !!B && B.el === el && B.stufe > 1 });
     if (diashow) showEinrichten(B);
     el.showModal(); if (diashow) el.querySelector("[data-show]").focus();   // Leertaste hält an, statt zu schließen
     malen();
@@ -364,6 +365,64 @@
     });
     buehne.addEventListener("touchcancel", () => { g = null; });
     el.addEventListener("gesturestart", (e) => e.preventDefault());   // iOS: nicht die ganze Seite zoomen
+  }
+  /* Vergrößertes Dokument mit einem Finger frei verschieben (C258), gleich für Fotos und PDFs, auch in Kalender und Büro.
+     Der Browser allein hält oft eine Richtung fest und lässt den nach dem Zoomen liegen gebliebenen Finger wirkungslos.
+     nah() = vergrößert; stufe() und zoom(s, x, y) = Zoomen mit zwei Fingern, falls der Aufrufer es nicht selbst macht.
+     Nicht vergrößert bleibt alles beim Alten (blättern, scrollen). Bei „nah“ braucht die Fläche touch-action: none. */
+  function schieben(f, { nah, stufe, zoom }) {
+    let g = null, zwei = null, lauf = 0;
+    const halt = () => { cancelAnimationFrame(lauf); lauf = 0; };
+    const beginn = (t, los) => { g = { id: t.identifier, x: t.clientX, y: t.clientY, l: f.scrollLeft, o: f.scrollTop, los, spur: [] }; };
+    const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    f.addEventListener("touchstart", (e) => {
+      halt(); g = zwei = null;
+      if (e.touches.length === 2 && zoom) zwei = { a: abstand(e.touches) || 1, s: stufe() };
+      else if (e.touches.length === 1 && nah()) beginn(e.touches[0], false);
+    }, { passive: true });
+    f.addEventListener("touchmove", (e) => {
+      if (zwei && e.touches.length === 2) {
+        e.preventDefault(); const [a, b] = e.touches;
+        return zoom(zwei.s * abstand(e.touches) / zwei.a, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      }
+      if (!g || e.touches.length !== 1 || e.touches[0].identifier !== g.id) return;
+      const t = e.touches[0];
+      if (!g.los) { if (Math.hypot(t.clientX - g.x, t.clientY - g.y) < 6) return; g.los = true; }   // Antippen bleibt Antippen
+      if (e.cancelable) e.preventDefault();
+      f.scrollLeft = g.l - (t.clientX - g.x); f.scrollTop = g.o - (t.clientY - g.y);
+      g.spur.push([e.timeStamp, t.clientX, t.clientY]); if (g.spur.length > 6) g.spur.shift();
+    }, { passive: false });
+    f.addEventListener("touchend", (e) => {
+      const h = g; g = zwei = null;
+      if (e.touches.length === 1 && nah()) return beginn(e.touches[0], true);   // nach dem Zoomen mit dem liegenden Finger weiter
+      if (e.touches.length || !h || h.spur.length < 2) return;
+      const a = h.spur[0], b = h.spur[h.spur.length - 1], dt = b[0] - a[0];
+      if (e.timeStamp - b[0] < 60 && dt > 0) gleiten((a[1] - b[1]) / dt, (a[2] - b[2]) / dt);
+    });
+    f.addEventListener("touchcancel", () => { g = zwei = null; });
+    // Ausrollen nach dem Loslassen (Geschwindigkeit in Bildpunkten je Millisekunde)
+    function gleiten(vx, vy) {
+      let zeit = performance.now(), x = f.scrollLeft, y = f.scrollTop;
+      const schritt = (jetzt) => {
+        const dt = Math.min(40, Math.max(0, jetzt - zeit)), k = Math.exp(-dt / 325); zeit = jetzt; lauf = 0;
+        if (!f.isConnected || !nah() || Math.abs(f.scrollLeft - x) > 2 || Math.abs(f.scrollTop - y) > 2) return;   // am Rand oder inzwischen anders bewegt
+        x += vx * dt; y += vy * dt; vx *= k; vy *= k;
+        const mx = f.scrollWidth - f.clientWidth, my = f.scrollHeight - f.clientHeight;
+        if (x < 0 || x > mx) { x = Math.max(0, Math.min(mx, x)); vx = 0; }
+        if (y < 0 || y > my) { y = Math.max(0, Math.min(my, y)); vy = 0; }
+        f.scrollLeft = x; f.scrollTop = y;
+        if (Math.hypot(vx, vy) > .03) lauf = requestAnimationFrame(schritt);
+      };
+      if (Math.hypot(vx, vy) > .1) lauf = requestAnimationFrame(schritt);
+    }
+  }
+  // Größe ändern, ohne dass die Stelle (x, y) unter dem Finger wegrutscht. blaetter = Seiten untereinander, aendern() setzt die neue Größe
+  function stelleHalten(f, blaetter, x, y, aendern) {
+    let b = null, r = null;
+    for (const s of blaetter) { const q = s.getBoundingClientRect(); if (!b || q.top <= y) { b = s; r = q; } else break; }
+    aendern(); if (!b || !r.width || !r.height) return;
+    const n = b.getBoundingClientRect();
+    f.scrollLeft += n.left + (x - r.left) / r.width * n.width - x; f.scrollTop += n.top + (y - r.top) / r.height * n.height - y;
   }
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
@@ -812,5 +871,5 @@
   };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, leiste, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
+  window.RB_MEDIEN = { schieben, stelleHalten, oeffnen, verlauf, leiste, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
 })();
