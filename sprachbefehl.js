@@ -212,15 +212,18 @@
       var an = gross(m[1].toLowerCase()), was = gross(m[2].replace(/\s+soll(?:st|te)?$/i, ""));
       return { art: "zuruf", an: an, sprache: was, text: "Zuruf an " + an + ": „" + was + "“ (wird eine Aufgabe für " + an + ", mit Mitteilung)" };
     }
+    // C262: gesagtes „Termin“ oder „Aufgabe“ geht mit, der Kalender sucht dann nur dort
+    m = /^(?:(?:verschieb|verleg|lösch|entfern|streich|sag)e?\s+)?(?:den\s+|die\s+|das\s+)?(termin|aufgabe)\s/i.exec(t);
+    var gesagt = m ? m[1].toLowerCase() : "", gesagtText = gesagt ? gross(gesagt) + " " : "";
     // C60 Kalender: „Verschiebe Zahnarzt auf Freitag 10 Uhr“ · „Zahnarzt auf Montag verschieben“ (Kalender öffnet den Eintrag, Sichern tippt der Mensch)
     m = /^(?:verschieb(?:e)?|verleg(?:e)?)\s+(?:den\s+|die\s+|das\s+)?(?:termin\s+|aufgabe\s+)?(.+?)\s+(?:auf|nach|zum|zu)\s+(.+)$/i.exec(t) || /^(?:den\s+|die\s+|das\s+)?(?:termin\s+|aufgabe\s+)?(.+?)\s+(?:auf|nach)\s+(.+?)\s+(?:verschieben|verlegen)$/i.exec(t);
     if (m) {
       var ziel = zeitpunktAus(m[2]);
-      if (ziel.datum || ziel.zeit) return { art: "verschieben", titel: m[1], datum: ziel.datum, zeit: ziel.zeit, text: "„" + gross(m[1]) + "“ verschieben auf " + [ziel.datum ? tagText(ziel.datum) : "", ziel.zeit ? ziel.zeit + " Uhr" : ""].filter(Boolean).join(", ") + " (Kalender, zum Bestätigen)" };
+      if (ziel.datum || ziel.zeit) return { art: "verschieben", typ: gesagt, titel: m[1], datum: ziel.datum, zeit: ziel.zeit, text: gesagtText + "„" + gross(m[1]) + "“ verschieben auf " + [ziel.datum ? tagText(ziel.datum) : "", ziel.zeit ? ziel.zeit + " Uhr" : ""].filter(Boolean).join(", ") + " (Kalender, zum Bestätigen)" };
     }
     // C60 Kalender: „Lösche Termin Zahnarzt“ · „Termin Zahnarzt absagen“ (Löschen nur nach Rückfrage im Kalender)
-    m = /^(?:lösch(?:e)?|entfern(?:e)?|streich(?:e)?)\s+(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+)$/i.exec(t) || /^(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+?)\s+(?:löschen|absagen|streichen|entfernen)$/i.exec(t) || /^sag(?:e)?\s+(?:den\s+|die\s+|das\s+)?(?:termin\s+)?(.+?)\s+ab$/i.exec(t);
-    if (m && !/liste/i.test(m[1])) return { art: "loeschen", titel: m[1], text: "„" + gross(m[1]) + "“ löschen (Kalender fragt vorher nach)" };
+    m = /^(?:lösch(?:e)?|entfern(?:e)?|streich(?:e)?)\s+(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+)$/i.exec(t) || /^(?:den\s+|die\s+|das\s+)?(?:termin|aufgabe|eintrag)\s+(.+?)\s+(?:löschen|absagen|streichen|entfernen)$/i.exec(t) || /^sag(?:e)?\s+(?:den\s+|die\s+|das\s+)?(?:termin\s+|aufgabe\s+)?(.+?)\s+ab$/i.exec(t);
+    if (m && !/liste/i.test(m[1])) return { art: "loeschen", typ: gesagt, titel: m[1], text: gesagtText + "„" + gross(m[1]) + "“ löschen (Kalender fragt vorher nach)" };
     // C60 Familie: „Neue Routine jeden Montag Altpapier“ · „Routine abends Zähne putzen“
     m = /^(?:neue\s+|lege\s+(?:eine\s+)?)?routine(?:\s+an)?:?\s+(.+)$/i.exec(t);
     if (m) { var r = routineAus(m[1]); if (r.text) return { art: "routine", routine: r.text, wann: r.wann, zeit: r.zeit, text: "Neue Routine „" + gross(r.text) + "“ · " + r.wannText + " · " + r.zeitText + " (Familie, zum Bestätigen)" }; }
@@ -456,8 +459,8 @@
     if (b.art === "oeffnen") return auftrag(null, b.ziel);
     if (b.art === "einmalzahlung") return auftrag({ modul: "realcash", art: "einmalzahlung", bezeichnung: b.bezeichnung, betrag: b.betrag, richtung: b.richtung, datum: b.datum }, "realcash/#plan");
     if (b.art === "kontostand") return auftrag({ modul: "realcash", art: "kontostand", konto: b.konto, betrag: b.betrag }, "realcash/#kalender");
-    if (b.art === "verschieben") return auftrag({ modul: "kalender", art: "verschieben", titel: b.titel, datum: b.datum, uhrzeit: b.zeit }, "kalender/#aufgaben");
-    if (b.art === "loeschen") return auftrag({ modul: "kalender", art: "loeschen", titel: b.titel }, "kalender/#aufgaben");
+    if (b.art === "verschieben") return auftrag({ modul: "kalender", art: "verschieben", typ: b.typ, titel: b.titel, datum: b.datum, uhrzeit: b.zeit }, "kalender/#aufgaben");
+    if (b.art === "loeschen") return auftrag({ modul: "kalender", art: "loeschen", typ: b.typ, titel: b.titel }, "kalender/#aufgaben");
     if (b.art === "routine") return auftrag({ modul: "familie", art: "routine", text: b.routine, wann: b.wann, tageszeit: b.zeit }, "gesundheit/vorsorge/#routinen");
     if (b.art === "posterledigt") return auftrag({ modul: "buero", art: "posterledigt", suche: b.suche }, "scan-eingang/#post");
     // C95: Einträge öffnen das passende Formular vorausgefüllt – gespeichert wird erst mit „Sichern“

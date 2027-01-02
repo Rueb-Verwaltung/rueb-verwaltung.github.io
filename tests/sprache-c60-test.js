@@ -17,6 +17,7 @@ const naechster = (wt) => { const d = new Date(); d.setDate(d.getDate() + ((wt -
     fr: f('Was ist am Freitag?'), dat: f('Was steht am 24. Dezember an?'), ueber: f('Was ist übermorgen?'),
     vs: f('Verschiebe Zahnarzt auf Freitag 10 Uhr'), vs2: f('Elternabend auf morgen um 19:30 verschieben'), vs3: f('Verschiebe den Termin Friseur auf 15 Uhr'),
     l1: f('Lösche Termin Zahnarzt'), l2: f('Termin Elternabend absagen'), l3: f('Sag den Friseur ab'),
+    t1: f('Lösche Aufgabe Zahnarzt'), t2: f('Verschiebe die Aufgabe Zahnarzt auf morgen'), t3: f('Sag die Aufgabe Zahnarzt ab'), t4: f('Aufgabe Zahnarzt löschen'), t5: f('Termin Friseur auf morgen verschieben'), t6: f('Lösche den Eintrag Zahnarzt'), t7: f('Verschiebe Terminplan auf morgen'),
     r1: f('Neue Routine jeden Montag Altpapier'), r2: f('Routine abends Zähne putzen'), r3: f('Neue Routine am Monatsanfang Konten prüfen'),
     p1: f('Post von Stadtwerke erledigt'), p2: f('Archiviere die Mail von Telekom'),
     alt: ['Steuer erledigt', 'Was steht morgen an?', 'Sag Jana, Brot holen', 'Morgen 10 Uhr Zahnarzt', 'Hake Müll ab'].map((t) => f(t).art) }; });
@@ -26,6 +27,8 @@ const naechster = (wt) => { const d = new Date(); d.setDate(d.getDate() + ((wt -
   pruef('Verschieben „… verschieben“ mit 19:30', v.vs2.titel === 'Elternabend' && v.vs2.datum === plus(1) && v.vs2.zeit === '19:30', v.vs2);
   pruef('Verschieben nur Uhrzeit', v.vs3.titel === 'Friseur' && !v.vs3.datum && v.vs3.zeit === '15:00', v.vs3);
   pruef('Löschen in drei Formen', [v.l1, v.l2, v.l3].every((x) => x.art === 'loeschen') && v.l1.titel === 'Zahnarzt' && v.l2.titel === 'Elternabend' && v.l3.titel === 'Friseur', [v.l1, v.l2, v.l3]);
+  pruef('C262: gesagter Typ geht mit', v.l1.typ === 'termin' && v.l2.typ === 'termin' && v.t5.typ === 'termin' && v.t5.titel === 'Friseur' && [v.t1, v.t2, v.t3, v.t4].every((x) => x.typ === 'aufgabe' && x.titel === 'Zahnarzt') && /^Aufgabe „Zahnarzt“ löschen/.test(v.t1.text), [v.t1, v.t2, v.t3, v.t4, v.t5]);
+  pruef('C262: ohne Angabe kein Typ', [v.l3, v.vs, v.t6, v.t7].every((x) => x.typ === '') && v.t7.titel === 'Terminplan', [v.l3, v.vs, v.t6, v.t7]);
   pruef('Routinen: Wochentag, Tageszeit, Monatsanfang', v.r1.routine === 'Altpapier' && v.r1.wann === 'mo' && v.r2.routine === 'Zähne putzen' && v.r2.zeit === 'abend' && v.r2.wann === 'taeglich' && v.r3.wann === 'monatsanfang' && v.r3.routine === 'Konten prüfen', [v.r1, v.r2, v.r3]);
   pruef('Post erledigt', v.p1.art === 'posterledigt' && v.p1.suche === 'Stadtwerke' && v.p2.suche === 'Telekom', [v.p1, v.p2]);
   pruef('Bisherige Befehle unverändert', v.alt.join() === 'abhaken,vorlesen,zuruf,eintrag,abhaken', v.alt);

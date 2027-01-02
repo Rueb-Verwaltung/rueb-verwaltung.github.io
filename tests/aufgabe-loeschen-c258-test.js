@@ -92,7 +92,25 @@ const stand = () => ({ version: 1, zukunft: 7, export: null, bereiche: [], termi
   await p.click('#dlg2 [type=submit]'); await zu(); await meldung('Archiviert');
   pruef('Sprachbefehl Termin: im Archiv', !kal.d.termine.length && kal.d.archiv.some((e) => e.ref === 'T1' && e.grund === 'archiviert'));
 
-  // 7. Speichern scheitert: Fehler sichtbar, Aufgabe bleibt
+  // 7. Gleicher Titel bei Termin und Aufgabe (C262): der gesagte Typ entscheidet
+  const d2 = new Date(H.getTime() + 864e5), morgen = `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`;
+  kal.d.aufgaben.push({ id: 'Z2', titel: 'Zahnarzt', faellig: '', person: 'Peter', bereich: '', notiz: '', rhythmus: null, erledigt: null }, { id: 'N2', titel: 'Nur Aufgabe', faellig: '', person: 'Peter', bereich: '', notiz: '', rhythmus: null, erledigt: null });
+  kal.d.termine.push({ id: 'Z1', titel: 'Zahnarzt', datum: morgen, zeit: '', zeitEnde: '', ort: '', person: 'Peter', bereich: '', notiz: '', rhythmus: null });
+  puts++; await p.reload(); await p.waitForSelector('[data-aufgabe="Z2"]'); await p.waitForTimeout(1500);
+  const auftrag = (a) => p.evaluate((a) => { sessionStorage.setItem('rb.auftrag', JSON.stringify({ modul: 'kalender', zeit: Date.now(), ...a })); document.dispatchEvent(new Event('rb-auftrag')); }, a);
+  const schliessen = async () => { await p.click('#dlg2 [data-zu]'); await p.waitForFunction(() => !document.querySelector('#dlg2').open); await p.keyboard.press('Escape'); await zu(); };
+  await auftrag({ art: 'loeschen', typ: 'termin', titel: 'Zahnarzt' }); await p.waitForSelector('#dlg2[open] #fform');
+  pruef('„Lösche Termin“: nimmt den Termin', /Archivieren\?/.test(await p.innerText('#dlg2'))); await schliessen();
+  await auftrag({ art: 'loeschen', typ: 'aufgabe', titel: 'Zahnarzt' }); await p.waitForSelector('#dlg2[open] #fform');
+  pruef('„Lösche Aufgabe“: nimmt die Aufgabe, obwohl der Termin früher liegt', /Aufgabe löschen\?/.test(await p.innerText('#dlg2')));
+  await p.click('#dlg2 [type=submit]'); await zu(); await meldung('Gelöscht'); pruef('Nur die Aufgabe ist weg', !a('Z2') && kal.d.termine.some((t) => t.id === 'Z1'));
+  await auftrag({ art: 'loeschen', typ: 'termin', titel: 'Nur Aufgabe' });
+  pruef('Nur anderer Typ vorhanden: Hinweis, nichts geöffnet', await meldung('Kein Termin „Nur Aufgabe“ gefunden, aber die Aufgabe „Nur Aufgabe“') && !(await p.locator('dialog[open]').count()) && !!a('N2'), await p.innerText('#meldung'));
+  await auftrag({ art: 'verschieben', typ: 'aufgabe', titel: 'Zahnarzt', datum: morgen });
+  pruef('Verschieben beachtet den Typ', await meldung('Keine Aufgabe „Zahnarzt“ gefunden, aber der Termin „Zahnarzt“') && !(await p.locator('dialog[open]').count()), await p.innerText('#meldung'));
+  await auftrag({ art: 'loeschen', titel: 'Zahnarzt' }); await p.waitForSelector('#dlg2[open] #fform'); pruef('Ohne Typ: sucht in beidem', /Archivieren\?/.test(await p.innerText('#dlg2'))); await schliessen();
+
+  // 8. Speichern scheitert: Fehler sichtbar, Aufgabe bleibt
   await fragen('B1'); kaputt = true; await p.click('#dlg2 [type=submit]');
   await meldung('Testfehler'); await p.waitForFunction(() => !document.querySelector('#la-loeschen')?.disabled, null, { timeout: 5000 }).catch(() => {});
   pruef('Fehler beim Speichern: Meldung, Aufgabe bleibt, Knöpfe wieder frei', !!a('B1') && await p.isVisible('#laform') && await p.isEnabled('#la-loeschen') && /Testfehler/.test(await p.innerText('#meldung')), await p.innerText('#meldung'));
