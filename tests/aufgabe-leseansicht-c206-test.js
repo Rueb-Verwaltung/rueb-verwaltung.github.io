@@ -157,7 +157,7 @@ const stand = () => ({ version: 1, zukunft: 7, export: null, bereiche: [], archi
   p = await seite({ auftrag: { art: 'verschieben', titel: 'Zähler ablesen', datum: plus(5), uhrzeit: '10:00' } }); await da(p, '#eform');
   pruef('Sprachbefehl „verschieben“: Formular mit neuem Datum', await p.inputValue('#e-datum') === plus(5) && await p.inputValue('#e-von') === '10:00' && a('S1').faellig === heute); await p.context().close();
   p = await seite({ auftrag: { art: 'loeschen', titel: 'Zähler ablesen' } });
-  pruef('Sprachbefehl „löschen“: fragt nach', await da(p, '#dlg2[open]') && /Archivieren/.test(await p.innerText('#dlg2')) && !!a('S1')); await p.context().close();
+  pruef('Sprachbefehl „löschen“: fragt nach', await da(p, '#dlg2[open]') && /Aufgabe löschen\?/.test(await p.innerText('#dlg2')) && !!a('S1')); await p.context().close();
 
   // 13. Schmales Handy, hell und dunkel: Tippflächen und nichts läuft über
   for (const hell of [false, true]) {
