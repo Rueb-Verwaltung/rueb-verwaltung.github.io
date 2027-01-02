@@ -78,7 +78,21 @@ const stand = () => ({ version: 1, zukunft: 7, export: null, bereiche: [], termi
   await p.click('#dlg2 [type=submit]'); await zu();
   pruef('Schon weg: Hinweis ohne „Rückgängig“', await meldung('gibt es nicht mehr') && !(await p.locator('.meldung-aktion').count()));
 
-  // 6. Speichern scheitert: Fehler sichtbar, Aufgabe bleibt
+  // 6. Sprachbefehl „Lösche …“: Aufgabe wird nach Rückfrage gelöscht, Termin weiter archiviert
+  const sprache = async (titel) => { await p.evaluate((titel) => { sessionStorage.setItem('rb.auftrag', JSON.stringify({ modul: 'kalender', zeit: Date.now(), art: 'loeschen', titel })); document.dispatchEvent(new Event('rb-auftrag')); }, titel); await p.waitForSelector('#dlg2[open] #fform'); };
+  kal.d.aufgaben.push({ id: 'W1', titel: 'Regenrinne reinigen', faellig: heute, person: 'Peter', bereich: '', notiz: '', rhythmus: null, erledigt: null });
+  kal.d.termine.push({ id: 'T1', titel: 'Musterbesprechung', datum: heute, zeit: '23:50', zeitEnde: '', ort: '', person: 'Peter', bereich: '', notiz: '', rhythmus: null });
+  puts++; await p.reload(); await p.waitForSelector('[data-aufgabe="W1"]'); await p.waitForTimeout(1500);
+  await sprache('Regenrinne'); pruef('Sprachbefehl Aufgabe: Rückfrage „Aufgabe löschen?“, noch nichts gelöscht', /Aufgabe löschen\?[\s\S]*Regenrinne reinigen/.test(await p.innerText('#dlg2')) && !!a('W1'));
+  await p.click('#dlg2 [data-zu]'); await p.waitForFunction(() => !document.querySelector('#dlg2').open); await p.click('.blatt-leiste [data-zu]'); await zu(); pruef('Sprachbefehl abgebrochen: Aufgabe bleibt', !!a('W1'));
+  await sprache('Regenrinne'); await p.click('#dlg2 [type=submit]'); await zu(); await meldung('Gelöscht');
+  pruef('Sprachbefehl Aufgabe: gelöscht, kein Archiveintrag', !a('W1') && !kal.d.archiv.some((e) => e.ref === 'W1'));
+  await p.click('.meldung-aktion'); await meldung('Rückgängig gemacht'); pruef('Sprachbefehl: Rückgängig holt die Aufgabe zurück', !!a('W1'));
+  await sprache('Musterbesprechung'); pruef('Sprachbefehl Termin: fragt weiter „Archivieren?“', /Archivieren\?/.test(await p.innerText('#dlg2')));
+  await p.click('#dlg2 [type=submit]'); await zu(); await meldung('Archiviert');
+  pruef('Sprachbefehl Termin: im Archiv', !kal.d.termine.length && kal.d.archiv.some((e) => e.ref === 'T1' && e.grund === 'archiviert'));
+
+  // 7. Speichern scheitert: Fehler sichtbar, Aufgabe bleibt
   await fragen('B1'); kaputt = true; await p.click('#dlg2 [type=submit]');
   await meldung('Testfehler'); await p.waitForFunction(() => !document.querySelector('#la-loeschen')?.disabled, null, { timeout: 5000 }).catch(() => {});
   pruef('Fehler beim Speichern: Meldung, Aufgabe bleibt, Knöpfe wieder frei', !!a('B1') && await p.isVisible('#laform') && await p.isEnabled('#la-loeschen') && /Testfehler/.test(await p.innerText('#meldung')), await p.innerText('#meldung'));
