@@ -43,6 +43,20 @@ function logik() {
   gleich('Einträge vor C260: wie bisher gilt der letzte Name', v(TEXT, alt, e('2026-11-01 R Treppenhaus.pdf', { geaendert: g })).dateiname, '2027-01-02 R Treppenhaus.pdf');
   gleich('Mit Aufgabe abgelegt lehrt auch', v(NEU, e('2026-12-01 R Strom Werkstatt.pdf', { todo: true, kalender: true })).dateiname, '2027-01-02 R Strom Werkstatt.pdf');
   pruef('Alte To-Dos, Testlauf und Mails lehren nichts', !R.lernen({ protokoll: [e('a b.pdf', { todo: true, ordner: 'Scans' }), e('a b.pdf', { test: true }), e('a b.pdf', { mail: true })] }, {}).regeln.size);
+  // Funde der Gesamtprüfung
+  gleich('Fläche bleibt', name('2026-12-01 R Wohnung 65,50 qm.pdf'), '2027-01-02 R Wohnung 65,50 qm.pdf');
+  gleich('Prozentsatz bleibt', name('2026-12-01 R Darlehen 3,25 Prozent.pdf'), '2027-01-02 R Darlehen 3,25 Prozent.pdf');
+  gleich('Währung vor dem Betrag', name('2026-12-01 R Strom EUR 13,34.pdf'), '2027-01-02 R Strom EUR 99,00.pdf');
+  gleich('Fremde Währung: gelesener Betrag', name('2026-12-01 R 20,00$ Hosting.pdf', `${A}\nInvoice number: 4711\nInvoice date: 02.01.2027\nTotal 25.00 USD`), '2027-01-02 R 25,00$ Hosting.pdf');
+  const P = ' - Rüb, Peter.pdf', PT = NEU + '\nHerrn Peter Rüb';
+  x = v(PT + '\nHaftpflicht', e('2026-10-01 R Hausrat' + P));
+  pruef('Vorname in der Anschrift belegt das Thema nicht', x.namePasst === false, x);
+  x = v(NEU + '\nHausrat', e('2026-10-01 R Hausrat RE-12345.pdf'), e('2026-11-01 R Gebäudeschutz.pdf', { geaendert: { dateiname: ['2026-11-01 R Hausrat.pdf', '2026-11-01 R Gebäudeschutz.pdf'] }, berichtigt: true }));
+  gleich('Berichtigung greift auch, wenn der alte Name eine Nummer hatte', x.dateiname, '2027-01-02 R Gebäudeschutz.pdf');
+  const viele = R.lernen({ protokoll: [1, 2, 3].map((i) => e(`2026-10-0${i} R Hausrat RE-1234${i}.pdf`)) }, {});
+  pruef('Nur die Nummer verschieden: ein Name', [...viele.regeln.values()][0].formen.length === 1);
+  const J = ['Haus/Schutz/2026', 'Haus/Schutz/2027'], jahr = R.vorschlag({ id: 'x', name: 's.pdf' }, { text: NEU + '\nHausrat' }, R.lernen({ protokoll: [e('2026-10-01 R Hausrat.pdf', { ordner: J[0] }), e('2027-01-01 R Haftpflicht.pdf', { ordner: J[1], berichtigt: false })] }, {}), J);
+  pruef('Älterer Name: Jahresordner wandert mit', jahr.zielordner === J[1] && /Hausrat/.test(jahr.dateiname), jahr);
   // Archiv: derselbe Fehler steckte auch dort
   const B = ctx.window.BESTAND, themen = B.lernen([{ name: '2026-12-07 R 13,34€ Wolkendienst.pdf', ordner: 'Haus/IT' }], ['Haus/IT']);
   const w = R.vorschlag({ id: 'x', name: 'scan.pdf', createdDateTime: '2027-01-02T08:00:00Z' }, { text: 'Wolkendienst\nRechnung vom 02.01.2027\nGesamtbetrag 99,00 EUR' }, { ...R.lernen({ protokoll: [] }, {}), bestand: themen }, ['Haus/IT']);
@@ -86,7 +100,7 @@ async function app(b) {
   });
   await ctx.route('https://dl.test/**', (r) => { const u = r.request().url(); return r.fulfill(u.endsWith('/status') ? { contentType: 'application/json', body: JSON.stringify(status) } : { contentType: 'application/pdf', body: inhalt[u.split('/').pop()] || '' }); });
   await ctx.addInitScript(() => { localStorage.setItem('se.token', JSON.stringify({ access: 'x', refresh: 'y', ablauf: Date.now() + 3600e3 })); localStorage.setItem('se.konto', JSON.stringify({ name: 'Test', mail: 't@x.test' })); });
-  const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(15000); p.on('pageerror', (e) => errs.push(e.message));
+  const p = await ctx.newPage(), errs = []; p.setDefaultTimeout(15000); p.on('pageerror', (e) => /about:blank/.test(p.url()) || errs.push(e.message));
   const fertig = () => p.waitForFunction(() => !S.regelLaeuft && S.eingang.length && S.eingang.every((d) => S.regel[d.id]));
   const auf = async (id) => { await p.click(`[data-pruefen="${id}"]`); await p.click('#az-aktion'); await p.click('#sa-ablegen'); await p.waitForSelector('#p-name'); return p.inputValue('#p-name'); };
   const zu = async () => { while (await p.locator('dialog[open]').count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(450); } };
@@ -107,6 +121,14 @@ async function app(b) {
   const g = status.gewohnheiten?.['musterwerk|beleg'];
   pruef('Mail: beide Namen gemerkt, „vorlage“ bleibt der letzte', g?.vorlagen?.map((x) => x.rest).join('|') === 'Haftpflicht Dezember|Hausrat' && g.vorlage.rest === 'Hausrat' && !g.letzte.some((x) => 'ersetzt' in x), g);
   n = await mail('M3'); pruef('Mail: passender Name mit neuem Betrag, ohne alten Monat', n === '2026-12-08 R 95,00€ Haftpflicht.pdf', n);
+  n = await p.evaluate(() => { const m = { subject: 'Rechnung' }, f = (rest) => LERNEN.belegNamen(m, [{ id: 'a', name: 'a.pdf' }], { a: 'Rechnungsdatum: 02.01.2027\nGesamtbetrag 25,00 €' }, { vorlage: { betrag: false, rest, tag: '2026-12-07' } }, { name: 'X' }).a; return [f('Hausrat 13,34€'), f('13,34 EUR Hausrat')].join('|'); });
+  pruef('Mail: Betrag an anderer Stelle wird ebenfalls neu eingesetzt', n === '2027-01-02 R Hausrat 25,00€.pdf|2027-01-02 R 25,00 EUR Hausrat.pdf', n);
+  // Ablegen, während die Auswertung noch läuft: danach gilt trotzdem das neu Gelernte
+  await p.keyboard.press('Escape'); await p.goto('about:blank'); await p.goto('http://localhost:8780/scan-eingang/#eingang'); await p.waitForSelector('[data-pruefen="H2"]'); await fertig();
+  n = await p.evaluate(async () => { const warte = REGELN.anwenden; let los; const halt = new Promise((r) => { los = r; }); const alt = S.regel; S.regel = {};
+    REGELN.anwenden = async (...a) => { REGELN.anwenden = warte; await halt; a[4](alt); return alt; };
+    const lauf = regelnAnwenden(); S.regelAlt = new Set(['Musterwerk GmbH']); for (const r of Object.values(alt)) r.dateiname = 'veraltet.pdf'; await regelnAnwenden(); los(); await lauf; return Object.values(S.regel).map((r) => r.dateiname).join('|'); });
+  pruef('App: laufende Auswertung schreibt nichts Veraltetes zurück', n && !/veraltet/.test(n), n);
   pruef('App: keine Skriptfehler', !errs.length, errs); await ctx.close();
 }
 (async () => {
