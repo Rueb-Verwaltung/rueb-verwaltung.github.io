@@ -271,7 +271,7 @@
       .med-gross img, .med-gross video { max-width: 100%; max-height: 100%; object-fit: contain; }
       .med-gross video { width: 100%; height: 100%; }
       .med-gross audio { width: min(100% - 24px, 560px); }
-      .med-gross .buehne.nah { display: flex; overflow: auto; touch-action: pan-x pan-y; }
+      .med-gross .buehne.nah { display: flex; overflow: auto; }
       .med-gross .nah img { flex: none; margin: auto; max-width: none; max-height: none; }
       .med-gross img { -webkit-touch-callout: default; -webkit-user-select: none; user-select: none; }
       .med-gross .hinweis a { margin-top: 14px; padding: 0 16px; }
@@ -309,6 +309,7 @@
       if (e.key === " " && B?.show && !e.target.closest("button, a")) { e.preventDefault(); showSetzen(B, !B.show.an); }
       if (e.key === "ArrowRight") blaettern(1); else if (e.key === "ArrowLeft") blaettern(-1);
     });
+    schieben(el.querySelector(".buehne"), { nah: () => !!B && B.el === el && B.stufe > 1 });   // vor gesten(): meldet über preventDefault, dass ein Tippen nur das Ausrollen anhielt
     gesten(el, el.querySelector(".buehne"));
     if (diashow) showEinrichten(B);
     el.showModal(); if (diashow) el.querySelector("[data-show]").focus();   // Leertaste hält an, statt zu schließen
@@ -331,31 +332,34 @@
   }
   /* Gesten, gleich auf iPhone und Android: seitlich wischen = blättern, nach unten wischen = schließen,
      zwei Finger oder Doppeltipp = zoomen. Der Bildschirmrand bleibt der Zurück-Geste des Systems. */
+  // Nur Finger auf der Fläche zählen, nicht der Daumen auf der Knopfleiste (C261)
+  const fingerAuf = (f, e) => [...e.touches].filter((t) => f.contains(t.target));
   function gesten(el, buehne) {
     let g = null, tipp = null;
     // Solange ein Finger aufliegt, wird das Bild nicht getauscht: Die laufende Geste hängt am alten Bild
     const finger = (e) => { if (!B) return; B.finger = e.touches.length; if (!B.finger && B.nachFinger) { const f = B.nachFinger; B.nachFinger = null; setTimeout(f); } };
     for (const n of ["touchstart", "touchend", "touchcancel"]) buehne.addEventListener(n, finger, { passive: true });
     const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    const erlaubt = (e) => {
-      const t = e.touches[0], v = e.target.closest("video");
+    const erlaubt = (e, t) => {
+      const v = e.target.closest("video");
       if (e.target.closest("audio, button, a, input") || t.clientX < 24 || t.clientX > innerWidth - 24 || document.fullscreenElement) return false;
       return !v || t.clientY < v.getBoundingClientRect().bottom - 110;   // unten liegt der Laufbalken
     };
     buehne.addEventListener("touchstart", (e) => {
-      if (e.touches.length === 2 && buehne.querySelector("img")) g = { zwei: abstand(e.touches), stufe: B.stufe };
-      else g = e.touches.length === 1 && erlaubt(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      const t = fingerAuf(buehne, e);
+      if (t.length === 2 && buehne.querySelector("img")) g = { zwei: abstand(t) || 1, stufe: B.stufe };
+      else g = t.length === 1 && erlaubt(e, t[0]) ? { x: t[0].clientX, y: t[0].clientY } : null;
     }, { passive: true });
     buehne.addEventListener("touchmove", (e) => {
-      if (!g?.zwei || e.touches.length < 2) return;
-      e.preventDefault(); zoom(g.stufe * abstand(e.touches) / g.zwei, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+      const t = g?.zwei ? fingerAuf(buehne, e) : []; if (t.length < 2) return;
+      e.preventDefault(); zoom(g.stufe * abstand(t) / g.zwei, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
     }, { passive: false });
     buehne.addEventListener("touchend", (e) => {
       const h = g; if (!h) return; g = null;
       if (h.zwei) { if (B.stufe < 1.1) zoom(1); return; }
       const t = e.changedTouches[0], dx = t.clientX - h.x, dy = t.clientY - h.y;
       if (Math.hypot(dx, dy) < 10) {
-        if (e.target.tagName !== "IMG") return;
+        if (e.target.tagName !== "IMG" || e.defaultPrevented) return;
         if (tipp && Date.now() - tipp.zeit < 320 && Math.hypot(t.clientX - tipp.x, t.clientY - tipp.y) < 40) { e.preventDefault(); tipp = null; zoom(undefined, t.clientX, t.clientY); }
         else tipp = { zeit: Date.now(), x: t.clientX, y: t.clientY };
       } else if (B.stufe > 1) return;
@@ -364,6 +368,69 @@
     });
     buehne.addEventListener("touchcancel", () => { g = null; });
     el.addEventListener("gesturestart", (e) => e.preventDefault());   // iOS: nicht die ganze Seite zoomen
+  }
+  /* Vergrößertes Dokument mit einem Finger frei verschieben (C261), gleich für Fotos und PDFs, auch in Kalender und Büro.
+     Der Browser allein hält oft eine Richtung fest und lässt den nach dem Zoomen liegen gebliebenen Finger wirkungslos.
+     nah() = vergrößert; stufe() und zoom(s, x, y) = Zoomen mit zwei Fingern, falls der Aufrufer es nicht selbst macht.
+     Nicht vergrößert bleibt alles beim Alten (blättern, scrollen). Bei „nah“ braucht die Fläche touch-action: none. */
+  function schieben(f, { nah, stufe, zoom }) {
+    let g = null, zwei = null, lauf = 0, rollte = false;
+    const halt = () => { cancelAnimationFrame(lauf); lauf = 0; };
+    const beginn = (t, los) => { g = { id: t.identifier, x: t.clientX, y: t.clientY, l: f.scrollLeft, o: f.scrollTop, los, rest: los, seit: performance.now(), spur: [] }; };
+    const abstand = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    f.addEventListener("touchstart", (e) => {
+      const t = fingerAuf(f, e); rollte = !!lauf && t.length === 1; halt(); g = zwei = null;
+      if (t.length === 2 && zoom) zwei = { a: abstand(t) || 1, s: stufe() };
+      else if (t.length === 1 && nah()) beginn(t[0], false);
+    }, { passive: true });
+    f.addEventListener("touchmove", (e) => {
+      const auf = fingerAuf(f, e);
+      if (zwei && auf.length === 2) {
+        e.preventDefault(); const [a, b] = auf;
+        return zoom(zwei.s * abstand(auf) / zwei.a, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      }
+      if (!g || !nah() || auf.length !== 1 || auf[0].identifier !== g.id) return;
+      const t = auf[0];
+      if (!g.los) { if (Math.hypot(t.clientX - g.x, t.clientY - g.y) < 6) return; g.los = true; }   // Antippen bleibt Antippen
+      if (e.cancelable) e.preventDefault();
+      f.scrollLeft = g.l - (t.clientX - g.x); f.scrollTop = g.o - (t.clientY - g.y);
+      g.spur.push([e.timeStamp, t.clientX, t.clientY]); if (g.spur.length > 6) g.spur.shift();
+    }, { passive: false });
+    f.addEventListener("touchend", (e) => {
+      const h = g, auf = fingerAuf(f, e); g = zwei = null;
+      if (auf.length === 1 && nah()) return beginn(auf[0], true);   // nach dem Zoomen mit dem liegenden Finger weiter
+      if (auf.length || !h) return;
+      if (rollte && !h.los && e.cancelable) e.preventDefault();   // Tippen hat nur das Ausrollen angehalten: kein Link, kein Doppeltipp
+      if (h.spur.length < 2) return;
+      const ende = h.spur[h.spur.length - 1];
+      if (h.rest && (performance.now() - h.seit < 150 || Math.hypot(ende[1] - h.x, ende[2] - h.y) < 24)) return;   // zweiter Finger nur kurz nach dem ersten abgehoben: Ausschnitt bleibt stehen
+      const a = h.spur[0], b = h.spur[h.spur.length - 1], dt = b[0] - a[0];
+      if (e.timeStamp - b[0] < 60 && dt > 0) gleiten((a[1] - b[1]) / dt, (a[2] - b[2]) / dt);
+    });
+    f.addEventListener("touchcancel", () => { g = zwei = null; });
+    // Ausrollen nach dem Loslassen (Geschwindigkeit in Bildpunkten je Millisekunde)
+    function gleiten(vx, vy) {
+      let zeit = performance.now(), x = f.scrollLeft, y = f.scrollTop;
+      const schritt = (jetzt) => {
+        const dt = Math.min(40, Math.max(0, jetzt - zeit)), k = Math.exp(-dt / 325); zeit = jetzt; lauf = 0;
+        if (!f.isConnected || !nah() || Math.abs(f.scrollLeft - x) > 2 || Math.abs(f.scrollTop - y) > 2) return;   // am Rand oder inzwischen anders bewegt
+        x += vx * dt; y += vy * dt; vx *= k; vy *= k;
+        const mx = f.scrollWidth - f.clientWidth, my = f.scrollHeight - f.clientHeight;
+        if (x < 0 || x > mx) { x = Math.max(0, Math.min(mx, x)); vx = 0; }
+        if (y < 0 || y > my) { y = Math.max(0, Math.min(my, y)); vy = 0; }
+        f.scrollLeft = x; f.scrollTop = y;
+        if (Math.hypot(vx, vy) > .03) lauf = requestAnimationFrame(schritt);
+      };
+      if (Math.hypot(vx, vy) > .1) lauf = requestAnimationFrame(schritt);
+    }
+  }
+  // Größe ändern, ohne dass die Stelle (x, y) unter dem Finger wegrutscht. blaetter = Seiten untereinander, aendern() setzt die neue Größe
+  function stelleHalten(f, blaetter, x, y, aendern) {
+    let b = null, r = null;
+    for (const s of blaetter) { const q = s.getBoundingClientRect(); if (!b || q.top <= y) { b = s; r = q; } else break; }
+    aendern(); if (!b || !r.width || !r.height) return;
+    const n = b.getBoundingClientRect();
+    f.scrollLeft += n.left + (x - r.left) / r.width * n.width - x; f.scrollTop += n.top + (y - r.top) / r.height * n.height - y;
   }
   function blaettern(d) { const n = B.i + d; if (n < 0 || n >= B.liste.length) return; B.i = n; malen(); }
   // Laufendes Video sauber beenden: Stelle sichern, Datenstrom freigeben
@@ -812,5 +879,5 @@
   };
   addEventListener("hashchange", ausAdresse); addEventListener("DOMContentLoaded", ausAdresse);
   addEventListener("pagehide", () => B?.sichern?.());
-  window.RB_MEDIEN = { oeffnen, verlauf, leiste, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
+  window.RB_MEDIEN = { schieben, stelleHalten, oeffnen, verlauf, leiste, zeigen, abspielen, schliessen, anmelden, anhalten, haltHier, offen: () => !!B, spielt: () => !!B?.abmelden, istMedium: (x) => istBild(x) || istVideo(x) || istTon(x), istBild, istVideo, istTon, mitVorschau, kachelbild, hatKachel, kachelHtml };
 })();
