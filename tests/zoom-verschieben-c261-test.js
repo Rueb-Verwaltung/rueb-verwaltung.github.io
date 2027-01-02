@@ -1,5 +1,5 @@
-// C258: Vergrößertes Dokument mit einem Finger frei verschieben – Foto (medien.js), PDF im Kalender, PDF im Büro.
-// Echte Berührungen über das DevTools-Protokoll in Chromium; Safari selbst prüft das nicht. Start: Testserver auf 8780, dann: node tests/zoom-verschieben-c258-test.js (TEIL=Foto|Kalender|Büro: nur eine Anzeige)
+// C261: Vergrößertes Dokument mit einem Finger frei verschieben – Foto (medien.js), PDF im Kalender, PDF im Büro.
+// Echte Berührungen über das DevTools-Protokoll in Chromium; Safari selbst prüft das nicht. Start: Testserver auf 8780, dann: node tests/zoom-verschieben-c261-test.js (TEIL=Foto|Kalender|Büro: nur eine Anzeige)
 const { chromium, devices } = require('playwright');
 require('./graph-strom.js');   // neuer Weg zu den Inhalten (C208)
 const pdf=(n)=>{const o=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${n}/Kids[${Array.from({length:n},(_,i)=>`${4+2*i} 0 R`).join(' ')}]>>`,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];for(let i=0;i<n;i++){const s=`BT /F1 40 Tf 60 700 Td (Seite ${i+1}) Tj ET`;o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5+2*i} 0 R>>`,`<</Length ${s.length}>>stream\n${s}\nendstream`)}let t='%PDF-1.4\n';const p=o.map((x,i)=>{const a=t.length;t+=`${i+1} 0 obj${x}endobj\n`;return a});const x=t.length;t+=`xref\n0 ${o.length+1}\n0000000000 65535 f \n${p.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer<</Size ${o.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;return t};

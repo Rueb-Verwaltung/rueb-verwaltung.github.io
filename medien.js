@@ -332,7 +332,7 @@
   }
   /* Gesten, gleich auf iPhone und Android: seitlich wischen = blättern, nach unten wischen = schließen,
      zwei Finger oder Doppeltipp = zoomen. Der Bildschirmrand bleibt der Zurück-Geste des Systems. */
-  // Nur Finger auf der Fläche zählen, nicht der Daumen auf der Knopfleiste (C258)
+  // Nur Finger auf der Fläche zählen, nicht der Daumen auf der Knopfleiste (C261)
   const fingerAuf = (f, e) => [...e.touches].filter((t) => f.contains(t.target));
   function gesten(el, buehne) {
     let g = null, tipp = null;
@@ -369,7 +369,7 @@
     buehne.addEventListener("touchcancel", () => { g = null; });
     el.addEventListener("gesturestart", (e) => e.preventDefault());   // iOS: nicht die ganze Seite zoomen
   }
-  /* Vergrößertes Dokument mit einem Finger frei verschieben (C258), gleich für Fotos und PDFs, auch in Kalender und Büro.
+  /* Vergrößertes Dokument mit einem Finger frei verschieben (C261), gleich für Fotos und PDFs, auch in Kalender und Büro.
      Der Browser allein hält oft eine Richtung fest und lässt den nach dem Zoomen liegen gebliebenen Finger wirkungslos.
      nah() = vergrößert; stufe() und zoom(s, x, y) = Zoomen mit zwei Fingern, falls der Aufrufer es nicht selbst macht.
      Nicht vergrößert bleibt alles beim Alten (blättern, scrollen). Bei „nah“ braucht die Fläche touch-action: none. */
