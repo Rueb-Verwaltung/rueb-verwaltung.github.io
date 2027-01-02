@@ -40,12 +40,12 @@ const pdf=(n)=>{const o=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${
     pruef('und schräg zurück', nah(s2.l - s3.l, 100) && nah(s2.o - s3.o, 80), [s2, s3]);
     // Die nächsten beiden Abläufe als Ereignisse in der Seite: Das Protokoll kann keinen einzelnen Finger abheben, und das Ausrollen soll nicht an der Last des Rechners hängen
     const folge = (schritte) => p.evaluate(([b, schritte]) => {
-      const ziel = document.querySelector(b), da = new Map(), ergebnis = [], f = ziel.closest('.buehne,.anz-pdf,.az-flaeche');
+      const ziel = document.querySelector(b), da = new Map(), leiste = document.createElement('div'), ergebnis = [], f = ziel.closest('.buehne,.anz-pdf,.az-flaeche');
       for (const [typ, ...pkt] of schritte) {
-        const neu = pkt.map(([id, x, y]) => new Touch({ identifier: id, target: ziel, clientX: x, clientY: y }));
+        const neu = pkt.map(([id, x, y]) => new Touch({ identifier: id, target: id === 9 ? leiste : ziel, clientX: x, clientY: y }));
         neu.forEach((t) => (typ === 'touchend' ? da.delete(t.identifier) : da.set(t.identifier, t)));
-        ziel.dispatchEvent(new TouchEvent(typ, { bubbles: true, cancelable: true, touches: [...da.values()], targetTouches: [...da.values()], changedTouches: neu }));
-        ergebnis.push([f.scrollLeft, f.scrollTop, ziel.getBoundingClientRect().width]); const bis = performance.now() + 8; while (performance.now() < bis);
+        const echt = (neu[0].target === leiste ? leiste : ziel).dispatchEvent(new TouchEvent(typ, { bubbles: true, cancelable: true, touches: [...da.values()], targetTouches: [...da.values()], changedTouches: neu }));
+        ergebnis.push([f.scrollLeft, f.scrollTop, ziel.getBoundingClientRect().width, echt]); const bis = performance.now() + 8; while (performance.now() < bis);
       }
       return ergebnis;
     }, [blatt, schritte]);
@@ -54,6 +54,16 @@ const pdf=(n)=>{const o=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Count ${
     const q = await folge([['touchstart', [1, 170, 350]], ['touchstart', [2, 220, 350]], ['touchmove', [1, 165, 350], [2, 225, 350]], ['touchend', [1, 165, 350]], ['touchmove', [2, 265, 310]], ['touchmove', [2, 305, 270]], ['touchend', [2, 305, 270]]]);
     pruef('nach dem Zoomen verschiebt der liegen gebliebene Finger weiter', q[2][2] > s4.w * 1.1 && nah(q[3][2], q[5][2]) && nah(q[3][0] - q[5][0], 80) && nah(q[5][1] - q[3][1], 80), q);
     await p.waitForTimeout(700);
+    // Beide Finger kurz nacheinander abgehoben, noch in Bewegung: Der vergrößerte Ausschnitt rollt nicht weg
+    const k = await folge([['touchstart', [1, 170, 350]], ['touchstart', [2, 220, 350]], ['touchmove', [1, 168, 350], [2, 222, 350]], ['touchend', [1, 168, 350]], ['touchmove', [2, 226, 350]], ['touchmove', [2, 230, 350]], ['touchend', [2, 230, 350]]]);
+    await p.waitForTimeout(400); pruef('kurz nacheinander abgehoben: Ausschnitt bleibt stehen', nah((await st()).l, k[6][0]), [k, await st()]);
+    // Daumen (9) liegt auf der Knopfleiste: ein Finger verschiebt trotzdem, ohne zu zoomen
+    const d = await folge([['touchstart', [9, 200, 700]], ['touchstart', [1, 250, 350]], ['touchmove', [1, 220, 330]], ['touchmove', [1, 190, 310]], ['touchend', [9, 200, 700]], ['touchmove', [1, 170, 310]]]);
+    pruef('Daumen auf der Leiste stört nicht', nah(d[3][0] - d[0][0], 60) && nah(d[5][0] - d[0][0], 80) && nah(d[3][2], d[0][2]), d); await folge([['touchstart', [1, 1, 1]], ['touchend', [1, 1, 1]]]);
+    // Tippen hält das Ausrollen nur an (kein Klick auf einen Link, kein Doppeltipp)
+    await folge([['touchstart', [1, 200, 350]], ...[1, 2, 3, 4].map((i) => ['touchmove', [1, 200 + 15 * i, 350]]), ['touchend', [1, 260, 350]]]); await p.waitForTimeout(60);
+    const h = await folge([['touchstart', [1, 200, 350]], ['touchend', [1, 200, 350]]]), j = await folge([['touchstart', [1, 200, 350]], ['touchend', [1, 200, 350]]]);
+    pruef('Tippen beim Ausrollen hält nur an', h[1][3] === false && j[1][3] === true && nah(j[1][2], h[0][2]), [h, j]); await p.waitForTimeout(400);
     for (let i = 0; i < 12; i++) await zug([[60, 350]], [[340, 350]]); const s7 = await st();
     pruef('stoppt am Rand, kein Blättern', s7.l === 0 && await nr() === '1' && await p.locator(f).count() === 1, [s7, await nr()]);
     await zug([[95, 350], [295, 350]], [[185, 350], [205, 350]]); const s8 = await st(); pruef('wieder ganz herausgezoomt', nah(s8.w, s0.w), [s0, s8]);
